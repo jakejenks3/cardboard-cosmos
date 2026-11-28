@@ -186,7 +186,7 @@ func _take_draft() -> void:
 			# (a band instead of a weight, and the L+R and PT keys once touched)
 			if bool(e.get("band", false)):
 				one["band"] = true
-			for k in ["both", "pt"]:
+			for k in ["both", "pt", Pairs.KEY]:
 				if e.get(k) is bool:
 					one[k] = bool(e[k])
 			if str(e.get("effort", "")) != "":

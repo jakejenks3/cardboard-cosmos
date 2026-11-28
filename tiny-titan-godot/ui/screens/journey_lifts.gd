@@ -8,6 +8,9 @@ extends RefCounted
 ## session, trend, history and records.
 ## State lives in the screen: `st` = {q, part, equip, show, sort}.
 
+## The dumbbell card of the lift page open now (Pairs): the L+R switch can change it (`_set_sides`).
+static var _pairs_holder = null
+
 
 ## One colour per body part, all mixed from the palette so they follow the theme:
 ## push muscles warm, pull muscles cool, legs red to pink, core and the rest pale.
@@ -371,11 +374,70 @@ static func _sides_block(holder: Control, lift: String, ctx, tag_slot) -> void:
 			tag_slot.add_child(t)
 
 
+## The dumbbell card of a lift: a switch for weight typed per dumbbell, two of them (Pairs). Rebuilt in place; the
+## views above are drawn again, since the weight moved goes by it.
+static func _pairs_block(holder: Control, lift: String, ctx) -> void:
+	if not is_instance_valid(holder):
+		return
+	Kit.clear(holder)
+	var on = Pairs.on(App.settings(), lift)
+	var c = Kit.card(6, Callable(), 10)
+	c.set_meta("pairs_card", on)
+	if on:
+		c.accent(Pal.LIFT)
+	var row = Kit.hbox(8)
+	row.add_child(Kit.vcenter(Icons.rect("bolt", 16)))
+	row.add_child(Kit.vcenter(Kit.clip("Weight is per dumbbell", 14, null, true)))
+	var sw = Kit.switch(on, JourneyLifts._set_pairs.bind(holder, lift, ctx), "Two dumbbells, the weight of one typed")
+	sw.set_meta("pairs_switch", on)
+	row.add_child(sw)
+	c.add(row)
+	if on:
+		c.add(Kit.para("You type the weight of one dumbbell: 50 means a 50 in each hand. The weight moved, the XP for it and the lifetime total count both; your heaviest set and the aims stay per dumbbell.", 12, Pal.MUTED))
+	else:
+		c.add(Kit.para("Off: the weight you type is all of it (one dumbbell, or both already added up), and it counts once.", 12, Pal.MUTED))
+	holder.add_child(c)
+
+
+static func _set_pairs(on, holder: Control, lift: String, ctx) -> void:
+	Sfx.tick()
+	var before = holder.global_position.y
+	var was = Pairs.n(App.settings(), lift)
+	App.set_pairs(lift, bool(on))
+	_pairs_block(holder, lift, ctx)
+	# The views above go by it: tag the history anew and draw the view again.
+	if ctx is Dictionary and is_instance_valid(ctx.get("holder")):
+		_retag_pairs(ctx, lift, was)
+		LiftViews.show_view(str(ctx.view), ctx)
+		_keep_in_place(ctx.get("sheet"), holder, before)
+
+
+## The lift page's history tagged anew for how its weight counts (Pairs), and "lifted in all" (ctx.st, made when
+## the page opened) counted the new way too. `was`: how it counted before.
+static func _retag_pairs(ctx: Dictionary, lift: String, was: int) -> void:
+	var n = Pairs.n(App.settings(), lift)
+	var at = ctx.history.find(ctx.cur)
+	ctx["history"] = Pairs.tagged(ctx.history, n)
+	if not ctx.history.is_empty():
+		ctx["cur"] = ctx.history[maxi(0, at)]
+	if ctx.get("st") is Dictionary and was != n and was > 0:
+		var st = (ctx.st as Dictionary).duplicate()
+		st["volumeKg"] = float(st.get("volumeKg", 0.0)) * n / float(was)
+		ctx["st"] = st
+
+
 static func _set_sides(on, holder: Control, lift: String, ctx, tag_slot) -> void:
 	Sfx.tick()
 	var before = holder.global_position.y
+	var pairs_was = Pairs.n(App.settings(), lift)
 	App.set_both_sides(lift, bool(on))
 	_sides_block(holder, lift, ctx, tag_slot)
+	# (a dumbbell lift logged as both sides counts one dumbbell: Pairs.usual; its card and its weight moved follow)
+	if Pairs.n(App.settings(), lift) != pairs_was:
+		if _pairs_holder != null and is_instance_valid(_pairs_holder):
+			_pairs_block(_pairs_holder, lift, ctx)
+		if ctx is Dictionary:
+			_retag_pairs(ctx, lift, pairs_was)
 	# The views above go by it: tag the history anew and draw the view again.
 	if ctx is Dictionary and is_instance_valid(ctx.get("holder")):
 		var n = Sides.n(App.settings(), lift)
@@ -416,6 +478,9 @@ static func _records(box: Control, st: Dictionary, wu: String, side_e1rm: float 
 		var e1 = JourneyScreen.split_unit(Fmt.fmt_weight(side_e1rm if both else float(st.e1rm), wu, 0))
 		vals = [bw[0], e1[0], str(int(st.count))]
 		caps = ["%s × %d %sbest" % [bw[1], int(st.bestReps), (Sides.SHORT + " ") if both else ""], "%s est. 1RM%s" % [e1[1], " a side" if both else ""], "Sessions"]
+		# (a dumbbell lift typed per dumbbell: the heaviest is one dumbbell's weight)
+		if Pairs.n(App.settings(), str(st.get("name", ""))) > 1:
+			caps[0] = "%s each × %d" % [bw[1], int(st.bestReps)]
 	elif LiftTrend.held(st.history):
 		# A stretch or other hold: seconds are what counts.
 		vals = [str(longest_hold(st.history)), Xp.fmt_int(st.reps), str(int(st.count))]
@@ -502,6 +567,10 @@ static func open_detail(e: Dictionary, rows: Array, opts: Dictionary = {}) -> vo
 	var sides = Sides.n(App.settings(), lift)
 	if sides > 1:
 		history = Sides.tagged(history, sides)
+	# A dumbbell lift typed per dumbbell: its sets say so (Pairs), and the weight moved below counts both.
+	var pairs = Pairs.n(App.settings(), lift)
+	if pairs > 1:
+		history = Pairs.tagged(history, pairs)
 	var cur = null
 	if pending is Dictionary:
 		for hh in history:
@@ -561,6 +630,14 @@ static func open_detail(e: Dictionary, rows: Array, opts: Dictionary = {}) -> vo
 	sides_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(sides_holder)
 	_sides_block(sides_holder, lift, ctx, sides_tag)
+	# A dumbbell lift: is the weight per dumbbell, two of them (Pairs)?
+	_pairs_holder = null
+	if Pairs.is_dumbbell(lift) or Pairs.on(App.settings(), lift):
+		var pairs_holder = Kit.vbox(0)
+		pairs_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.add_child(pairs_holder)
+		_pairs_holder = pairs_holder
+		_pairs_block(pairs_holder, lift, ctx)
 
 	# A goal with a date for this lift (LiftGoals): redrawn in place when one is set or taken off.
 	var goal_holder = Kit.vbox(0)

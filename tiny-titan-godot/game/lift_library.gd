@@ -552,9 +552,11 @@ static func stats(sessions: Array) -> Dictionary:
 			var st = out[key]
 			st.count += 1
 			st.history.append({"date": x.date, "id": x.id, "sets": done})
+			# (weight typed per dumbbell, two of them: the weight lifted counts both; Pairs)
+			var pairs = Pairs.n_of(str(ex.name))
 			for one in done:
 				st.reps += one.reps
-				st.volumeKg += one.reps * one.weightKg
+				st.volumeKg += one.reps * one.weightKg * pairs
 				if one.weightKg > 0.0:
 					if one.weightKg > st.bestKg + 1e-9 or (absf(one.weightKg - st.bestKg) <= 1e-9 and one.reps > st.bestReps):
 						st.bestKg = one.weightKg

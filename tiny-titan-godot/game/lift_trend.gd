@@ -115,7 +115,8 @@ static func day(sets: Array) -> Dictionary:
 				out["bandId"] = str(one.band).strip_edges().to_lower()
 				out["bandReps"] = r
 		out.bestReps = maxi(int(out.bestReps), r)
-		out.volumeKg += r * w
+		# (a dumbbell lift typed per dumbbell: sets tagged by Pairs.tag_sets count both in the weight moved)
+		out.volumeKg += r * w * Pairs.of_set(one)
 		if w > float(out.topKg) + 1e-9 or (absf(w - float(out.topKg)) <= 1e-9 and r > int(out.topReps)):
 			out.topKg = w
 			out.topReps = r

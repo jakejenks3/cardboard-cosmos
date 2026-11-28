@@ -77,7 +77,8 @@ static func is_mobility(ex: Dictionary, marks: Dictionary) -> bool:
 ## {from, to, days, weeks, first, count: {discipline: n in the window},
 ##  days_trained, parts: {part: {direct, indirect, last7, reps, vol}},
 ##  bands: [n per REP_BANDS], sets, lifts: [..], mobility: [..],
-##  both: [names of the lifts logged as both sides added up]}.
+##  both: [names of the lifts logged as both sides added up],
+##  pairs: [names of the dumbbell lifts whose weight is per dumbbell (Pairs): their weight moved counts both]}.
 ## A part's "reps" and the bands count ONE side of a lift logged as both
 ## sides added up (Sides); "vol" is the weight as logged, both sides.
 static func figures(saved: Dictionary, today: String) -> Dictionary:
@@ -93,7 +94,7 @@ static func figures(saved: Dictionary, today: String) -> Dictionary:
 	var from = Dates.add_days(today, -(days - 1))
 	var week_from = Dates.add_days(today, -6)
 	var out = {"from": from, "to": today, "first": first, "span": span, "days": days, "weeks": days / 7.0, "count": {}, "count7": {},
-		"trained": {}, "parts": {}, "bands": [0, 0, 0, 0], "sets": 0, "lifts": {}, "mobility": {}, "sessions": sessions, "both": []}
+		"trained": {}, "parts": {}, "bands": [0, 0, 0, 0], "sets": 0, "lifts": {}, "mobility": {}, "sessions": sessions, "both": [], "pairs": []}
 	for s in sessions:
 		var d = str(s.date)
 		var disc = str(s.get("discipline", ""))
@@ -113,10 +114,14 @@ static func figures(saved: Dictionary, today: String) -> Dictionary:
 			var book = out.mobility if mob else out.lifts
 			var key = Xp.normalize_exercise(name)
 			var sides = Sides.n(settings, name)
+			# (weight typed per dumbbell, two of them: the weight moved counts both; Pairs)
+			var pairs = Pairs.n(settings, name)
 			if not book.has(key):
-				book[key] = {"name": name, "part": part(name), "days": {}, "sets": 0, "inWindow": 0, "first": null, "last": null, "best": null, "sides": sides}
+				book[key] = {"name": name, "part": part(name), "days": {}, "sets": 0, "inWindow": 0, "first": null, "last": null, "best": null, "sides": sides, "pairs": pairs}
 				if sides > 1:
 					out.both.append(name)
+				if pairs > 1:
+					out.pairs.append(name)
 			var row = book[key]
 			row.days[d] = true
 			row.sets = int(row.sets) + sets.size()
@@ -146,7 +151,7 @@ static func figures(saved: Dictionary, today: String) -> Dictionary:
 				var reps = int(one.get("reps", 0))
 				# (both sides added up: one side did half of it; 25 is a 12 and a 13)
 				p.reps = float(p.reps) + Sides.a_side(reps, sides)
-				p.vol = float(p.vol) + reps * float(one.get("weightKg", 0.0))
+				p.vol = float(p.vol) + reps * float(one.get("weightKg", 0.0)) * pairs
 				out.sets = int(out.sets) + 1
 				var side_reps = int(ceil(Sides.a_side(reps, sides)))
 				for i in range(REP_BANDS.size()):
@@ -265,6 +270,8 @@ static func text(saved: Dictionary, today: String) -> String:
 				bands.append("%s %d%%" % [str(REP_BANDS[i][2]), int(round(100.0 * int(f.bands[i]) / float(f.sets)))])
 		L.append("- All working sets by reps: %s. Total %s sets a week." % [", ".join(PackedStringArray(bands)), per_week.call(f.sets)])
 		L.append("- Weight moved counts weighted sets only (bodyweight sets add none).")
+		if not f.pairs.is_empty():
+			L.append("- Dumbbell lifts marked \"per DB\" below are logged with the weight of ONE dumbbell (two are lifted): 25 lb means a 25 in each hand. Their weight moved counts both dumbbells.")
 		if not f.both.is_empty():
 			L.append("- Some lifts are single arm or single leg work that I log as ONE number for both sides added up (marked L+R below). The reps a set and the rep ranges above count ONE side of those. A set of them is still one set for the muscle.")
 
@@ -281,7 +288,7 @@ static func text(saved: Dictionary, today: String) -> String:
 			L.append("(L+R = a single arm or single leg lift whose reps are written as left and right ADDED TOGETHER: 25 is a 12 and a 13, not a set of 25. Go by the reps a side given beside them.)")
 		for r in lifts:
 			var sides = int(r.get("sides", 1))
-			var line = "- %s [%s%s]: %d day%s; latest %s: %s" % [str(r.name), str(r.part), ", L+R" if sides > 1 else "", r.days.size(), "" if r.days.size() == 1 else "s", _day(str(r.last.date)), sets_words(str(r.name), r.last.sets, fmt_w, sides)]
+			var line = "- %s [%s%s%s]: %d day%s; latest %s: %s" % [str(r.name), str(r.part), ", L+R" if sides > 1 else "", ", per DB" if int(r.get("pairs", 1)) > 1 else "", r.days.size(), "" if r.days.size() == 1 else "s", _day(str(r.last.date)), sets_words(str(r.name), r.last.sets, fmt_w, sides)]
 			if str(r.first.date) != str(r.last.date):
 				line += "; first %s: %s" % [_day(str(r.first.date)), sets_words(str(r.name), r.first.sets, fmt_w, sides)]
 			if r.best != null and float(r.best.weightKg) > 0.0:

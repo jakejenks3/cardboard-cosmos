@@ -179,6 +179,10 @@ func session_exercises() -> Array:
 			# lift and takes the flag off again.
 			if e.has("both"):
 				one["bothSides"] = bool(e.both)
+			# Weight per dumbbell, two of them (the ×2 line): what it says goes with the exercise, so the XP shown
+			# before saving agrees; App.absorb_pt stores a mark for the lift only where it differs, and drops the flag.
+			if e.has(Pairs.KEY) or _pair_shown(e):
+				one[Pairs.KEY] = _pair_n(e) > 1
 			# How hard it was (LogLiftMenu) and the superset it was in ("A", "B"...): shown only.
 			if str(e.get("effort", "")) != "":
 				one["effort"] = str(e.effort)
@@ -511,6 +515,19 @@ func _exercise_card(i: int) -> Card:
 		var hint = Kit.clip("%s · reps are both sides added up" % Sides.SHORT, 11, Pal.LIFT)
 		hint.set_meta("both_hint", true)
 		c.add(Kit.pad(hint, 6, 0, 4, 0))
+	# A dumbbell lift: is the weight per dumbbell, two of them (Pairs)? A key and its words, on a line of its own that
+	# is there for every dumbbell lift whatever the key says, so nothing moves when it is tapped.
+	if _pair_shown(e):
+		var pon = _pair_n(e) > 1
+		var pr = Kit.hbox(6)
+		var pk = LogWidgets.mini_chip(Pairs.SHORT, pon, _toggle_pair.bind(i), Pal.LIFT, 8)
+		pk.tooltip_text = "Weight is per dumbbell: the weight lifted counts both"
+		pk.set_meta("pair_chip", pon)
+		pr.add_child(Kit.vcenter(pk))
+		var pw = Kit.clip("Per dumbbell · weight moved counts both" if pon else "Weight as typed · counted once", 11, Pal.LIFT if pon else Pal.MUTED)
+		pw.set_meta("pair_hint", pon)
+		pr.add_child(Kit.vcenter(pw))
+		c.add(Kit.pad(pr, 6, 0, 4, 0))
 	# The PT key changed in this workout: what saving it will do, in words.
 	var pt_words = _pt_words(e)
 	if pt_words != "":
@@ -846,8 +863,9 @@ func _refresh_exercise(i: int) -> void:
 	var cur_sets = sets_from_draft(e, wu)
 	if lp == null or cur_sets.is_empty():
 		return
-	var vol = LiftHistory.volume_kg(cur_sets)
-	var last_vol = LiftHistory.volume_kg(lp.sets)
+	# (weight per dumbbell, two of them: both count, now and last time; Pairs)
+	var vol = LiftHistory.volume_kg(cur_sets) * _pair_n(e)
+	var last_vol = LiftHistory.volume_kg(lp.sets) * _pair_n(e)
 	var reps = 0
 	for s in cur_sets:
 		reps += int(s.reps)
@@ -1466,6 +1484,46 @@ func _both(e: Dictionary) -> bool:
 	if e.has("both"):
 		return bool(e.both)
 	return Sides.both(App.settings(), str(e.get("name", "")).strip_edges())
+
+
+## A dumbbell lift: 2 when its weight is per dumbbell, two of them (the ×2 key once touched in this workout, else
+## what is known of the lift: Pairs), else 1.
+func _pair_n(e: Dictionary) -> int:
+	if e.get(Pairs.KEY) is bool:
+		return 2 if bool(e[Pairs.KEY]) else 1
+	var nm = _save_name(e)
+	var st = App.settings()
+	if e.get("both") is bool:
+		# (the L+R key of this workout, stored before the ×2 mark when it is saved: App.absorb_pt)
+		st = st.duplicate()
+		st[Sides.KEY] = Sides.with_mark(App.settings(), nm, bool(e.both))
+	return Pairs.n(st, nm)
+
+
+## The name this exercise will be saved under (App.absorb_pt): a name new to the log as it will be filed ("db bench"
+## is Bench Press - Dumbbell), "(PT)" taken off.
+func _save_name(e: Dictionary) -> String:
+	var nm = str(e.get("name", "")).strip_edges()
+	var r = filed_as(nm)
+	return str(r.name) if r != null else str(Pt.untag(nm).name).strip_edges()
+
+
+## Is the ×2 line shown: a dumbbell lift (by the name it will be saved under), or one counted twice already.
+func _pair_shown(e: Dictionary) -> bool:
+	var nm = str(e.get("name", "")).strip_edges()
+	if nm == "" or bool(e.get("bodyweight", false)) or bool(e.get("timed", false)) or bool(e.get("band", false)):
+		return false
+	var sn = _save_name(e)
+	return Pairs.is_dumbbell(sn) or e.get(Pairs.KEY) is bool or Pairs.on(App.settings(), sn)
+
+
+## Weight per dumbbell (two of them) or as typed. It goes with the workout: stored for the lift when it is saved.
+func _toggle_pair(i: int) -> void:
+	if i >= exercises.size():
+		return
+	Sfx.tick()
+	exercises[i][Pairs.KEY] = not (_pair_n(exercises[i]) > 1)
+	_changed(true)
 
 
 ## A single arm or single leg lift typed as one number for both sides, or not.
@@ -2424,6 +2482,8 @@ func sync_with_prep() -> bool:
 		for k in ["ss", "both", "pt", "effort"]:
 			if e.get(k) != null:
 				pd[k] = e[k]
+		if target == nm and e.get(Pairs.KEY) is bool:
+			pd[Pairs.KEY] = e[Pairs.KEY]
 		pd["planned"] = true
 		names.erase(Xp.normalize_exercise(nm))
 		names[Xp.normalize_exercise(target)] = true

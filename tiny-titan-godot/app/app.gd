@@ -212,12 +212,29 @@ func both_sides(lift_name: String) -> bool:
 func set_both_sides(lift_name: String, on: bool) -> void:
 	if Sides.key(lift_name) == "" or Sides.both(saved.settings, lift_name) == on:
 		return
+	var pairs_was = Pairs.on(saved.settings, lift_name)
 	saved.settings[Sides.KEY] = Sides.with_mark(saved.settings, lift_name, on)
 	saved.updatedAt = now_ms()
 	_write()
-	_quests = null
-	_plan = null
-	_ahead = null
+	if Pairs.on(saved.settings, lift_name) != pairs_was:
+		# (a dumbbell lift logged as both sides counts one dumbbell, Pairs.usual: the weight lifted, so the XP, changes)
+		_recompute()
+	else:
+		_quests = null
+		_plan = null
+		_ahead = null
+	changed.emit()
+
+
+## A dumbbell lift's weight is per dumbbell (two lifted), or not (Pairs). It changes the weight lifted, and so the
+## XP of every workout of it: the hero is worked out again.
+func set_pairs(lift_name: String, on: bool) -> void:
+	if Pairs.key(lift_name) == "" or Pairs.on(saved.settings, lift_name) == on:
+		return
+	saved.settings[Pairs.KEY] = Pairs.with_mark(saved.settings, lift_name, on)
+	saved.updatedAt = now_ms()
+	_write()
+	_recompute()
 	changed.emit()
 
 
@@ -277,10 +294,16 @@ func rename_lift(old_name: String, new_name: String) -> Dictionary:
 	# Its note for next time goes with it (LiftNotes).
 	if saved.settings.has(LiftNotes.KEY):
 		saved.settings[LiftNotes.KEY] = LiftNotes.renamed(saved.settings, old_name, want)
+	# Weight per dumbbell, as it was before the L+R marks move (Pairs.usual reads them).
+	var pairs_was = Pairs.on(saved.settings, old_name)
 	# Reps logged as both sides added up (Sides): the lift stays what it was.
 	var both_marks = Sides.renamed(saved.settings, old_name, want, joined)
 	if not both_marks.is_empty() or saved.settings.has(Sides.KEY):
 		saved.settings[Sides.KEY] = both_marks
+	# Weight per dumbbell (Pairs): the lift stays what it was.
+	var pair_marks = Pairs.renamed(saved.settings, old_name, want, joined, pairs_was)
+	if not pair_marks.is_empty() or saved.settings.has(Pairs.KEY):
+		saved.settings[Pairs.KEY] = pair_marks
 	var names = saved.inbox.get("names", {}) if saved.get("inbox") is Dictionary else {}
 	if names is Dictionary:
 		for k in names.keys():
@@ -606,6 +629,9 @@ func absorb_pt(session: Dictionary) -> void:
 		ex.erase("pt")
 		var both = ex.get("bothSides")
 		ex.erase("bothSides")
+		# (the Log tab's ×2 key: weight per dumbbell, two of them; stored for the lift below)
+		var pair = ex.get(Pairs.KEY)
+		ex.erase(Pairs.KEY)
 		var n = str(tag.name).strip_edges()
 		if n == "":
 			continue
@@ -618,6 +644,8 @@ func absorb_pt(session: Dictionary) -> void:
 			saved.pt.erase(Pt.mark_of(saved.pt, n))
 		if both is bool and Sides.both(saved.settings, n) != both:
 			saved.settings[Sides.KEY] = Sides.with_mark(saved.settings, n, both)
+		if pair is bool and Pairs.on(saved.settings, n) != pair:
+			saved.settings[Pairs.KEY] = Pairs.with_mark(saved.settings, n, pair)
 
 
 ## Every exercise name in the log, most recent first.
@@ -795,8 +823,9 @@ func receipt_of(s: Dictionary, events: Array):
 		if Dosage.is_mobility(ex, marks):
 			continue
 		sets += real.size()
+		var pairs = Pairs.n_ex(ex)
 		for one in real:
-			vol += float(one.get("weightKg", 0)) * int(one.reps)
+			vol += float(one.get("weightKg", 0)) * int(one.reps) * pairs
 	var prs = events.filter(func(e): return str(e.type) == "pr").size()
 	return {"type": "receipt", "sessionId": str(s.id), "date": str(s.date), "parts": parts, "sets": sets, "volKg": vol, "prs": prs,
 		"durationSec": int(s.get("durationSec", 0)), "heat": Recovery.heat([s], str(s.date))}
@@ -1077,6 +1106,7 @@ func commit_sessions(new_sessions: Array, title: String) -> void:
 	if new_sessions.is_empty():
 		return
 	var before = state
+	var marks_was = JSON.stringify([Pairs.marks(saved.settings), Sides.marks(saved.settings)])
 	var known = {}
 	for s in saved.sessions:
 		known[s.id] = true
@@ -1088,6 +1118,12 @@ func commit_sessions(new_sessions: Array, title: String) -> void:
 			saved.sessions.append(s)
 	if fresh.is_empty():
 		return
+	if JSON.stringify([Pairs.marks(saved.settings), Sides.marks(saved.settings)]) != marks_was:
+		# The Log tab's ×2 or L+R key changed how this lift's older workouts count (Pairs): the reel compares with
+		# the old log counted the new way, so it shows what this workout did, not what the switch did to the others.
+		Pairs.use(saved.settings)
+		var new_ids = fresh.map(func(s): return s.id)
+		before = _derive_of(saved.sessions.filter(func(s): return not new_ids.has(s.id)))
 	_commit()
 	var events
 	if fresh.size() == 1:
@@ -1246,8 +1282,9 @@ func replay_moves(session: Dictionary) -> Array:
 		if sets.is_empty():
 			continue
 		var vol = 0.0
+		var pairs = Pairs.n_ex(ex)
 		for st in sets:
-			vol += float(st.get("weightKg", 0.0)) * float(st.get("reps", 0))
+			vol += float(st.get("weightKg", 0.0)) * float(st.get("reps", 0)) * pairs
 		var sp = LiftNames.split(str(ex.get("name", "")))
 		out.append({"move": str(sp.move), "variation": str(sp.variation), "sets": LiftHistory.describe_sets(sets, fw),
 			"pose": Missions.pose_of(str(ex.get("name", ""))), "n": sets.size(), "vol": vol})
@@ -2004,7 +2041,22 @@ func _commit() -> void:
 	changed.emit()
 
 
+## The state of the save with these sessions (the rest as it is): Derive.derive, as _recompute calls it.
+func _derive_of(sessions: Array) -> Dictionary:
+	return Derive.derive({
+		"sessions": sessions,
+		"claims": saved.claims,
+		"body": saved.body,
+		"purchases": saved.get("purchases", []),
+		"reading": reading(),
+		"weeklyGoal": saved.settings.weeklyGoal,
+		"today": today,
+	})
+
+
 func _recompute() -> void:
+	# Dumbbell lifts typed per dumbbell (Pairs): the replay counts both in the weight lifted.
+	Pairs.use(saved.settings)
 	state = Derive.derive({
 		"sessions": saved.sessions,
 		"claims": saved.claims,

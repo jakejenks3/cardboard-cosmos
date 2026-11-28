@@ -808,6 +808,8 @@ static func _deal_quirks(q: Dictionary, session: Dictionary, st: Dictionary, dat
 			var same_reps: int = 0
 			var same_w: bool = true
 			var n_sets: int = 0
+			# (a dumbbell lift typed per dumbbell: a set's weight moved counts both; Pairs)
+			var pairs: int = Pairs.n_ex(ex)
 			for one_set in ex.sets:
 				var reps: int = maxi(0, int(one_set.reps))
 				var w: float = maxf(0.0, float(one_set.weightKg))
@@ -816,7 +818,7 @@ static func _deal_quirks(q: Dictionary, session: Dictionary, st: Dictionary, dat
 				if reps == 13:
 					q.bakersDozen = true
 				if w > 0.0:
-					_quirk_max(q, "maxSetVolumeKg", reps * w)
+					_quirk_max(q, "maxSetVolumeKg", reps * w * pairs)
 				else:
 					_quirk_max(q, "maxSetReps", reps)
 				if reps == 5:

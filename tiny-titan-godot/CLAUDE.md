@@ -1170,6 +1170,34 @@ is the Windows handoff.
   - Tests: `tests/sides_test.gd`; walkthrough `tests/shots/sides.gd` (year data, also with
     `--fingers`). `Kit.section_title` is drawn in the pixel font: `ShotHelper.all_text` does not see
     it, so check a meta.
+- Dumbbells typed PER DUMBBELL, totals doubled (2026-11-28, the user: "I want to input dumbbell numbers as each
+  individual dumbbell, but when listing total weight for records or total weight lifted for tonnage and stuff like that
+  make sure they get doubled to account for total weight lifted"). `game/pairs.gd` (`Pairs`).
+  - A set is stored as typed (50 lb = a 50 in each hand). A lift is "two dumbbells" by `Pairs.usual`: its variation names
+    dumbbells, it is not a one-dumbbell lift (`ONE_MOVES`: pullover, squat (goblet), hip thrust, swing, snatch, get-up,
+    calf raise; `ONE_WORDS`: single arm / leg, concentration, overhead) and its reps are not both sides added up
+    (Sides: an alternating curl typed as left + right moved one dumbbell a rep). STORED: `settings.dumbbells` = {normalized
+    name: {name, on}} only where the player's switch differs (`with_mark`, `renamed`, as Sides keeps its marks).
+  - DOUBLED: everything that adds up weight lifted. The RULES too, on request: `Xp.session_stats` volumeKg x
+    `Pairs.n_ex(ex)`, so the XP for volume, `totals.liftVolumeKg` (lifetime, its trophies, fun facts, Journey, the
+    discipline sheet), `bests.sessionVolumeKg` and the session summary count both. Also `LiftLibrary.stats` volumeKg
+    ("lifted in all"), `Dosage` weight moved (lines marked "per DB" and a line saying what it means), `App.receipt_of`
+    and `App.replay_moves`, the Log tab's "+N volume" against last time (`LogLiftEditor._pair_n`). Sets that only know
+    themselves read a "dumbbells": 2 tag on COPIES (`Pairs.tag_sets` / `tagged`; `LiftTrend.day`, `LiftHistory.volume_kg`):
+    the lift's page tags its history (`JourneyLifts.open_detail`, `_set_pairs`). Stored sets are never tagged.
+  - PER DUMBBELL: the sets, the heaviest set and its records ("50 lb each × 10" on the lift's page), the estimated 1RM, the
+    aims, the challenges, the strength standards, `maxSetKg` and the "Lift X in a set" trophies.
+  - ON ONLY THROUGH APP: `Pairs.use(settings)` (static, `active`) is called by `App._recompute` before every replay and
+    by `MorningAlert.derive`; off by default (`Pairs.off()`), so the parity fixtures and every rules test without App
+    replay as before. A new place that derives state from a save must call `Pairs.use` first.
+  - Retroactive: every dumbbell workout already logged now counts both. On the PC's Nov 21 backup: lift XP 5,943 ->
+    6,244, hero XP +301, coins +30, levels, trophies and bounty wins unchanged (this week's bounty HP 4,100 -> 4,250).
+  - Screens: the Log tab's exercise card of a dumbbell lift has a line under its keys, a "×2" key and its words (metas
+    `pair_chip`, `pair_hint`; draft key "dumbbells", saved on the exercise and stored for the lift by `App.absorb_pt`,
+    which takes the flag off); it is there for every dumbbell lift whatever the key says, so a tap moves nothing. The
+    lift's page has a "Weight is per dumbbell" card with a switch (metas `pairs_card`, `pairs_switch`; only for a
+    dumbbell lift or one switched on) -> `App.set_pairs` (stores, works the hero out again).
+  - Tests: `tests/pairs_test.gd`; walkthrough `tests/shots/dumbbells.gd` (year data, also `--fingers`).
 - The player's units where the rules write kg and km (2026-11-23, after I pointed out that the record
   cards said kg to a player who logs in lb: "Yeah always lbs"). `game/units.gd` (`Units`, pure).
   - The ported rules count in kg and km and their TEXTS say so: the results reel's record cards
@@ -2590,6 +2618,7 @@ godot --headless --path . --script res://tests/lift_progress_test.gd
 godot --headless --path . --script res://tests/challenges_test.gd
 godot --headless --path . --script res://tests/prep_test.gd
 godot --headless --path . --script res://tests/photo_test.gd
+godot --headless --path . --script res://tests/pairs_test.gd
 godot --headless --path . --script res://tests/rpg_shell_test.gd
 godot --headless --path . --script res://tests/rpg_stats_test.gd
 godot --headless --path . --script res://tests/rpg_boosts_test.gd
@@ -2627,6 +2656,7 @@ ahead (the Coming up card and sheet: the next days as they will probably go, and
 todo (the to-do list: the card, the sheet, adding without the Add key moving; year data),
 splits (a run's best splits: the fields that come with the distance, the sheet, Journey, the record; year data),
 sides (reps logged as both sides added up: the lift page's switch, the Log tab's L+R key, the Today aim; year data),
+dumbbells (a dumbbell lift typed per dumbbell: totals and XP count both, the lift page's switch, the Log tab's ×2 line; year data, also --fingers),
 units (pounds and miles where the rules write kg and km: record cards, XP chips, trophies; year data),
 picks (the Log form's "From today's plan" card and an exercise card's up / down keys; year data),
 filed (how a new exercise typed in the Log tab will be filed: the note at the search box, the line under its name; year data),

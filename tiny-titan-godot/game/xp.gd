@@ -205,13 +205,15 @@ static func session_stats(s: Dictionary) -> Dictionary:
 		for ex in s.exercises:
 			if not ex.sets.is_empty():
 				st.exerciseNames.append(normalize_exercise(ex.name))
+			# (a dumbbell lift typed per dumbbell: its volume counts both; Pairs, off unless App switched it on)
+			var pairs = Pairs.n_ex(ex)
 			for one_set in ex.sets:
 				var reps = max(0, one_set.reps)
 				var w = max(0, one_set.weightKg)
 				st.sets += 1
 				if w > 0:
 					st.reps += reps
-					st.volumeKg += reps * w
+					st.volumeKg += reps * w * pairs
 					st.maxSetKg = max(st.maxSetKg, w)
 				else:
 					st.bwReps += reps

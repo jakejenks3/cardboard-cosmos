@@ -162,10 +162,10 @@ func _run() -> void:
 		sessions.append(lift(d, {CABLE: [[22, 8], [23, 8], [25, 8]], "Lateral Raise - Dumbbell": [[12, 8], [13, 8], [13, 8]]}))
 	var saved = {"sessions": sessions, "pt": {}, "settings": {"weightUnit": "kg", "distanceUnit": "km"}, "body": []}
 	var f = Dosage.figures(saved, "2026-11-14")
-	ok(f.bands == [0, 0, 24, 0] and f.both == [CABLE] and is_equal_approx(float(f.parts.shoulders.reps), 4 * 73.0) and is_equal_approx(float(f.parts.shoulders.vol), 4 * 8.0 * 108), "the summary counts one side: every set is in 11-15, and the weight moved is the total", [f.bands, f.both, f.parts.shoulders])
+	ok(f.bands == [0, 0, 24, 0] and f.both == [CABLE] and is_equal_approx(float(f.parts.shoulders.reps), 4 * 73.0) and is_equal_approx(float(f.parts.shoulders.vol), 4 * 8.0 * (70 + 2 * 38)), "the summary counts one side: every set is in 11-15, and the weight moved is the total (the dumbbell raise's weight is per dumbbell: both count, Pairs)", [f.bands, f.both, f.parts.shoulders])
 	var text = Dosage.text(saved, "2026-11-14")
 	ok(text.contains("- Lateral Raise - Cable [shoulders, L+R]: 4 days; latest Nov 13: 22, 23, 25 @ 8 kg (both sides added up: 11 to 13 a side); first Nov 3: 22, 23, 25 @ 8 kg (both sides added up: 11 to 13 a side); heaviest 8 kg × 25 (12 to 13 a side).")
-		and text.contains("- Lateral Raise - Dumbbell [shoulders]: 4 days; latest Nov 13: 12, 13, 13 @ 8 kg; first Nov 3: 12, 13, 13 @ 8 kg; heaviest 8 kg × 13."), "each lift's line: the cable raise marked L+R with its reps a side, the dumbbell raise as it is", text)
+		and text.contains("- Lateral Raise - Dumbbell [shoulders, per DB]: 4 days; latest Nov 13: 12, 13, 13 @ 8 kg; first Nov 3: 12, 13, 13 @ 8 kg; heaviest 8 kg × 13."), "each lift's line: the cable raise marked L+R with its reps a side, the dumbbell raise as it is", text)
 	ok(text.contains("about 12 reps a set") and text.contains("11-15 100%") and text.contains("ADDED TOGETHER") and text.contains("count ONE side of those"), "and it says what L+R means", text)
 	var plain_saved = saved.duplicate(true)
 	plain_saved.settings[Sides.KEY] = Sides.with_mark({}, CABLE, false)
