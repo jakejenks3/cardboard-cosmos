@@ -85,6 +85,52 @@ static func last_pick() -> String:
 
 
 ## What kind of picture these bytes are, by how they begin: "jpeg", "png", "webp", "heic" or "".
+## A JPEG's width and height read from its header (nothing decoded), or (0, 0) when it is not a whole JPEG the
+## game can open: a frame of kind SOF0 / SOF1 / SOF2 (baseline, extended, progressive) and the end marker last.
+## (2026-11-28: the iPhone's "Could not read that image (jpeg, 373 KB)" for a second and third photo: opening,
+## shrinking and saving one again took about 60 MB more of the game's memory, which a phone may not give. The
+## page's own JPEG, already small enough, is now stored as it is: App.import_photo_bytes.)
+static func jpeg_size(b: PackedByteArray) -> Vector2i:
+	var n = b.size()
+	if n < 16 or b[0] != 0xFF or b[1] != 0xD8:
+		return Vector2i.ZERO
+	# (the end marker, maybe followed by a little padding)
+	var end_ok = false
+	for k in range(n - 2, maxi(1, n - 34), -1):
+		if b[k] == 0xFF and b[k + 1] == 0xD9:
+			end_ok = true
+			break
+	if not end_ok:
+		return Vector2i.ZERO
+	var i = 2
+	while i + 8 < n:
+		if b[i] != 0xFF:
+			return Vector2i.ZERO
+		var m = b[i + 1]
+		if m == 0xFF:
+			i += 1
+			continue
+		if m == 0x01 or (m >= 0xD0 and m <= 0xD8):
+			i += 2
+			continue
+		if m == 0xD9 or m == 0xDA:
+			return Vector2i.ZERO
+		var seg = (int(b[i + 2]) << 8) | int(b[i + 3])
+		if seg < 2:
+			return Vector2i.ZERO
+		if m == 0xC0 or m == 0xC1 or m == 0xC2:
+			var h = (int(b[i + 5]) << 8) | int(b[i + 6])
+			var w = (int(b[i + 7]) << 8) | int(b[i + 8])
+			if w <= 0 or h <= 0:
+				return Vector2i.ZERO
+			return Vector2i(w, h)
+		if m >= 0xC3 and m <= 0xCF and m != 0xC4 and m != 0xC8 and m != 0xCC:
+			# (lossless or arithmetic coding: not for the game's decoder)
+			return Vector2i.ZERO
+		i += 2 + seg
+	return Vector2i.ZERO
+
+
 static func kind_of(bytes: PackedByteArray) -> String:
 	if bytes.size() < 12:
 		return ""

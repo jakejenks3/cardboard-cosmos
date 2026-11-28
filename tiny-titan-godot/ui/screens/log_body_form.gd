@@ -297,8 +297,9 @@ func pick_photo(angle: String) -> void:
 
 ## How long a phone photo is on its longer side when it comes in, and the smaller size it is tried at once when
 ## the first would not go in (2026-11-28: on the iPhone the first photo went in and the next two did not: "couldn't
-## load image"; the page now lets go of every decoded photo at once, and this is the second chance).
-const PHOTO_SIDE = 1600
+## load image"; the page now lets go of every decoded photo at once, and this is the second chance). The size the
+## game keeps photos at: the page's JPEG is then stored as it is (App.import_photo_bytes), nothing opened again.
+const PHOTO_SIDE = 1280  # (= App.PHOTO_MAX_SIDE)
 const PHOTO_SIDE_SMALL = 900
 
 
@@ -320,7 +321,7 @@ func _photo_arrived(file_name: String, bytes: PackedByteArray, angle: String, si
 				screen.rebuild()
 			return
 		var kind = WebFiles.kind_of(bytes)
-		why = "the game could not open it (%s, %s KB)" % [kind if kind != "" else "not a picture", Xp.fmt_int(int(bytes.size() / 1024.0))]
+		why = "%s (%s, %s KB)" % [App.photo_error if App.photo_error != "" else "the game could not open it", kind if kind != "" else "not a picture", Xp.fmt_int(int(bytes.size() / 1024.0))]
 	if side > PHOTO_SIDE_SMALL:
 		# Once more, smaller (less for a phone short of memory to hold).
 		App.forget_photo_textures()

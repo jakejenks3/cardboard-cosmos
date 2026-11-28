@@ -83,6 +83,28 @@ static func with_prep(settings: Dictionary, date: String, lifts: Array, today: S
 	return out
 
 
+## A lift name typed into the prep's "Add a lift" (2026-11-28, the user: "Can't add a lift from prep session. I can
+## choose previous lifts but when I type in a new lift there's no way to actually add it"): the name it gets, the
+## same as the Log tab files a typed name when the workout is saved (App.absorb_pt): one of the player's lifts keeps
+## its name, anything else goes through LiftNames.resolve ("banded march" is March - Band). A "(PT)" tag comes off
+## (a prep has no PT mark: the Log tab's PT key gives one). {"name", "move", "variation", "kind", "closest",
+## "known" (one of `own`)}; name "" when nothing is typed.
+static func typed_lift(typed: String, own: Array) -> Dictionary:
+	var n = str(Pt.untag(typed).name).strip_edges()
+	if Xp.normalize_exercise(n) == "":
+		return {"name": "", "move": "", "variation": "", "kind": "new", "closest": "", "known": false}
+	var k = Xp.normalize_exercise(n)
+	for o in own:
+		if Xp.normalize_exercise(str(o)) == k:
+			var sp = LiftNames.split(str(o))
+			return {"name": str(o), "move": str(sp.move), "variation": str(sp.variation), "kind": "exact", "closest": "", "known": true}
+	var r = LiftNames.resolve(n, own)
+	# (resolve may come back with one of the player's own lifts written another way: "db bench")
+	var rk = Xp.normalize_exercise(str(r.name))
+	r["known"] = own.any(func(o): return Xp.normalize_exercise(str(o)) == rk)
+	return r
+
+
 ## A prep to start from: the day's planned lifts (Missions.day_plan or Missions.ahead's plan), each the way it
 ## was done last with the aim for next time (LiftTrend.next_target), a never-done one with START_SETS x START_REPS.
 static func from_plan(plan_lifts: Array, step_kg: float) -> Array:

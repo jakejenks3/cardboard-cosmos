@@ -16,6 +16,13 @@ var _rise = 1.0
 ## The panel's content margins: the wooden frame (14 px) and a little paper.
 const PAD_H = 18
 const PAD_V = 17
+## The paper under the content (Kit.pad's bottom margin).
+const PAD_FOOT = 8
+## Room under the content for the phone's keyboard (app/web_keys.gd, 2026-11-28): made while a box low in the sheet
+## is typed in, so the box can come up above the keyboard, and kept until the sheet closes, so nothing slides when
+## the typing ends (the tap that ends it may be the first of two on a key). It is the pad's bottom margin, not a
+## child of `box`, so a sheet that rebuilds its content keeps it.
+var kb_room: float = 0.0
 
 
 func setup(title: String = "") -> void:
@@ -49,7 +56,7 @@ func setup(title: String = "") -> void:
 	outer.add_child(_scroll)
 	box = Kit.vbox(12)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_scroll.add_child(Kit.pad(box, 0, 0, 6, 8))
+	_scroll.add_child(Kit.pad(box, 0, 0, 6, PAD_FOOT))
 	_scroll.get_child(0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
@@ -69,6 +76,15 @@ func open() -> void:
 	# or two after the sheet opens, and a slide aimed at where the sheet stood
 	# before that left it hanging above the bottom edge.
 	tw.tween_method(_set_rise, 1.0, 0.0, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+## Make room under the content for the phone's keyboard (never less than before; see `kb_room`).
+func set_kb_room(h: float) -> void:
+	if h <= kb_room or _scroll == null or _scroll.get_child_count() == 0:
+		return
+	kb_room = h
+	(_scroll.get_child(0) as Control).add_theme_constant_override("margin_bottom", PAD_FOOT + int(round(h)))
+	_layout()
 
 
 func _set_rise(v: float) -> void:
@@ -93,7 +109,7 @@ func _layout() -> void:
 	# As tall as the content needs, but never more than 88% of the screen.
 	var max_h = size.y * 0.88
 	var chrome = PAD_V * 2 + 34 + 10 + 8
-	var want = box.get_combined_minimum_size().y + chrome + 8
+	var want = box.get_combined_minimum_size().y + chrome + 8 + kb_room
 	var h = clampf(want, 120.0, max_h)
 	_panel.size = Vector2(size.x, h)
 	_panel.position = Vector2(0, size.y - h + _rise * h)

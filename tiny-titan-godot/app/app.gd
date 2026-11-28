@@ -1567,12 +1567,36 @@ func decode_image(bytes: PackedByteArray, name: String):
 	return null
 
 
-## Store picture bytes (from the phone note) as a photo. Returns the new id, or "" on failure.
+## Why the last photo import failed, in words ("" when it worked).
+var photo_error: String = ""
+
+
+## Store picture bytes (the phone note, the phone's camera or library) as a photo. Returns the new id, or "" on
+## failure (`photo_error` says why). A JPEG no longer than PHOTO_MAX_SIDE is stored AS IT IS, nothing decoded or
+## made again (2026-11-28: on the iPhone a second and third photo failed with "Could not read that image (jpeg,
+## 373 KB)": opening, shrinking and saving a 1600 px picture took about 60 MB more of the game's memory, which a
+## phone may refuse; the phone's page now hands over a JPEG at PHOTO_MAX_SIDE, see LogBodyForm.PHOTO_SIDE).
 func import_photo_bytes(bytes: PackedByteArray, name: String) -> String:
+	photo_error = ""
+	var dims = WebFiles.jpeg_size(bytes)
+	if dims.x > 0 and maxi(dims.x, dims.y) <= PHOTO_MAX_SIDE:
+		var id = _new_photo_id()
+		var f = FileAccess.open(photo_path(id), FileAccess.WRITE)
+		if f == null:
+			photo_error = "it could not be saved (error %d)" % FileAccess.get_open_error()
+			return ""
+		f.store_buffer(bytes)
+		f.close()
+		return id
 	var img = decode_image(bytes, name)
 	if img == null:
+		photo_error = "the game could not open it" + (" (%dx%d)" % [dims.x, dims.y] if dims.x > 0 else "")
 		return ""
 	return _store_image(img)
+
+
+func _new_photo_id() -> String:
+	return Rng.uid("p").replace("_", "").replace("-", "").to_lower()
 
 
 func _store_image(img: Image) -> String:
@@ -1584,9 +1608,10 @@ func _store_image(img: Image) -> String:
 		img.resize(maxi(1, int(round(w * k))), maxi(1, int(round(h * k))), Image.INTERPOLATE_LANCZOS)
 	if img.get_format() != Image.FORMAT_RGB8:
 		img.convert(Image.FORMAT_RGB8)
-	var id = Rng.uid("p").replace("_", "").replace("-", "").to_lower()
+	var id = _new_photo_id()
 	var err = img.save_jpg(photo_path(id), 0.85)
 	if err != OK:
+		photo_error = "it could not be saved (error %d)" % err
 		return ""
 	return id
 

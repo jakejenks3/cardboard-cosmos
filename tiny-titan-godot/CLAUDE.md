@@ -1985,6 +1985,17 @@ is the Windows handoff.
     more at 900 (`WebFiles.again`); only then the toast, which now ends in the page's notes (`[...]`, the same as
     "Last photo:"). Tried in the browser: three photos in a row; a failure retried smaller and went in; both
     failing gives the toast with its reason. NOT tried on an iPhone: ask for a screenshot of that toast if it fails.
+  - The screenshot came (2026-11-28, still the build before that: "Could not read that image (jpeg, 373 KB)"): the page
+    HAD made a good JPEG; the GAME's import failed. It used to open it (1600 px), shrink it with Lanczos (a float buffer
+    of 1280 x 1200 x 3) and encode it again: tens of MB of the WebAssembly heap for a moment, which an iPhone may refuse
+    once a photo or two are already shown (the first went in). Now the page makes the JPEG at the size photos are kept
+    at (`LogBodyForm.PHOTO_SIDE` 1280 = `App.PHOTO_MAX_SIDE`) and `App.import_photo_bytes` stores a JPEG no longer
+    than that AS IT IS (`WebFiles.jpeg_size`: the size from its header, SOF0-2 and an end marker; nothing decoded);
+    anything else goes the old way. `App.photo_error` says why an import failed ("it could not be saved (error N)",
+    "the game could not open it (WxH)"), and the toast uses it. Tried in the phone build at phone size: a 4032 x 3024
+    camera-sized file picked three times in a row, all three in, the heap unchanged. Test: `tests/photo_test.gd`.
+    `main.debug_do("photo_in")` imports base64 left in `window.ttIn` (the way a picked photo arrives); the heap is
+    `engine.rtenv.HEAPU8.length`.
   - `sw.js` (tools/build_web.py) now fetches every file with `cache: 'reload'` when a new build installs: two
     builds published minutes apart could leave the newer worker holding the older build's files.
 - The Hero tab's lifts, cleaned up (2026-11-27; the user: "a jumbled mess and hard to look and see and
@@ -2328,6 +2339,30 @@ is the Windows handoff.
     Add exercise card ends in "SAME MUSCLES · CHEST, SHOULDERS, TRICEPS" and a key a lift (`LogLiftEditor._fill_area`,
     metas `area_caption`, `area_lift`; hidden while a search is typed; not the keys already listed above it).
   - Walkthrough `tests/shots/prepday.gd` (year data, also --fingers).
+  - A NEW LIFT TYPED INTO THE PREP (2026-11-28, "when I type in a new lift there's no way to actually add it": the
+    search only showed lifts it knew). The add card's box has an Add key beside it (meta `prep_add_typed`, off while
+    nothing is typed) and Done / return adds too (`PrepView._on_submit`); a line under the results says what goes in
+    (meta `prep_new`: "New lift: tap Add. It is saved as March, variation Band.", "Not one of these? ...", "... is in
+    this prep already."). The name is `Prep.typed_lift(typed, own)`: the Log tab's filing (App.absorb_pt: a lift of
+    the log keeps its name, else LiftNames.resolve), a "(PT)" tag dropped, so the prep and the workout saved from it
+    name the lift the same (`known` also when resolve comes back with one of the player's lifts: "db bench").
+    Never twice in one prep. An added lift goes in above the add card and `_keep_add` scrolls by as much, keyboard
+    up or not; the line then says "Added March (Band) above." (meta `prep_added`). Add taps are ignored for
+    `QUIET_MS` 350 after one.
+  - Keys held in place in the prep sheet (same day, found by the review: "+ Set" tapped twice in a full sheet put the
+    second tap on the new set's minus key): `PrepView._change_holding(meta, value)` rebuilds and scrolls by what the
+    key moved (`_keep_key`): "+ Set" (meta `prep_add_set` = the lift) after adding or taking out a set, up / down
+    (meta `prep_move` = "<lift>:<-1|1>", the card goes with the finger). A set's cross and a lift's cross ignore a
+    second tap for QUIET_MS (`_busy`), since the next row / card comes up under the finger.
+  - The phone's keyboard in a SHEET (same day): `WebKeys._spacer` gives a Sheet room under its content
+    (`Sheet.set_kb_room`: the pad's bottom margin, counted in `_layout`, so the sheet grows upward, then scrolls; not
+    a child of `box`, so a sheet that rebuilds its content keeps it) and the room STAYS until the sheet closes, so
+    the tap that ends the typing moves nothing. `_reveal` never puts a box above the top of its ScrollContainer (in
+    a sheet that was under the title, out of sight). So the prep's search box comes up under the sheet's title
+    with its matches, its Add key and its line above the keyboard; afterwards the sheet has blank room at its foot
+    until it is closed. The same for every sheet with a text box (to-do, books, goals, notes). Tried in the phone
+    build at phone size (typing bar, Done, Add with the keyboard up and a quick second tap, "+ Set" twice, the
+    to-do sheet, the Log tab's search unchanged); not on an iPhone.
 - GOALS, ONE WORKOUT LIST, LOCK-IN (2026-11-28). The user: "Still not understanding and liking the daily workout
   stuff. I want it to show the exercises I might do that day at the top, and be able to prep my day from there or from
   the coming up section... I can't prep one for TODAY... Give me a mission for 3 things, and be able to pick and choose
@@ -2554,6 +2589,7 @@ godot --headless --path . --script res://tests/tracking_test.gd
 godot --headless --path . --script res://tests/lift_progress_test.gd
 godot --headless --path . --script res://tests/challenges_test.gd
 godot --headless --path . --script res://tests/prep_test.gd
+godot --headless --path . --script res://tests/photo_test.gd
 godot --headless --path . --script res://tests/rpg_shell_test.gd
 godot --headless --path . --script res://tests/rpg_stats_test.gd
 godot --headless --path . --script res://tests/rpg_boosts_test.gd

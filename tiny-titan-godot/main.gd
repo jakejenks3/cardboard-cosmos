@@ -255,6 +255,11 @@ func debug_do(what: String, arg: String = "") -> String:
 			SettingsPanel.pick_import(null)
 		"photo":
 			return App.import_photo_bytes(Marshalls.base64_to_raw(arg), "x.jpg")
+		"photo_in":
+			# A picture as base64 left in window.ttIn, handed in the way a picked photo is (a memory test).
+			var b64 = str(JavaScriptBridge.eval("window.ttIn || ''", true))
+			var pid = App.import_photo_bytes(Marshalls.base64_to_raw(b64), "x.jpg")
+			return pid if pid != "" else "failed: " + App.photo_error
 		"load":
 			# A save as JSON text left in window.ttIn (demo data for a browser test).
 			var parsed = App.parse_saved(JSON.parse_string(str(JavaScriptBridge.eval("window.ttIn || ''"))))

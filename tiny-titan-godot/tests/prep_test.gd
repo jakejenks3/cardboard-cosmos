@@ -106,6 +106,20 @@ func _init() -> void:
 	var eased2 = Prep.apply_goal([{"reps": 12, "weightKg": 20.0}, {"reps": 8, "weightKg": 20.0}, {"reps": 8, "weightKg": 20.0}], {"type": "reps", "kg": 20.0, "reps": 11}, 2.5)
 	ok(int(eased2[0].reps) == 9 and int(eased2[1].reps) == 8 and int(eased2[2].reps) == 11, "a rep record: a set before it that already has the reps gets two fewer, the others stay", eased2)
 
+	# A lift typed in: filed as the Log tab files it.
+	var own_names = ["Bench Press - Barbell", "Tricep Pushdown - Rope"]
+	ok(str(Prep.typed_lift("", own_names).name) == "" and str(Prep.typed_lift("  (PT) ", own_names).name) == "", "nothing typed: no name")
+	ok(str(Prep.typed_lift("bench press - barbell", own_names).name) == "Bench Press - Barbell" and bool(Prep.typed_lift("bench press - barbell", own_names).known), "one of the player's lifts keeps its name")
+	var typ = Prep.typed_lift("banded march", own_names)
+	ok(str(typ.move) == "March" and str(typ.variation) == "Band" and str(typ.name) == "March - Band" and not bool(typ.known), "a new lift: the movement and its variation (banded march is March - Band)", typ)
+	ok(str(Prep.typed_lift("March - banded", own_names).name) == "March - Band", "a variation after a dash", Prep.typed_lift("March - banded", own_names))
+	ok(str(Prep.typed_lift("(PT) banded march", own_names).name) == "March - Band", "a (PT) tag comes off")
+	ok(str(Prep.typed_lift(str(typ.name), own_names).name) == str(typ.name), "the name it gets reads back as itself (the Log tab saves it so)")
+	var tdb = Prep.typed_lift("db bench", ["Bench Press - Dumbbell"])
+	ok(str(tdb.name) == "Bench Press - Dumbbell" and bool(tdb.known), "one of the player's lifts written another way is theirs (db bench)", tdb)
+	var tlib = Prep.typed_lift("incline dumbbell bench", own_names)
+	ok(str(tlib.move) == "Bench Press" and str(tlib.variation) != "", "a library lift typed in its own words", tlib)
+
 	# The same muscles.
 	ok(Prep.area_parts([], "push") == ["chest", "shoulders", "triceps"], "a push day: chest, shoulders, triceps", Prep.area_parts([], "push"))
 	ok(Prep.area_parts(["Bicep Curl - Dumbbell"], "").has("biceps"), "a workout's own lifts name their parts")

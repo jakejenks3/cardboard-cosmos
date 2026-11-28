@@ -162,18 +162,24 @@ func _reveal(c) -> void:
 		target = float(r[0])
 	elif rect.end.y > float(r[1]) or rect.position.y < float(r[0]):
 		target = float(r[0]) + (float(r[1]) - float(r[0])) * 0.3
-	if target < 0.0 or absf(rect.position.y - target) < 2.0:
+	if target < 0.0:
 		return
-	var want = sc.scroll_vertical + int(round(rect.position.y - target))
+	# Never above the top of what scrolls (2026-11-28: in a sheet that is under its title, out of sight).
+	var t = maxf(target, sc.get_global_rect().position.y + 4.0)
+	if absf(rect.position.y - t) < 2.0:
+		return
+	var want = sc.scroll_vertical + int(round(rect.position.y - t))
 	var most = int(sc.get_v_scroll_bar().max_value - sc.size.y)
 	if want > most:
-		# The page ends too soon for the box to go that high: room is made under it while typing.
-		_spacer(c, want - most + 40)
+		# The page ends too soon for the box to go that high: room is made under it while typing (in a short
+		# sheet the sheet grows upward with it, so the room is reckoned for the highest the box could go).
+		_spacer(c, sc.scroll_vertical + int(round(rect.position.y - target)) - most + 40)
 		await get_tree().process_frame
 		await get_tree().process_frame
 		if not is_instance_valid(sc) or not is_instance_valid(c):
 			return
-		want = sc.scroll_vertical + int(round(c.get_global_rect().position.y - target))
+		t = maxf(target, sc.get_global_rect().position.y + 4.0)
+		want = sc.scroll_vertical + int(round(c.get_global_rect().position.y - t))
 	sc.scroll_vertical = maxi(0, want)
 
 
@@ -186,12 +192,18 @@ func _scroller_of(c: Node):
 	return null
 
 
-## Room under the page while typing (taken away when the typing ends, or by the page's next redraw).
+## Room under the page while typing (taken away when the typing ends, or by the page's next redraw). In a sheet
+## (2026-11-28: the prep's "Add a lift" box sat behind the keyboard, at the foot of a short sheet) the room goes at
+## the foot of the sheet's content (Sheet.set_kb_room): the sheet grows upward with it, then scrolls; and it stays
+## until the sheet closes, so the tap that ends the typing moves nothing.
 func _spacer(c: Node, h: int) -> void:
 	var screen = c.get_parent()
-	while screen != null and not (screen is UiScreen):
+	while screen != null and not (screen is UiScreen) and not (screen is Sheet):
 		screen = screen.get_parent()
 	if screen == null:
+		return
+	if screen is Sheet:
+		screen.set_kb_room(float(h))
 		return
 	for n in screen.get_children():
 		if n.has_meta("kb_spacer"):

@@ -26,8 +26,19 @@ extends RefCounted
 ## mark. Save stores it (`_to_store`). Nothing moves under the finger: the goal line is always there, and a
 ## record key keeps its words and its width whether picked or not (only its face and icon change). The WAY
 ## chips of a card keep their order when another way is picked (`_ways` kept on the entry).
+##
+## A NEW LIFT TYPED IN (2026-11-28, the user: "Can't add a lift from prep session. I can choose previous lifts but
+## when I type in a new lift there's no way to actually add it"): the search box has an Add key beside it (meta
+## `prep_add_typed`; Done / return on the keyboard does the same), and a line under the results says what Add
+## will put in (meta `prep_new` = the name: "New lift: tap Add. It is saved as March, variation Band."), filed the
+## way the Log tab files a typed name (Prep.typed_lift). A lift already in the prep is not added twice. An added
+## lift goes in above the add card, and the sheet scrolls by as much (`_keep_add`), so the box and its Add key stay
+## under the finger, the phone's keyboard up or not (the room it made stays: Sheet.kb_room); the line under
+## the box then says "Added March (Band) above." (meta `prep_added`). Taps on the add card are ignored for QUIET_MS
+## after one (the chip tapped is gone and another slid into its place).
 
 const MAX_WAYS = 8
+const QUIET_MS = 350
 
 static var _date: String = ""
 ## [{name, sets: [{reps: int, w: float (the player's unit; 0 = none)[, band][, holdSec][, goal: true]}], ss: int,
@@ -38,6 +49,13 @@ static var _label: String = ""
 static var _query: String = ""
 static var _sheet = null
 static var _results = null
+static var _add_key = null
+static var _new_note = null
+static var _add_box = null
+static var _own: Array = []
+static var _quiet_until: int = 0
+## The lift added last from the add card (said under it: it went in above, maybe out of sight).
+static var _just_added: String = ""
 static var _hist: Dictionary = {}
 static var _dirty: bool = false
 
@@ -56,6 +74,7 @@ static func open(date: String) -> void:
 	Sfx.tap()
 	_date = date
 	_query = ""
+	_just_added = ""
 	_dirty = false
 	var wu = App.weight_unit()
 	var plan = plan_on(date)
@@ -68,6 +87,7 @@ static func open(date: String) -> void:
 	for x in src:
 		_lifts.append(_to_edit(x, wu))
 	_hist = LiftLibrary.stats(App.sessions().filter(func(s): return str(s.get("date", "")) < date))
+	_own = App.lift_names()
 	_sheet = Kit.sheet("Prep · %s" % _day_words(date))
 	_sheet.set_meta("prep_sheet", date)
 	_fill()
@@ -248,9 +268,11 @@ static func _lift_card(i: int, glabel: String) -> Control:
 	head.add_child(nm)
 	var up = Kit.icon_button("arrow_up", PrepView._move.bind(i, -1), "Move %s up" % str(x.name), 30)
 	up.disabled = i == 0
+	up.set_meta("prep_move", "%s:-1" % str(x.name))
 	head.add_child(Kit.vcenter(up))
 	var down = Kit.icon_button("arrow_down", PrepView._move.bind(i, 1), "Move %s down" % str(x.name), 30)
 	down.disabled = i == _lifts.size() - 1
+	down.set_meta("prep_move", "%s:1" % str(x.name))
 	head.add_child(Kit.vcenter(down))
 	head.add_child(Kit.vcenter(LogWidgets.quiet_icon("close", PrepView._remove.bind(i), "Take %s out" % str(x.name), 28)))
 	c.add(head)
@@ -327,6 +349,7 @@ static func _lift_card(i: int, glabel: String) -> Control:
 	var foot = Kit.hbox(6)
 	var add = LogWidgets.mini_chip("+ Set", true, PrepView._add_set.bind(i), Pal.LIFT)
 	add.tooltip_text = "%s: one more set (a copy of the last)" % str(x.name)
+	add.set_meta("prep_add_set", str(x.name))
 	foot.add_child(add)
 	if i < _lifts.size() - 1:
 		var linked = _linked(i)
@@ -453,19 +476,35 @@ static func _goal_line(x: Dictionary, has_recs: bool, done_before: bool) -> Cont
 static func _add_card() -> Control:
 	var c = Kit.card(6, Callable(), 10)
 	c.set_meta("prep_add", true)
+	_add_box = c
 	var head = Kit.hbox(6)
 	head.add_child(Kit.vcenter(Icons.rect("plus", 16)))
 	head.add_child(Kit.vcenter(Kit.label("Add a lift", 14, Pal.TEXT, true)))
 	c.add(head)
-	var search = Kit.input(_query, "Search lifts")
+	var row = Kit.hbox(6)
+	var search = Kit.input(_query, "Search or type a new lift")
 	search.set_meta(LogWidgets.FKEY, "prep_search")
 	search.set_meta("type_top", true)
+	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	search.custom_minimum_size = Vector2(48, LogWidgets.ROW_H)
 	LogWidgets._slim_edit(search, 10)
 	search.text_changed.connect(PrepView._on_query)
-	c.add(search)
+	search.text_submitted.connect(PrepView._on_submit)
+	row.add_child(search)
+	# (the same words in every state: only switched off while nothing is typed)
+	var add = Kit.button("Add", "good", PrepView._add_typed, "sm", "plus")
+	add.custom_minimum_size.y = LogWidgets.ROW_H
+	add.tooltip_text = "Add the lift typed in"
+	add.set_meta("prep_add_typed", true)
+	add.disabled = Xp.normalize_exercise(_query) == ""
+	_add_key = add
+	row.add_child(add)
+	c.add(row)
 	_results = Kit.flow(5)
 	c.add(_results)
+	_new_note = Kit.para("", 11, Pal.MUTED)
+	_new_note.visible = false
+	c.add(_new_note)
 	_fill_results()
 	return c
 
@@ -477,6 +516,8 @@ static func _fill_results() -> void:
 	var taken = _lifts.map(func(x): return str(x.name))
 	var names = []
 	var cap = ""
+	if is_instance_valid(_add_key):
+		_add_key.disabled = Xp.normalize_exercise(_query) == ""
 	if Xp.normalize_exercise(_query) != "":
 		var mine = _hist.values().map(func(st): return str(st.name))
 		for nm in LiftLibrary.search(_query, mine, 10):
@@ -498,6 +539,41 @@ static func _fill_results() -> void:
 		k.tooltip_text = "Add %s" % str(e.name)
 		k.set_meta("prep_suggest", str(e.name))
 		_results.add_child(k)
+	_fill_new_note(names, taken)
+
+
+## The line under the results: what Add will put in for the words typed, when it is not one of the keys above it.
+static func _fill_new_note(names: Array, taken: Array) -> void:
+	if _new_note == null or not is_instance_valid(_new_note):
+		return
+	var said = ""
+	var r = Prep.typed_lift(_query, _own)
+	var nm = str(r.name)
+	if nm == "" and _just_added != "":
+		var sp = LiftNames.split(_just_added)
+		said = "Added %s above.%s" % [str(sp.move) + (" (%s)" % str(sp.variation) if str(sp.variation) != "" else ""), " Type another, or Save prep."]
+		_new_note.text = said
+		_new_note.visible = true
+		_new_note.set_meta("prep_new", "")
+		_new_note.set_meta("prep_added", _just_added)
+		return
+	_new_note.set_meta("prep_added", "")
+	if nm != "":
+		var k = Xp.normalize_exercise(nm)
+		if taken.any(func(t): return Xp.normalize_exercise(str(t)) == k):
+			said = "%s is in this prep already." % nm
+		elif not names.any(func(e): return Xp.normalize_exercise(str(e.name)) == k):
+			var words = LogLiftEditor.filed_words(r)
+			if bool(r.known):
+				said = "Add puts in your %s." % nm
+			elif names.is_empty():
+				var tip = LogLiftEditor.filed_tip(r)
+				said = "New lift: tap Add. It is saved as %s.%s" % [words, (" %s." % tip) if tip != "" else ""]
+			else:
+				said = "Not one of these? Add puts it in as a new lift: %s." % words
+	_new_note.text = said
+	_new_note.visible = said != ""
+	_new_note.set_meta("prep_new", nm if said != "" else "")
 
 
 ## The ways to do a lift: itself, the player's other variations of it, other places and gear, the family's
@@ -565,11 +641,14 @@ static func _add_set(i: int) -> void:
 	# (a copy of the goal set is a plain set: one set goes for the goal)
 	copy.erase("goal")
 	sets.append(copy)
-	_changed()
+	# (the "+ Set" key stays under the finger: tapped again, it adds another)
+	_change_holding("prep_add_set", str(_lifts[i].name))
 
 
 ## Taking the goal set out takes the goal off with it.
 static func _remove_set(i: int, j: int) -> void:
+	if _busy():
+		return
 	Sfx.unpop()
 	var x = _lifts[i]
 	var was_goal = bool(x.sets[j].get("goal", false))
@@ -577,7 +656,9 @@ static func _remove_set(i: int, j: int) -> void:
 	if was_goal:
 		_drop_goal(x)
 		App.toast("%s: the goal went with its set" % Missions.short_name(str(x.name)), "info", "close")
-	_changed()
+	# (the rows under it move up: a second tap at once would take the next set out)
+	_quiet_until = Time.get_ticks_msec() + QUIET_MS
+	_change_holding("prep_add_set", str(x.name))
 
 
 static func _move(i: int, d: int) -> void:
@@ -588,13 +669,57 @@ static func _move(i: int, d: int) -> void:
 	var a = _lifts[i]
 	_lifts[i] = _lifts[k]
 	_lifts[k] = a
-	_changed()
+	# (the card goes with the finger: its key is under it again, and a second tap moves it on)
+	_change_holding("prep_move", "%s:%d" % [str(a.name), d])
 
 
 static func _remove(i: int) -> void:
+	if _busy():
+		return
 	Sfx.unpop()
 	_lifts.remove_at(i)
+	# (the next card comes up into its place: a second tap at once would take that one out too)
+	_quiet_until = Time.get_ticks_msec() + QUIET_MS
 	_changed()
+
+
+static func _busy() -> bool:
+	return Time.get_ticks_msec() < _quiet_until
+
+
+## The sheet drawn again with the key that has `meta` = `value` kept where it was on the screen (2026-11-28: "+ Set"
+## tapped twice in a full prep sheet put the second tap on the new set's minus key): the sheet scrolls by as much as
+## the key moved. A sheet that is not full grows upward, so what is under an added row stays put by itself.
+static func _change_holding(meta: String, value: String) -> void:
+	var before = null
+	var key = _find(meta, value)
+	if key != null:
+		before = key.global_position.y
+	_changed()
+	if before != null and _sheet != null and is_instance_valid(_sheet):
+		_keep_key(_sheet, meta, value, float(before))
+
+
+static func _find(meta: String, value: String):
+	if _sheet == null or not is_instance_valid(_sheet):
+		return null
+	for n in _sheet.box.find_children("*", "Control", true, false):
+		if n.has_meta(meta) and str(n.get_meta(meta)) == value and not n.is_queued_for_deletion() and n.is_inside_tree():
+			return n
+	return null
+
+
+static func _keep_key(sh, meta: String, value: String, before: float) -> void:
+	await sh.get_tree().process_frame
+	await sh.get_tree().process_frame
+	if not is_instance_valid(sh) or sh._closing:
+		return
+	var key = _find(meta, value)
+	if key == null:
+		return
+	var moved = key.global_position.y - before
+	if absf(moved) >= 1.0:
+		sh._scroll.scroll_vertical += int(round(moved))
 
 
 ## Another way: the sets become that way's aim (its last time + a step), or a plain start when never done.
@@ -681,13 +806,51 @@ static func _on_query(text: String) -> void:
 	_fill_results()
 
 
+static func _on_submit(text: String) -> void:
+	_query = text
+	_add_typed()
+
+
+## The Add key (or Done on the keyboard): the lift typed in, filed as the Log tab would file it.
+static func _add_typed() -> void:
+	var r = Prep.typed_lift(_query, _own)
+	var nm = str(r.name)
+	if nm == "":
+		return
+	var k = Xp.normalize_exercise(nm)
+	if _lifts.any(func(x): return Xp.normalize_exercise(str(x.name)) == k):
+		Sfx.error()
+		App.toast("%s is in this prep already" % nm, "info", "info")
+		return
+	_add_lift(nm)
+
+
 static func _add_lift(lift_name: String) -> void:
+	if Time.get_ticks_msec() < _quiet_until:
+		return
 	Sfx.pop()
 	var st = _hist.get(Xp.normalize_exercise(lift_name))
 	var last = st.history[0].sets if (st != null and not (st.history as Array).is_empty()) else []
 	_lifts.append(_to_edit({"name": lift_name, "sets": Prep.aim_of(last, Missions._step_kg(App.weight_unit()))}, App.weight_unit()))
 	_query = ""
+	var before = _add_box.global_position.y if (_add_box != null and is_instance_valid(_add_box) and _add_box.is_inside_tree()) else null
+	_just_added = lift_name
+	_quiet_until = Time.get_ticks_msec() + QUIET_MS
 	_changed()
+	if before != null and _sheet != null and is_instance_valid(_sheet):
+		_keep_add(_sheet, float(before))
+
+
+## The lift goes in above the add card: once the sheet scrolls, scroll by as much, so the search box and its Add
+## key stay where the finger is (the sheet grows upward until it is full, and then the card would move down).
+static func _keep_add(sh, before: float) -> void:
+	await sh.get_tree().process_frame
+	await sh.get_tree().process_frame
+	if not is_instance_valid(sh) or sh._closing or _add_box == null or not is_instance_valid(_add_box):
+		return
+	var moved = _add_box.global_position.y - before
+	if absf(moved) >= 1.0:
+		sh._scroll.scroll_vertical += int(round(moved))
 
 
 static func _save() -> void:
