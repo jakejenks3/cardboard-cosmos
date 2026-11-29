@@ -37,8 +37,9 @@ static func fill(box: VBoxContainer, _screen) -> void:
 ## How many rows "TRAINING OPENS NEXT" shows.
 const UNLOCK_ROWS = 3
 ## What raises a stat in real life, in a few words.
-const STAT_FROM = {"chest": "presses, push-ups, flyes", "shoulders": "overhead presses and raises", "arms": "curls and extensions",
-	"back": "rows and pull-ups", "core": "core work", "legs": "squats, deadlifts, lunges", "speed": "faster runs", "endurance": "longer runs",
+## (the second season: a body stat rises with a heavier best, or more reps at a weight, not with sets)
+const STAT_FROM = {"chest": "a heavier press, push-up or fly", "shoulders": "a heavier overhead press or raise", "arms": "heavier curls and extensions",
+	"back": "heavier rows, more pull-ups", "core": "harder core work", "legs": "a heavier squat, deadlift or lunge", "speed": "faster runs", "endurance": "longer runs",
 	"grip": "climbing and hangs", "mind": "pages read", "flow": "physical therapy", "grit": "showing up, week after week"}
 
 ## TRAINING OPENS NEXT: the real stats nearest to a mark that opens skills (RpgSkills.next_unlocks), each with

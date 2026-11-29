@@ -99,10 +99,24 @@ const MARKED_STACKS = 2
 
 const K_DEF = 60.0
 const CORE_FLOOR = 0.6
-const LEVEL_STEP = 0.03
+## THE SECOND SEASON (2026-11-29, the user: "easily at region 8 without dying... I want to work on steadily getting
+## stronger to improve my power over time and take a while to be able to beat all 8 regions"). A hero's power is
+## now mostly his REAL STATS: a stat point is OFF_STAT of a move's offence (it was 1 beside a flat 20, so 16 points
+## under the road's were 16% of the damage), a fighter level LEVEL_STEP of it (it was 0.03: level 36 doubled every
+## hit) and HP_LEVEL of max HP (it was 8: most of a hero's HP was his level). Gear, levels and the rest still help;
+## the road's strength (REF_STAT) is what decides how far a hero gets.
+const OFF_BASE = 8.0
+const OFF_STAT = 2.0
+const LEVEL_STEP = 0.015
 const LEVEL_MAX = 60
-const HP_BASE = 80.0
-const HP_LEVEL = 8.0
+const HP_BASE = 60.0
+const HP_LEVEL = 4.0
+const HP_END = 2.5
+const HP_LEGS = 1.5
+const HP_CORE = 1.5
+## A stat counts at least this much in a fight (a body that has not logged a part yet is not nothing): what the
+## first stages of the road ask for.
+const FIGHT_FLOOR = 10.0
 const WEAK_MULT = 1.25
 const RESIST_MULT = 0.7
 const BROKEN_MULT = 1.4
@@ -153,8 +167,12 @@ const PET_RARITY = {"common": 1.0, "uncommon": 1.1, "rare": 1.2, "epic": 1.35, "
 
 # --- the reference hero and the foes solved from it (tune) -------------------
 
-## The stat the road expects of the hero's attack school at tiers 1..8.
-const REF_STAT = [12.0, 20.0, 27.0, 33.0, 38.0, 43.0, 48.0, 52.0]
+## The stat the road expects of the hero's attack school at tiers 1..8. (The second season, 2026-11-29: the stats
+## are the strength of the best lifts against the body weight, so a tier is a strength: the Rustyard's first stage
+## asks for what any body has (FIGHT_FLOOR), its boss for a beginner who has logged his lifts (about 28), the
+## Chalk Cliffs for a solid intermediate, Titan's Rest for a lifter near the elite, with the play's help. Before:
+## 12 to 52, with a fast ramp of the stats over the first days.)
+const REF_STAT = [10.0, 30.0, 42.0, 50.0, 56.0, 61.0, 65.0, 69.0]
 const REF_STAT_PAST = 3.0
 const REF_SIDE = 0.55
 const TTK = 3.3
@@ -274,11 +292,11 @@ static func level_mult(level: int) -> float:
 
 ## What a move hits with: the scaling stat, the gear attack for its school, the fighter level.
 static func offence(stat: float, w: float, level: int) -> float:
-	return (20.0 + stat + w) * level_mult(level)
+	return (OFF_BASE + OFF_STAT * stat + w) * level_mult(level)
 
 
 static func hero_hp(endurance: float, legs: float, core: float, level: int) -> float:
-	return HP_BASE + HP_LEVEL * float(level) + 2.0 * endurance + legs + core
+	return HP_BASE + HP_LEVEL * float(level) + HP_END * endurance + HP_LEGS * legs + HP_CORE * core
 
 
 ## The core share has a floor of CORE_FLOOR of might: a hero who lifts but has
@@ -307,9 +325,13 @@ static func dodge_chance(flow: float, add: float = 0.0) -> float:
 	return clampf(DODGE_PER_FLOW * flow + add, 0.0, DODGE_CAP)
 
 
-## The chance a status lands: `base` (a fraction), the applier's tec, the target's res.
+## The chance a status lands: `base` (a fraction), the applier's tec, the target's res. (STATUS_PER_POINT was
+## 0.005 before the second season; the road's stats grew by about a third, so a point is worth that much less and
+## the chances along the road are what they were.)
+const STATUS_PER_POINT = 0.0038
+
 static func status_chance(base: float, tec: float, res: float) -> float:
-	return clampf(base + 0.005 * (tec - res), 0.15, 0.95)
+	return clampf(base + STATUS_PER_POINT * (tec - res), 0.15, 0.95)
 
 
 static func en_max(endurance: float) -> int:
@@ -359,7 +381,7 @@ static func ref_stat(t: float) -> float:
 
 ## The reference hero's endurance, legs, core, might and speed.
 static func ref_side(t: float) -> float:
-	return REF_SIDE * ref_stat(t)
+	return maxf(FIGHT_FLOOR, REF_SIDE * ref_stat(t))
 
 
 static func ref_level(t: float) -> int:

@@ -1027,9 +1027,9 @@ func _statuses() -> void:
 			always = false
 	ok(always, "a status with no chance given always lands")
 
-	# the chance: base + 0.005 x (tec - res), between 15% and 95%
+	# the chance: base + STATUS_PER_POINT x (tec - res), between 15% and 95%
 	var foe_res = RpgDefs.ref_stat(3.0)
-	for c in [[30.0, 0.5 + 0.005 * (30.0 - foe_res)], [130.0, 0.95], [-170.0, 0.15]]:
+	for c in [[30.0, 0.5 + RpgDefs.STATUS_PER_POINT * (30.0 - foe_res)], [200.0, 0.95], [-170.0, 0.15]]:
 		B = tough(begin(hero({"tec": c[0]}), [wave(["plain"])]))
 		f = B.foes[0]
 		var landed = 0

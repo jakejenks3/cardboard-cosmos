@@ -37,8 +37,10 @@ var only = []
 
 ## The made-up player this was tuned for (like the real one): strong back,
 ## shoulders, arms, legs and grip; a weak chest, core and grit.
-const PLAYER_RAW = {"chest": 15.0, "shoulders": 37.0, "arms": 36.0, "back": 39.0, "core": 7.0, "legs": 36.0,
-	"speed": 15.0, "endurance": 21.0, "grip": 38.0, "mind": 16.0, "flow": 16.0, "grit": 10.0}
+## (2026-11-29, the second season: the real player's sheet from his best lifts against his body weight, the log of
+## Nov 21: strong legs, back, shoulders and grip; a weak chest and core, little running, reading or PT yet.)
+const PLAYER_RAW = {"chest": 15.0, "shoulders": 46.0, "arms": 33.0, "back": 46.0, "core": 4.0, "legs": 53.0,
+	"speed": 19.0, "endurance": 28.0, "grip": 43.0, "mind": 7.0, "flow": 9.0, "grit": 9.0}
 
 
 func _initialize() -> void:
@@ -381,7 +383,7 @@ func _player_hero(level: int, t: float, raw: Dictionary, gear: float = PLAYER_GE
 
 
 func _player() -> void:
-	print("--- the player (chest 15, shoulders 37, arms 36, back 39, core 7, legs 36, speed 15, endurance 21, grip 38, mind 16, flow 16, grit 10) ---")
+	print("--- the player (PLAYER_RAW: %s) ---" % str(PLAYER_RAW))
 	print("    level = what the road's first wins have given by then; gear x%.2f of the reference's; cells: win %%, turns, HP left" % PLAYER_GEAR)
 	var lv = _levels(1.0)
 	var win_n = maxi(seeds, 40)

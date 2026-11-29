@@ -229,7 +229,8 @@ static func _assemble(spec: Dictionary) -> Dictionary:
 	var raw_body = 0.0
 	var eff_body = 0.0
 	for id in RpgDefs.STATS:
-		var base = maxf(RpgDefs.STAT_MIN, float(raw.get(id, RpgDefs.STAT_MIN)))
+		# (the second season: a stat counts at least FIGHT_FLOOR in a fight)
+		var base = maxf(RpgDefs.FIGHT_FLOOR, float(raw.get(id, RpgDefs.STAT_MIN)))
 		var pct = float(agg.get("stat_pct:" + id, 0.0)) + float(agg.get("stat_pct:all", 0.0))
 		if RpgDefs.BODY.has(id):
 			pct += float(agg.get("stat_pct:body", 0.0))

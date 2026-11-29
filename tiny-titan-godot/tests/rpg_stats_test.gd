@@ -421,6 +421,11 @@ func _init() -> void:
 	var s_bench = RpgStats.ss_of("Bench Press - Barbell", {"reps": 5, "weightKg": 100.0})
 	ok(near(s_bench, 100.0 * (1.0 + 5.0 / 30.0) / 150.0), "weighted: the estimated max over the anchor", s_bench)
 	ok(near(RpgStats.ss_of("Bench Press - Barbell", {"reps": 20, "weightKg": 100.0}), 100.0 * (1.0 + 12.0 / 30.0) / 150.0), "reps past 12 count as 12")
+	# (the second season: strength for the body weight; an elite anchor is for a lifter of ANCHOR_BW kg)
+	var light_me = RpgStats.ss_of("Bench Press - Barbell", {"reps": 5, "weightKg": 100.0}, {}, 60.0)
+	var heavy_me = RpgStats.ss_of("Bench Press - Barbell", {"reps": 5, "weightKg": 100.0}, {}, 110.0)
+	ok(near(heavy_me, s_bench / pow(110.0 / 80.0, RpgStats.BW_POW)) and light_me > s_bench and heavy_me < s_bench and near(RpgStats.bw_scale(80.0), 1.0),
+		"the same bench is more for a lighter lifter, less for a heavier one", [light_me, s_bench, heavy_me])
 	ok(near(RpgStats.ss_of("Bench Press - Dumbbell", {"reps": 8, "weightKg": 40.0}), 40.0 * (1.0 + 8.0 / 30.0) / (150.0 * 0.48)), "a dumbbell a hand against 0.48 of the barbell's")
 	ok(near(RpgStats.ss_of("Swing", {"reps": 12, "weightKg": 32.0}), 32.0 * 1.4 / 80.0) and near(RpgStats.ss_of("Lat Pulldown", {"reps": 10, "weightKg": 80.0}), 80.0 * (1.0 + 10.0 / 30.0) / 130.0), "a kettlebell swing and a cable pulldown")
 	var s_raise = RpgStats.ss_of("Lateral Raise - Cable", {"reps": 24, "weightKg": 10.0})
@@ -431,7 +436,7 @@ func _init() -> void:
 		"the player's own L+R switch, on and off, is followed")
 	ok(near(RpgStats.ss_of("Pull-up", {"reps": 10, "weightKg": 0.0}), 10.0 / 25.0) and near(RpgStats.ss_of("Push-up", {"reps": 30, "weightKg": 0.0}), 0.5) and near(RpgStats.ss_of("Dip", {"reps": 7, "weightKg": 0.0}), 0.2),
 		"a bodyweight movement with a rep anchor: reps over the anchor")
-	ok(near(RpgStats.ss_of("Pull-up - Weighted", {"reps": 10, "weightKg": 20.0}, {}, 80.0), 0.4 * 1.25) and near(RpgStats.ss_of("Pull-up - Weighted", {"reps": 10, "weightKg": 15.0}), 0.4 * (1.0 + 15.0 / 75.0)),
+	ok(near(RpgStats.ss_of("Pull-up - Weighted", {"reps": 10, "weightKg": 20.0}, {}, 80.0), 0.4 * 1.25) and near(RpgStats.ss_of("Pull-up - Weighted", {"reps": 10, "weightKg": 15.0}), 0.4 * (1.0 + 15.0 / RpgStats.BW_UNKNOWN)),
 		"with weight added: times (1 + kg / bodyweight), 75 kg when unknown")
 	ok(near(RpgStats.ss_of("Squat - Bodyweight", {"reps": 8, "weightKg": 0.0}), 0.1) and near(RpgStats.ss_of("Squat - Bodyweight", {"reps": 40, "weightKg": 0.0}), 0.25) and near(RpgStats.ss_of("Sit-up", {"reps": 20, "weightKg": 0.0}), 0.25),
 		"any other weightless set: reps / 80, at most 0.25")
@@ -473,18 +478,21 @@ func _init() -> void:
 	var one_bench = only_lifts({"Bench Press - Barbell": three(8, 40)})
 	var sh1 = RpgStats.sheet(inp(one_bench))
 	var ss1 = 40.0 * (1.0 + 8.0 / 30.0) / 150.0
-	var want1 = 1.0 + RpgStats.PEAK * pow(0.6 * ss1, 0.85) * (1.0 - exp(-1.0 / 3.0)) + 30.0 * log(1.0 + 3.0 / 40.0) / log(101.0)
-	ok(near(float(sh1.stats.chest.raw), want1, 1e-9) and int(sh1.stats.chest.v) == int(floor(want1)), "one bench session: 1 + peak * ramp + work, to the letter", [sh1.stats.chest.raw, want1])
-	var want_arm = 1.0 + 30.0 * log(1.0 + 1.5 / 40.0) / log(101.0)
-	ok(near(float(sh1.stats.arms.raw), want_arm) and near(float(sh1.stats.shoulders.raw), want_arm) and near(float(sh1.stats.back.raw), 1.0) and near(float(sh1.stats.legs.raw), 1.0) and near(float(sh1.stats.core.raw), 1.0),
-		"the bench also works triceps and front delts: half a set each of work, no strength score", [sh1.stats.arms.raw, want_arm])
+	# (the second season: a body stat is strength alone, 1 + STR_PTS * the blended score over STR_FLOOR; no ramp,
+	# no points for sets)
+	var want1 = 1.0 + RpgStats.STR_PTS * (0.6 * ss1 - RpgStats.STR_FLOOR) / (1.0 - RpgStats.STR_FLOOR)
+	ok(near(float(sh1.stats.chest.raw), want1, 1e-9) and int(sh1.stats.chest.v) == int(floor(want1)), "one bench session: 1 + STR_PTS * the score over the floor, to the letter", [sh1.stats.chest.raw, want1])
+	ok(near(float(sh1.stats.arms.raw), 1.0) and near(float(sh1.stats.shoulders.raw), 1.0) and near(float(sh1.stats.back.raw), 1.0) and near(float(sh1.stats.legs.raw), 1.0) and near(float(sh1.stats.core.raw), 1.0),
+		"the bench also works triceps and front delts: sets alone give no points", [sh1.stats.arms.raw])
 	ok(near(float(sh1.stats.speed.raw), 1.0) and near(float(sh1.stats.grip.raw), 1.0) and near(float(sh1.stats.mind.raw), 1.0) and near(float(sh1.stats.flow.raw), 1.0)
 		and float(sh1.stats.endurance.raw) > 1.0 and float(sh1.stats.grit.raw) > 1.0 and int(sh1.days) == 1 and int(sh1.sessions) == 1,
 		"one lift: no speed, grip, mind or flow; a little endurance and grit for showing up")
-	ok(near(RpgStats.body_raw([0.5, 0.4, 0.3], 9.0, 200.0), 1.0 + RpgStats.PEAK * pow(0.6 * 0.5 + 0.25 * 0.4 + 0.15 * 0.3, 0.85) * (1.0 - exp(-3.0)) + 30.0 * log(6.0) / log(101.0)),
-		"the blend of three movements: 0.6, 0.25, 0.15")
-	ok(near(RpgStats.body_raw([3.0, 3.0, 3.0], 1000.0, 0.0), 1.0 + RpgStats.PEAK * pow(1.2, 0.85)) and near(RpgStats.body_raw([3.0], 1000.0, 1.0e9), 99.99) and near(RpgStats.body_raw([], 0.0, 0.0), 1.0),
-		"the strength score counts up to 1.2 and a stat ends at 99.99")
+	ok(near(RpgStats.body_raw([0.5, 0.4, 0.3], 9.0, 200.0), 1.0 + RpgStats.STR_PTS * ((0.6 * 0.5 + 0.25 * 0.4 + 0.15 * 0.3) - RpgStats.STR_FLOOR) / (1.0 - RpgStats.STR_FLOOR))
+		and near(RpgStats.body_raw([0.5, 0.4, 0.3], 1.0, 0.0), RpgStats.body_raw([0.5, 0.4, 0.3], 300.0, 5000.0)),
+		"the blend of three movements: 0.6, 0.25, 0.15; days and sets change nothing")
+	ok(near(RpgStats.body_raw([0.2, 0.2, 0.2], 50.0, 0.0), 1.0 + RpgStats.STR_PTS * (0.2 - RpgStats.STR_FLOOR) / (1.0 - RpgStats.STR_FLOOR)) and near(RpgStats.body_raw([3.0], 1000.0, 1.0e9), 99.99)
+		and near(RpgStats.body_raw([], 0.0, 0.0), 1.0) and near(RpgStats.body_raw([0.1], 9.0, 9.0), 1.0),
+		"under the floor nothing, and a stat ends at 99.99")
 
 	# --- the three-movement blend in a log --------------------------------------------
 	var one_move = only_lifts({"Bench Press - Barbell": three(5, 100)})
@@ -536,9 +544,9 @@ func _init() -> void:
 	var f_climb = RpgStats.scan(inp(climbed), TODAY)
 	var r_climb = raws(climbed)
 	ok(near(float(f_climb.work.arms), 4.0) and near(float(f_climb.work.back), 0.0) and near(float(f_climb.climb_work.arms), 4.0) and f_climb.days.arms.is_empty()
-		and float(r_climb.arms) > 1.0 and near(float(r_climb.back), 1.0) and near(float(r_climb.chest), 1.0) and near(float(r_climb.legs), 1.0),
+		and near(float(r_climb.back), 1.0) and near(float(r_climb.chest), 1.0) and near(float(r_climb.legs), 1.0),
 		"a climbing session: four sets of work for the arms, none for the back", [f_climb.work, r_climb])
-	ok(near(float(r_climb.arms), 1.0 + 30.0 * log(1.0 + 4.0 / 40.0) / log(101.0)), "(climbing gives the arms work, no strength score)", r_climb.arms)
+	ok(near(float(r_climb.arms), 1.0) and float(r_climb.grip) > 1.0, "(the second season: that work is no strength, so the arms stay; climbing raises grip)", r_climb.arms)
 
 	# --- mobility goes to flow only ---------------------------------------------------
 	var base = blank_save()
@@ -583,9 +591,10 @@ func _init() -> void:
 		"one session: its sets, its mobility sets, whether it is strength work")
 
 	# --- speed ---------------------------------------------------------------------
-	var sp_want = 1.0 + 40.0 * clampf((180.0 / 300.0 - 0.2) / 0.65, 0.0, 1.1) * (1.0 - exp(-10.0 / 3.0)) + 25.0 * log(1.0 + 10.0 / 4.0) / log(1.0 + 150.0 / 4.0) + 15.0 * log(1.0 + 50.0 / 20.0) / log(1.0 + 1500.0 / 20.0)
+	# (the second season: the best pace counts at once, no ramp over the first runs)
+	var sp_want = 1.0 + 40.0 * clampf((180.0 / 300.0 - 0.2) / 0.65, 0.0, 1.1) + 25.0 * log(1.0 + 10.0 / 4.0) / log(1.0 + 150.0 / 4.0) + 15.0 * log(1.0 + 50.0 / 20.0) / log(1.0 + 1500.0 / 20.0)
 	ok(near(RpgStats.speed_raw(300.0, 10.0, 50.0), sp_want) and near(RpgStats.speed_raw(0.0, 0.0, 0.0), 1.0) and RpgStats.speed_raw(100.0, 1000.0, 9000.0) < 99.991
-		and near(RpgStats.speed_raw(120.0, 3.0, 0.0) - RpgStats.speed_raw(0.0, 3.0, 0.0), 40.0 * 1.1 * (1.0 - exp(-1.0))),
+		and near(RpgStats.speed_raw(120.0, 3.0, 0.0) - RpgStats.speed_raw(0.0, 3.0, 0.0), 40.0 * 1.1),
 		"speed, to the letter (no timed run: no pace part; the pace part stops at 1.1)", [RpgStats.speed_raw(300.0, 10.0, 50.0), sp_want])
 	var runs = blank_save()
 	runs.sessions = [run("2026-11-10", 5000.0, 1500), run("2026-11-12", 8000.0), run("2026-11-14", 1200.0, 240)]
@@ -608,7 +617,7 @@ func _init() -> void:
 	ok(st_runs.prs.bestPaceSecPerKm != null and float(f_split.pace) <= float(st_runs.prs.bestPaceSecPerKm) + 1e-9, "never slower than the rules' own best pace record", [f_split.pace, st_runs.prs.bestPaceSecPerKm])
 
 	# --- endurance -------------------------------------------------------------------
-	var en_want = 1.0 + 60.0 * log(1.0 + 10.0 / 2.0) / log(1.0 + 42.2 / 2.0) * (1.0 - exp(-4.0 / 3.0)) + 20.0 * log(1.0 + 60.0 / 30.0) / log(1.0 + 5000.0 / 30.0) + 12.0 * log(1.0 + 30.0 / 20.0) / log(1.0 + 2000.0 / 20.0)
+	var en_want = 1.0 + 60.0 * log(1.0 + 10.0 / 2.0) / log(1.0 + 42.2 / 2.0) + 20.0 * log(1.0 + 60.0 / 30.0) / log(1.0 + 5000.0 / 30.0) + 12.0 * log(1.0 + 30.0 / 20.0) / log(1.0 + 2000.0 / 20.0)
 	ok(near(RpgStats.endurance_raw(10.0, 4.0, 60.0, 30.0), en_want), "endurance, to the letter", [RpgStats.endurance_raw(10.0, 4.0, 60.0, 30.0), en_want])
 	var far = blank_save()
 	far.sessions = [run("2026-11-10", 10000.0, 3300), ride("2026-11-11", 40000.0), walk("2026-11-12", 6000.0, 10.0), lift("2026-11-13", {"Squat - Barbell": three(5, 60)})]
@@ -620,9 +629,9 @@ func _init() -> void:
 	ok(near(RpgStats.grade_pts(-1, null), 9.0) and near(RpgStats.grade_pts(0, null), 14.0) and near(RpgStats.grade_pts(4, null), 34.0) and near(RpgStats.grade_pts(10, null), 64.0) and near(RpgStats.grade_pts(null, null), 0.0),
 		"the hardest send: VB 9, V0 14, V4 34, V10 64; never sent 0")
 	ok(near(RpgStats.grade_pts(5, 4), 41.0) and near(RpgStats.grade_pts(5, 5), 41.0) and near(RpgStats.grade_pts(5, 3), 39.0) and near(RpgStats.grade_pts(5, null), 39.0), "+2 when the hardest flash is within a grade of it")
-	var gr_want = 1.0 + (34.0 + minf(10.0, 0.2 * 20.0) + minf(6.0, 45.0 / 20.0)) * (1.0 - exp(-12.0 / 3.0)) + 20.0 * log(1.0 + 150.0 / 30.0) / log(1.0 + 3000.0 / 30.0) + 6.0 * log(1.0 + 80.0 / 100.0) / log(1.0 + 3000.0 / 100.0)
-	ok(near(RpgStats.grip_raw(34.0, 20.0, 45.0, 12.0, 150.0, 80.0), gr_want) and near(RpgStats.grip_raw(34.0, -15.0, 0.0, 12.0, 0.0, 0.0), 1.0 + 34.0 * (1.0 - exp(-4.0)))
-		and near(RpgStats.grip_raw(0.0, 500.0, 900.0, 300.0, 0.0, 0.0), 1.0 + 16.0 * (1.0 - exp(-100.0))),
+	var gr_want = 1.0 + (34.0 + minf(10.0, 0.2 * 20.0) + minf(6.0, 45.0 / 20.0)) + 20.0 * log(1.0 + 150.0 / 30.0) / log(1.0 + 3000.0 / 30.0) + 6.0 * log(1.0 + 80.0 / 100.0) / log(1.0 + 3000.0 / 100.0)
+	ok(near(RpgStats.grip_raw(34.0, 20.0, 45.0, 12.0, 150.0, 80.0), gr_want) and near(RpgStats.grip_raw(34.0, -15.0, 0.0, 12.0, 0.0, 0.0), 1.0 + 34.0)
+		and near(RpgStats.grip_raw(0.0, 500.0, 900.0, 300.0, 0.0, 0.0), 1.0 + 16.0),
 		"grip, to the letter (an assisted hang adds nothing; the hang parts stop at 10 and 6)", [RpgStats.grip_raw(34.0, 20.0, 45.0, 12.0, 150.0, 80.0), gr_want])
 	var crag = blank_save()
 	crag.sessions = [climb("2026-11-10", [[2, "flash", 3], [3, "send", 2], [6, "attempt", 5], [5, "send", 0]]),
@@ -841,8 +850,8 @@ func _init() -> void:
 	bw_log.body = [weigh("2026-11-10", 80.0), weigh("2026-11-20", 100.0)]
 	bw_log.sessions = [lift("2026-11-10", {"Pull-up - Weighted": [[10, 20]]}), lift("2026-11-12", {"Chin-up - Weighted": [[10, 20]]}), lift("2026-11-22", {"Dip - Weighted": [[7, 20]]})]
 	var f_bw = RpgStats.scan(inp(bw_log), TODAY)
-	ok(near(float(f_bw.moves["pull-up"].ss), 0.4 * (1.0 + 20.0 / 75.0)) and near(float(f_bw.moves["chin-up"].ss), 0.4 * (1.0 + 20.0 / 80.0)) and near(float(f_bw.moves["dip"].ss), 0.2 * (1.0 + 20.0 / 100.0)),
-		"the bodyweight a set is measured against: the newest check-in before its day, 75 kg when there is none yet", [f_bw.moves["pull-up"].ss, f_bw.moves["chin-up"].ss, f_bw.moves["dip"].ss])
+	ok(near(float(f_bw.moves["pull-up"].ss), 0.4 * (1.0 + 20.0 / 80.0)) and near(float(f_bw.moves["chin-up"].ss), 0.4 * (1.0 + 20.0 / 80.0)) and near(float(f_bw.moves["dip"].ss), 0.2 * (1.0 + 20.0 / 100.0)),
+		"the bodyweight a set is measured against: the newest check-in before its day, the first check-in when there is none before it yet", [f_bw.moves["pull-up"].ss, f_bw.moves["chin-up"].ss, f_bw.moves["dip"].ss])
 	var claim_up = mixed.duplicate(true)
 	claim_up.claims.append(perfect(Dates.add_days(TODAY, -1)))
 	ok(changed(before, raws(claim_up)) == ["grit"] and near(float(raws(claim_up).grit) - float(before.grit), 0.5), "a perfect day is half a point of grit", raws(claim_up).grit)
@@ -887,11 +896,10 @@ func _init() -> void:
 	mind_less.reading[0].pages = int(mind_less.reading[0].pages) + n_mind - 1
 	ok(n_mind > 0 and int(RpgStats.sheet(inp(mind_more)).stats.mind.v) == int(sh.stats.mind.v) + 1 and int(RpgStats.sheet(inp(mind_less)).stats.mind.v) == int(sh.stats.mind.v),
 		"mind: that many more pages is the next point, one fewer is not", [sh.stats.mind.next, n_mind])
+	# (the second season: sets are no strength, so the next point of a body stat is never "more sets")
 	var light = {"reps": 5, "weightKg": 60.0}
-	var n_back = number_before(str(sh.stats.back.next), "more sets? for it")
-	ok(n_back > 0 and int(RpgStats.sheet(inp(with_sets(mixed, "Bent Over Row - Barbell", n_back, light))).stats.back.v) == int(sh.stats.back.v) + 1
-		and int(RpgStats.sheet(inp(with_sets(mixed, "Bent Over Row - Barbell", n_back - 1, light))).stats.back.v) == int(sh.stats.back.v),
-		"back: that many more sets is the next point, one fewer is not", [sh.stats.back.next, n_back])
+	ok(not str(sh.stats.back.next).contains("more set") and int(RpgStats.sheet(inp(with_sets(mixed, "Bent Over Row - Barbell", 60, light))).stats.back.v) == int(sh.stats.back.v),
+		"back: sixty more light sets are no point; the next point is a heavier set", [sh.stats.back.next])
 	var n_grit = number_before(str(sh.stats.grit.next), "more days? trained")
 	var grit_more = mixed.duplicate(true)
 	var grit_less = mixed.duplicate(true)
@@ -904,17 +912,20 @@ func _init() -> void:
 		"grit: that many more days trained is the next point, one fewer is not", [sh.stats.grit.next, n_grit])
 	var first = player_first()
 	var sh_first = RpgStats.sheet(inp(first))
-	ok(str(sh_first.stats.chest.next).contains("one more chest day") and str(sh_first.stats.speed.next) == "Log a run to start it." and str(sh_first.stats.grip.next) == "Log a climbing session to start it."
+	ok(str(sh_first.stats.chest.next).contains("Bench Press") and str(sh_first.stats.speed.next) == "Log a run to start it." and str(sh_first.stats.grip.next) == "Log a climbing session to start it."
 		and str(sh_first.stats.mind.next) == "Log the pages you read to start it." and str(sh_first.stats.flow.next) == "Log physical therapy or a stretch to start it.",
-		"after a first session: a second day of a part is the nearest point; untouched traits say how to start", [sh_first.stats.chest.next, sh_first.stats.speed.next])
-	ok(str(sh_first.stats.endurance.next).begins_with("Next point: a run, or ") and str(sh.stats.endurance.next).contains("a run of ") and str(sh.stats.endurance.next).contains(" mi"),
-		"endurance: with no run yet any run is the next point; later it is a run longer than the longest, in miles", [sh_first.stats.endurance.next, sh.stats.endurance.next])
+		"after a first session: a heavier set of the part's best lift is the nearest point; untouched traits say how to start", [sh_first.stats.chest.next, sh_first.stats.speed.next])
+	ok(str(sh_first.stats.endurance.next).begins_with("Next point: a run, or ") and str(sh.stats.endurance.next).contains("run"),
+		"endurance: with no run yet any run is the next point; later another run", [sh_first.stats.endurance.next, sh.stats.endurance.next])
 	var ran = first.duplicate(true)
 	ran.sessions.append(run(TODAY, 1000.0))
 	ok(int(RpgStats.sheet(inp(ran)).stats.endurance.v) > int(sh_first.stats.endurance.v), "and a first short run does give it")
 	var next_day = first.duplicate(true)
 	next_day.sessions.append(lift(Dates.add_days(TODAY, -2), {"Bench Press - Barbell": [[8, 40], [8, 40], [8, 40], [8, 40]]}))
-	ok(int(RpgStats.sheet(inp(next_day)).stats.chest.v) > int(sh_first.stats.chest.v), "and one more chest day does give it")
+	var heavier_day = first.duplicate(true)
+	heavier_day.sessions.append(lift(Dates.add_days(TODAY, -2), {"Bench Press - Barbell": [[8, 60]]}))
+	ok(int(RpgStats.sheet(inp(next_day)).stats.chest.v) == int(sh_first.stats.chest.v) and int(RpgStats.sheet(inp(heavier_day)).stats.chest.v) > int(sh_first.stats.chest.v),
+		"one more chest day as light changes nothing; a heavier bench does")
 	var strong = only_lifts({"Squat - Barbell": three(5, 100)})
 	for d in range(1, 14):
 		strong.sessions.append(lift(Dates.add_days(TODAY, -d), {"Squat - Barbell": three(5, 100)}))
@@ -932,13 +943,14 @@ func _init() -> void:
 		"legs: the heavier set it names (a whole plate step in pounds) is the next point, a step less is not", [sh_strong.stats.legs.next, goal_lb])
 
 	# --- one session, a month, eight months -----------------------------------------------
-	ok(RpgDefs.BODY.all(func(id): return float(sh_first.stats[id].raw) > 1.0 and float(sh_first.stats[id].raw) < 12.0) and float(sh_first.stats.grit.raw) < 5.0 and float(sh_first.might) < 8.0,
-		"a first session: every part trained is above 1 and nothing is high yet", short(first))
+	ok(RpgDefs.BODY.filter(func(id): return float(sh_first.stats[id].raw) > 1.0).size() >= 3 and RpgDefs.BODY.all(func(id): return float(sh_first.stats[id].raw) < 25.0)
+		and float(sh_first.stats.grit.raw) < 5.0 and float(sh_first.might) < 12.0,
+		"a first session: the parts it lifted for count at once (a beginner's), nothing is high yet", short(first))
 	var month = player_month()
 	var sh_month = RpgStats.sheet(inp(month))
-	ok(int(sh_month.sessions) == 12 and int(sh_month.days) == 12 and RpgDefs.BODY.all(func(id): return float(sh_month.stats[id].raw) > float(sh_first.stats[id].raw))
-		and float(sh_month.might) > 10.0 and float(sh_month.might) < 35.0 and float(sh_month.stats.grit.raw) > float(sh_first.stats.grit.raw) + 5.0,
-		"a month of three days a week: every body stat above the first day's, a beginner's might", short(month))
+	ok(int(sh_month.sessions) == 12 and int(sh_month.days) == 12 and RpgDefs.BODY.all(func(id): return float(sh_month.stats[id].raw) >= float(sh_first.stats[id].raw))
+		and float(sh_month.might) > float(sh_first.might) + 3.0 and float(sh_month.might) < 35.0 and float(sh_month.stats.grit.raw) > float(sh_first.stats.grit.raw) + 5.0,
+		"a month of three days a week, heavier as it goes: no body stat under the first day's, a beginner's might", short(month))
 	var eight = player_eight_months()
 	var t0 = Time.get_ticks_msec()
 	var sh_eight = RpgStats.sheet(inp(eight))

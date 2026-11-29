@@ -118,11 +118,16 @@ One pass over the lift sessions, oldest first, up to a cutoff date. Per exercise
   `peak_ss[part] = 0.6 * best + 0.25 * second + 0.15 * third` over the part's movements (so more
   good movements for a part raise it).
 
+**The second season (2026-11-29)** replaced this curve: a body stat is strength for the body weight and
+nothing else (no ramp over the first days, no points for sets), every anchor times (bw / 80)^0.67 at the
+set's day; the traits' bests (pace, longest run, hardest send) count at once. See CLAUDE.md "THE SECOND
+SEASON" for the numbers of the fight that changed with it (offence, HP, REF_STAT, the fight floor) and the
+fresh start.
+
 ```
-ramp      = 1 - exp(-days[part].size() / 3.0)
-peak_pts  = PEAK (64, tune) * pow(clamp(peak_ss, 0, 1.2), 0.85) * ramp
-work_pts  = 30 * log(1 + work / 40.0) / log(101.0)
-raw       = clamp(1 + peak_pts + work_pts, 1, 99.99)
+x         = clamp((peak_ss - STR_FLOOR (0.1)) / (1 - STR_FLOOR), 0, 1.2)
+raw       = clamp(1 + STR_PTS (95) * x, 1, 99.99)
+(first season: 1 + 64 * peak_ss^0.85 * (1 - exp(-days / 3)) + 30 * log(1 + work / 40) / log(101))
 ```
 
 ### 2.2 Traits

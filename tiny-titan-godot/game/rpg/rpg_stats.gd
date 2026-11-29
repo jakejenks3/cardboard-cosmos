@@ -32,8 +32,24 @@ extends RefCounted
 # --- body stats (plan 2.1) ---------------------------------------------------
 
 ## Points a part's strength score can give (at a score of 1, the elite anchor).
+## (Before 2026-11-29: PEAK * score^PEAK_POW * ramp(days) + WORK_PTS for the sets done. Kept for the old tests' sake
+## of reading; the curve is STRENGTH below.)
 const PEAK = 64.0
 const PEAK_POW = 0.85
+## THE REALM'S SECOND SEASON (2026-11-29, the user: "I've only been working out in app for 2 weeks and only played
+## realm like twice and I'm easily at region 8 without dying... maybe just starting by using my current best lifts
+## and relative strengths for my base stats... I want to work on steadily getting stronger to improve my power over
+## time"): a body stat is HOW STRONG the part is for the body that lifts it, and nothing else. No ramp over the
+## first days (a best lift counts at once) and no points for sets done (volume is no strength): a stat moves when a
+## set is heavier, or has more reps at a weight, than the part's best. raw = 1 + STR_PTS * x^STR_POW, x = (the
+## blended strength score - STR_FLOOR) / (1 - STR_FLOOR), clamped 0..SS_MAX.
+const STR_PTS = 95.0
+const STR_FLOOR = 0.1
+const STR_POW = 1.0
+## The anchors are elite lifts of a lifter of ANCHOR_BW kg; a heavier lifter's is (bw / ANCHOR_BW)^BW_POW of it
+## (strength grows with body weight slower than the weight itself), the bodyweight of that day.
+const ANCHOR_BW = 80.0
+const BW_POW = 0.67
 ## The blended strength score counts up to this.
 const SS_MAX = 1.2
 ## The best three movements of a part, blended.
@@ -49,8 +65,9 @@ const WORK_AT = 4000.0
 ## The estimated one-rep max of a set: kg * (1 + min(reps, E1RM_REPS) / E1RM_DIV).
 const E1RM_REPS = 12.0
 const E1RM_DIV = 30.0
-## The bodyweight used when no check-in says it.
-const BW_UNKNOWN = 75.0
+## The bodyweight used when no check-in says it (the anchors' own since the second season: a lifter who has not
+## weighed in is measured against them as they are).
+const BW_UNKNOWN = 80.0
 ## A weightless set of a movement with no rep standard.
 const WEIGHTLESS_CAP = 0.25
 const WEIGHTLESS_REPS = 80.0
@@ -405,6 +422,11 @@ static func _reps_ss(info: Dictionary, reps: float) -> float:
 	return minf(WEIGHTLESS_CAP, reps / WEIGHTLESS_REPS)
 
 
+## What an anchor is multiplied by for a lifter of `bw` kg (ANCHOR_BW: 1).
+static func bw_scale(bw: float) -> float:
+	return pow(maxf(40.0, bw) / ANCHOR_BW, BW_POW)
+
+
 ## The strength score of one real set of a lift (plan 2.1). `sides`: 2 when
 ## its reps are both sides added up; `bw`: the bodyweight of that day in kg.
 ## A weighted set never scores under the same reps without the weight.
@@ -426,7 +448,7 @@ static func set_ss(info: Dictionary, one: Dictionary, sides: int, bw: float) -> 
 		return _reps_ss(info, reps) * (1.0 + kg / maxf(1.0, bw))
 	if float(info.anchor) <= 0.0:
 		return _reps_ss(info, reps)
-	var ss = kg * (1.0 + minf(reps, E1RM_REPS) / E1RM_DIV) / float(info.anchor)
+	var ss = kg * (1.0 + minf(reps, E1RM_REPS) / E1RM_DIV) / (float(info.anchor) * bw_scale(bw))
 	if bool(info.capped):
 		ss = minf(ss, DEFAULT_CAP)
 	return maxf(ss, _reps_ss(info, reps))
@@ -468,7 +490,9 @@ static func _bodyweights(body: Array) -> Array:
 ## latest one: whatever is logged from a day on can then never lower what a
 ## set of that day scored.
 static func _bw_on(weights: Array, date: String) -> float:
-	var kg = BW_UNKNOWN
+	# (before the first check-in: that first one, the nearest thing to the body that lifted; the second season
+	# measures strength against the body weight, and 75 kg for a 87 kg lifter overrated his first weeks)
+	var kg = float(weights[0][1]) if not weights.is_empty() else BW_UNKNOWN
 	for w in weights:
 		if str(w[0]) >= date:
 			break
@@ -617,7 +641,7 @@ static func _take_lift(f: Dictionary, s: Dictionary, date: String, wk: String, m
 			f.moves[i.mkey] = {"ss": best_ss, "mkey": str(i.mkey), "move": str(i.move), "name": lift_name, "kind": _set_kind(i, best),
 				"kg": _num(best.get("weightKg")), "reps": int(_num(best.get("reps"))), "sec": int(_num(best.get("holdSec"))),
 				"band": str(best.get("band", "")), "sides": sides, "date": date, "parts": i.own,
-				"anchor": float(i.anchor), "capped": bool(i.capped), "bw_anchor": float(i.bw_anchor), "bw": bw}
+				"anchor": float(i.anchor) * bw_scale(bw), "capped": bool(i.capped), "bw_anchor": float(i.bw_anchor), "bw": bw}
 
 
 static func _take_climb(f: Dictionary, s: Dictionary, climb_work: Dictionary) -> void:
@@ -874,24 +898,23 @@ static func peak_ss(scores: Array) -> float:
 	return out
 
 
-## A body stat from its best movements' strength scores (best first), the days
-## it was trained on and the sets it got.
-static func body_raw(scores: Array, days: float, work: float) -> float:
-	var peak_pts = PEAK * pow(clampf(peak_ss(scores), 0.0, SS_MAX), PEAK_POW) * ramp(days)
-	var work_pts = WORK_PTS * _logc(work, WORK_K, WORK_AT)
-	return _clamp(1.0 + peak_pts + work_pts)
+## A body stat from its best movements' strength scores (best first). (`days` and `work` are no longer counted,
+## since the second season: a stat is strength, see STR_PTS.)
+static func body_raw(scores: Array, _days: float = 0.0, _work: float = 0.0) -> float:
+	var x = clampf((peak_ss(scores) - STR_FLOOR) / (1.0 - STR_FLOOR), 0.0, SS_MAX)
+	return _clamp(1.0 + STR_PTS * pow(x, STR_POW))
 
 
-## `pace`: the best seconds a km, 0 when no run was timed.
+## `pace`: the best seconds a km, 0 when no run was timed. (The best pace counts at once, as a best lift does.)
 static func speed_raw(pace: float, runs: float, run_km: float) -> float:
 	var pace_part = clampf((SPEED_PACE_REF / pace - SPEED_PACE_OFF) / SPEED_PACE_SPAN, 0.0, SPEED_PACE_TOP) if pace > 0.0 else 0.0
-	return _clamp(1.0 + SPEED_PACE_PTS * pace_part * ramp(runs) + SPEED_RUNS_PTS * _logc(runs, SPEED_RUNS_K, SPEED_RUNS_AT)
+	return _clamp(1.0 + SPEED_PACE_PTS * pace_part + SPEED_RUNS_PTS * _logc(runs, SPEED_RUNS_K, SPEED_RUNS_AT)
 		+ SPEED_KM_PTS * _logc(run_km, SPEED_KM_K, SPEED_KM_AT))
 
 
-## `km`: runs + END_RIDE of the rides + END_WALK of the vest walks.
+## `km`: runs + END_RIDE of the rides + END_WALK of the vest walks. (The longest run counts at once.)
 static func endurance_raw(longest_run_km: float, runs: float, km: float, sessions: float) -> float:
-	return _clamp(1.0 + END_LONG_PTS * _logc(longest_run_km, END_LONG_K, END_LONG_AT) * ramp(runs)
+	return _clamp(1.0 + END_LONG_PTS * _logc(longest_run_km, END_LONG_K, END_LONG_AT)
 		+ END_KM_PTS * _logc(km, END_KM_K, END_KM_AT) + END_SESS_PTS * _logc(sessions, END_SESS_K, END_SESS_AT))
 
 
@@ -906,8 +929,9 @@ static func grade_pts(max_send, max_flash) -> float:
 
 
 static func grip_raw(grade: float, best_hang_kg: float, longest_hang_sec: float, climb_sessions: float, sends: float, forearm_sets: float) -> float:
+	# (the hardest send counts at once, as a best lift does)
 	var peak = grade + minf(HANG_KG_MAX, HANG_KG_PTS * maxf(0.0, best_hang_kg)) + minf(HANG_SEC_MAX, longest_hang_sec / HANG_SEC_DIV)
-	return _clamp(1.0 + peak * ramp(climb_sessions) + SENDS_PTS * _logc(sends, SENDS_K, SENDS_AT)
+	return _clamp(1.0 + peak + SENDS_PTS * _logc(sends, SENDS_K, SENDS_AT)
 		+ FOREARM_PTS * _logc(forearm_sets, FOREARM_K, FOREARM_AT))
 
 
@@ -1062,21 +1086,13 @@ static func _body_lines(part: String, f: Dictionary, settings: Dictionary) -> Ar
 			for i in range(1, top.size()):
 				rest.append(_set_words(top[i], wu))
 			lines.append("Then: %s" % " · ".join(PackedStringArray(rest)))
-	var made = []
-	if int(f.direct[part]) > 0:
-		made.append("%s direct" % _count(float(f.direct[part])))
-	var climb = float(f.climb_work[part])
-	if climb > 0.0:
-		made.append("%s from climbing" % _count(climb))
-	var other = work - float(f.direct[part]) - climb
-	if other >= 0.5:
-		made.append("%s from lifts that also work it" % _count(other))
-	var line = "%s so far" % _plural(int(floor(work + 0.5)), "set", "sets")
-	if made.size() > 1 or (made.size() == 1 and int(f.direct[part]) == 0):
-		line += ": %s" % ", ".join(PackedStringArray(made))
-	lines.append(line)
-	if not f.days[part].is_empty():
-		lines.append("Trained on %s" % _plural(f.days[part].size(), "day", "days"))
+	# (the second season: the stat is the strength of its best movements for the body weight, nothing else)
+	if not top.is_empty():
+		var bw = float(top[0].get("bw", BW_UNKNOWN))
+		lines.append("Strength for your body weight (%s): %d%% of elite, its best %s blended" % [Fmt.fmt_weight(bw, wu, 0),
+			int(round(peak_ss(_scores(f, part)) * 100.0)), "movement" if top.size() == 1 else "%d movements" % top.size()])
+		if top.size() < BLEND.size():
+			lines.append("A %s movement of its own adds to it" % ("second" if top.size() == 1 else "third"))
 	return lines
 
 

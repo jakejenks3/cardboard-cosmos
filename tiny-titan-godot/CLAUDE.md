@@ -2142,6 +2142,39 @@ is the Windows handoff.
       effect at three moments (`fx_catalogue_N.png`). Look at those when changing an effect. A walkthrough
       that waits for a playback must wait by the clock, not by frames (a PC with no vsync draws a
       thousand frames a second): `_wait_idle` in fx.gd and battle.gd.
+  - THE SECOND SEASON (2026-11-29, the user: "I've only been working out in app for 2 weeks and only played realm like
+    twice and I'm easily at region 8 without dying. Do a massive overhaul. You can reset my characters boosts and stuff from
+    workout, maybe just starting by using my current best lifts and relative strengths for my base stats... I want to work on
+    steadily getting stronger to improve my power over time and take a while to be able to beat all 8 regions").
+    - WHY IT WAS EASY (found with tools/rpg_sheet.gd on his Nov 21 backup and tools/rpg_balance.gd `player`): the stats
+      ramped from 1 to about 35 in his first 8 days (`ramp(days)` and points for sets), and a stat barely moved a fight:
+      offence was (20 + stat + gear) x (1 + 0.03 per level) and HP was mostly 8 a level, so 16 points under the road's
+      stat cost 16% of the damage while levels, gear at +10 (x6 a line), relics and items made it up.
+    - STATS ARE STRENGTH (`RpgStats`): a body stat = 1 + `STR_PTS` 95 x (the blended strength score - `STR_FLOOR` 0.1) /
+      0.9, no ramp, no points for sets (`body_raw` ignores days and work; the sheet's lines say "Strength for your body
+      weight (192 lb): 54% of elite"). An anchor is for a lifter of `ANCHOR_BW` 80 kg, times (bw / 80)^`BW_POW` 0.67 at
+      the bodyweight of the set's day (`bw_scale`; before the first check-in, the first check-in; none at all: 80, so
+      nothing is scaled). Traits: the best pace, the longest run and the hardest send count at once (no ramp); the
+      counts (runs, km, sends, pages, PT sets, days) are as they were. His Nov 21 log: legs 53, back 46, shoulders 46,
+      grip 43, arms 33, endurance 28, speed 19, chest 15, core 4.
+    - STATS DECIDE THE FIGHT (`RpgDefs`): offence = (`OFF_BASE` 8 + `OFF_STAT` 2 x stat + gear) x (1 + `LEVEL_STEP`
+      0.015 a level); HP = `HP_BASE` 60 + `HP_LEVEL` 4 a level + 2.5 endurance + 1.5 legs + 1.5 core; every stat counts at
+      least `FIGHT_FLOOR` 10 in a fight (`RpgHero._assemble`; `ref_side` too); `STATUS_PER_POINT` 0.0038 (was 0.005).
+      `REF_STAT` = [10, 30, 42, 50, 56, 61, 65, 69] (was 12 to 52): the Rustyard's boss asks for a beginner's logged
+      lifts, the Chalk Cliffs a solid intermediate, Titan's Rest near the elite. Foes are still solved from the reference
+      hero, so its road and every band of rpg_sim_test hold (78/78).
+    - Where he stands (`rpg_balance player`, PLAYER_RAW = his Nov 21 sheet, gear x0.75): regions 1-2 easy; the region 3
+      boss 25% at the road's level, 65% with a day's boost; region 4's 13% / 63% with a boost / 90% with five levels more;
+      region 5 and 6 bosses 0-3% unless levels, the reference's gear AND a boost (30-45%); 7 and 8 out of reach. Getting
+      stronger (a heavier best, a second and third movement for a part, the chest and core he barely trains) is the way on.
+    - A FRESH START, ONCE (`RpgSave.SEASON` 2, `RpgSave.new_season`, called by App.parse_saved): a Realm played under the
+      first season (no "season" key) starts again: fighter XP, ore, skills, gear upgrades, stages, everything; opened
+      stays true, `prefs` and `hints` carry over. The whole old Realm is kept in `saved.rpg.past` = {season, save (as it
+      was), level, stages, stars}: nothing is lost (it could be put back). Gear and companions come from the main game
+      and are untouched. Never twice. The front page's news card is `NEWS_ID` "news_4" (a new season, real strength,
+      bests count at once, a longer road). `RealmHero.STAT_FROM` says "a heavier ..." instead of the lift kinds.
+    - Tests: rpg_stats_test (the curve, body-weight scaling, no points for sets), rpg_save_test (the new season),
+      rpg_battle_test, rpg_foes_test; every Realm suite passes.
 - Reading: the page of an EARLIER day (2026-11-27, "Allow me to go back to previous day to put what page I
   ended on... I can add pages but then game gets confused about the following day"). `Books.set_page_on(b,
   page, day)`: the day starts where the last logged day before it ended, and the next logged day after it

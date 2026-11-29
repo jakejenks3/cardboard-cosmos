@@ -48,9 +48,17 @@ static func empty_build(build_name: String) -> Dictionary:
 		"gear": {}, "relics": ["", "", ""], "pet": "", "belt": ["", "", ""]}
 
 
+## THE SECOND SEASON (2026-11-29, the user: "Do a massive overhaul. You can reset my characters boosts and stuff
+## from workout"): the stats became real strength (RpgStats.STR_PTS) and the road asks for more of it
+## (RpgDefs.REF_STAT), so a Realm played under the old rules starts again ONCE: `new_season` keeps the whole old
+## progress inside the new one as "past" (nothing is lost; it could be put back) and carries over only what the
+## player chose or was told (the fight preferences and the hints already given). App.parse_saved calls it.
+const SEASON = 2
+
+
 static func empty() -> Dictionary:
 	return {
-		"v": 1, "opened": false,
+		"v": 1, "season": SEASON, "opened": false,
 		"xp": 0, "ore": 0,
 		"nodes": {},
 		"builds": [empty_build(BUILD_NAMES[0]), empty_build(BUILD_NAMES[1]), empty_build(BUILD_NAMES[2])],
@@ -236,6 +244,40 @@ static func parse(raw) -> Dictionary:
 		var held = RpgWorld.blessings_held({"spire": spire})
 		if not held.is_empty():
 			out.spire["bless"] = held
+	# (the season it was played in, and an earlier season's progress kept as it was: `new_season`)
+	if raw.get("season") is int or raw.get("season") is float:
+		out.season = maxi(1, int(raw.season))
+	if raw.get("past") is Dictionary:
+		out["past"] = (raw.past as Dictionary).duplicate(true)
+	return out
+
+
+## A stored Realm as App.parse_saved takes it: parsed, and started again when it was played in an earlier season
+## (a save with no season is the first's). A Realm never played (not opened, no XP, nothing won) only gets the new
+## season's number. The old progress is kept whole in "past": {"season", "save" (as it was stored), "level",
+## "stages" (won), "stars"}.
+static func new_season(raw) -> Dictionary:
+	if not (raw is Dictionary):
+		return empty()
+	var old = parse(raw)
+	var season = int(raw.get("season")) if (raw.get("season") is int or raw.get("season") is float) else 1
+	if season >= SEASON:
+		return old
+	var played = bool(old.opened) or int(old.xp) > 0 or not (old.stages as Dictionary).is_empty()
+	if not played:
+		old.season = SEASON
+		return old
+	var out = empty()
+	out.opened = true
+	out.prefs = (old.prefs as Dictionary).duplicate()
+	out.hints = (old.hints as Dictionary).duplicate()
+	var stars = 0
+	for id in old.stages:
+		var st = old.stages[id]
+		if st is Dictionary and st.get("stars") is Array:
+			stars += (st.stars as Array).filter(func(x): return bool(x)).size()
+	out["past"] = {"season": season, "save": (raw as Dictionary).duplicate(true), "level": level_of(old),
+		"stages": (old.stages as Dictionary).size(), "stars": stars}
 	return out
 
 

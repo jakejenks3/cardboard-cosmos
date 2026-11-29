@@ -2094,7 +2094,8 @@ static func parse_saved(raw):
 	out.todos = Todos.parse(o.get("todos"))
 	out.books = Books.parse(o.get("books"))
 	out["goals"] = LiftGoals.parse(o.get("goals"))
-	out.rpg = RpgSave.parse(o.get("rpg"))
+	# (a Realm played under the first season's rules starts again once, its progress kept: RpgSave.new_season)
+	out.rpg = RpgSave.new_season(o.get("rpg"))
 	if o.get("loadout") is Dictionary:
 		out.loadout = o.loadout.duplicate(true)
 	if o.get("activePet") is String:

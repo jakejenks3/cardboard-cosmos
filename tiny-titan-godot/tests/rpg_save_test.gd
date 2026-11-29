@@ -452,8 +452,9 @@ func _campaign() -> void:
 	var ore0 = int(rpg.ore)
 	rpg = run("campaign upgrade", rpg, func(r): return RpgSave.upgrade(r, head)).rpg
 	rpg = run("campaign socket", rpg, func(r): return RpgSave.socket(r, head, str(r.runes[0].id))).rpg
+	var el0 = int(rpg.items.get("electrolytes", 0))
 	rpg = run("campaign buy", rpg, func(r): return RpgSave.buy_item(r, "electrolytes", 1)).rpg
-	ok(bool(rpg.nodes.get(str(node.id), false)) and RpgSave.build_of(rpg).moves[3] == str(node.ref) and int(rpg.plus.get(head, 0)) == 1 and rpg.socket.get(head) == rpg.runes[0].id and int(rpg.items.get("electrolytes", 0)) == 1
+	ok(bool(rpg.nodes.get(str(node.id), false)) and RpgSave.build_of(rpg).moves[3] == str(node.ref) and int(rpg.plus.get(head, 0)) == 1 and rpg.socket.get(head) == rpg.runes[0].id and int(rpg.items.get("electrolytes", 0)) == el0 + 1
 		and int(rpg.ore) == ore0 - RpgGear.plus_cost(head, 0) - RpgItems.price("electrolytes"), "a skill learned and equipped, gear upgraded and socketed, an item bought", [ore0, rpg.ore])
 	var chest = {"date": DAY, "kinds": ["lift"], "tier": "wood", "ore": 55, "items": [{"id": "chalk_ball", "n": 1}], "rune": false}
 	var before = int(rpg.ore)
@@ -483,5 +484,22 @@ func _app() -> void:
 	saved["rpg"] = RpgSave.copy(rpg)
 	var back = app.parse_saved(JSON.parse_string(JSON.stringify(saved)))
 	ok(back != null and same(back.rpg, rpg) and not rpg.stages.is_empty(), "a save with the campaign's Realm survives App.parse_saved, through JSON", back.rpg.keys() if back != null else null)
-	ok(same(app.parse_saved({"sessions": []}).rpg, RpgSave.empty()) and RpgSave.empty().keys() == ["v", "opened", "xp", "ore", "nodes", "builds", "build", "plus", "runes", "socket", "relics", "scrolls", "items", "stages", "starChests", "caches", "seen", "statsSeen", "feats", "hints", "prefs", "tally", "mastery", "chests", "hunt", "rival", "gauntlet", "spire"],
+	ok(same(app.parse_saved({"sessions": []}).rpg, RpgSave.empty()) and RpgSave.empty().keys() == ["v", "season", "opened", "xp", "ore", "nodes", "builds", "build", "plus", "runes", "socket", "relics", "scrolls", "items", "stages", "starChests", "caches", "seen", "statsSeen", "feats", "hints", "prefs", "tally", "mastery", "chests", "hunt", "rival", "gauntlet", "spire"],
 		"a save without one gets the empty Realm, whose keys are the plan's and no more", RpgSave.empty().keys())
+	# THE SECOND SEASON (2026-11-29): a Realm played under the first season's rules starts again once, its progress
+	# kept whole in "past"; the fight preferences and the hints already given carry over; never twice.
+	var old = RpgSave.copy(rpg)
+	old.erase("season")
+	old.prefs = {"auto": true}
+	old.hints = {"news_3": true}
+	var fresh = RpgSave.new_season(JSON.parse_string(JSON.stringify(old)))
+	ok(int(fresh.season) == RpgSave.SEASON and int(fresh.xp) == 0 and int(fresh.ore) == 0 and (fresh.stages as Dictionary).is_empty() and (fresh.nodes as Dictionary).is_empty()
+		and bool(fresh.opened) and bool(fresh.prefs.get("auto", false)) and bool(fresh.hints.get("news_3", false)), "an old season's Realm starts again (opened, its preferences and hints kept)", fresh.keys())
+	ok(fresh.get("past") is Dictionary and int(fresh.past.season) == 1 and int(fresh.past.stages) == (rpg.stages as Dictionary).size() and int(fresh.past.level) == RpgSave.level_of(rpg)
+		and int(fresh.past.save.get("xp", 0)) == int(rpg.xp), "its old progress is kept in past: the whole save, its level and stages", fresh.get("past", {}).keys())
+	var again = RpgSave.new_season(JSON.parse_string(JSON.stringify(fresh)))
+	ok(same(JSON.parse_string(JSON.stringify(again)), JSON.parse_string(JSON.stringify(fresh))), "a new season's Realm is not started again")
+	var unplayed = RpgSave.new_season({"v": 1, "opened": false, "xp": 0})
+	ok(int(unplayed.season) == RpgSave.SEASON and not unplayed.has("past"), "a Realm never played only gets the new season's number")
+	var through = app.parse_saved({"sessions": [], "rpg": old})
+	ok(through != null and int(through.rpg.season) == RpgSave.SEASON and int(through.rpg.xp) == 0 and through.rpg.get("past") is Dictionary, "App.parse_saved starts an old season's Realm again", through.rpg.keys() if through != null else null)

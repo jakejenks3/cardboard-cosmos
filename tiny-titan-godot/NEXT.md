@@ -21,6 +21,10 @@ sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish
 
 ## Also done 2026-11-29 (asked after the list)
 - [x] Swap or skip a lift of today on the Today card (SwapView; see CLAUDE.md "SWAP OR SKIP A LIFT OF TODAY").
+- [x] Swap on every lift of the prep sheet too.
+- [x] The Realm's second season: stats from best lifts for the body weight, stats decide fights, a longer road, a
+  fresh start with the old progress archived (CLAUDE.md "THE SECOND SEASON"). Ask the user how the first region
+  or two feel on the phone; tune REF_STAT if region 3 or 4 is a wall or a walk.
 
 ## Ideas the user has seen and not yet picked (for giving the app to other people)
 First run that asks what they do and their focus (today it defaults to the owner's "upper body first"); a warning
