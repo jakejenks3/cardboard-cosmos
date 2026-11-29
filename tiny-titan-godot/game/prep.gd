@@ -77,6 +77,9 @@ static func with_prep(settings: Dictionary, date: String, lifts: Array, today: S
 		var entry = {"name": nm, "sets": sets, "ss": int(x.get("ss", 0))}
 		if x.get("goal") is Dictionary and not (x.goal as Dictionary).is_empty():
 			entry["goal"] = clean_goal(x.goal)
+		# (an optional lift of the plan kept in a prep the game made: still optional, Dose.mark_optional)
+		if x.get("optional") is Dictionary:
+			entry["optional"] = (x.optional as Dictionary).duplicate()
 		clean.append(entry)
 	if not clean.is_empty():
 		out[date] = {"lifts": clean, "at": at_ms}
@@ -107,10 +110,14 @@ static func typed_lift(typed: String, own: Array) -> Dictionary:
 
 ## A prep to start from: the day's planned lifts (Missions.day_plan or Missions.ahead's plan), each the way it
 ## was done last with the aim for next time (LiftTrend.next_target), a never-done one with START_SETS x START_REPS.
-static func from_plan(plan_lifts: Array, step_kg: float) -> Array:
+static func from_plan(plan_lifts: Array, step_kg: float, keep_optional: bool = false) -> Array:
 	var out = []
 	for l in plan_lifts:
 		if bool(l.get("pt", false)):
+			continue
+		# (an optional lift, Dose.mark_optional, is not prepped by itself: a prep is what the player means to do;
+		# picked on its own row, it is added)
+		if l.get("optional") is Dictionary and not keep_optional:
 			continue
 		var opts = l.get("options", [])
 		var o = opts[0] if not opts.is_empty() else {"name": str(l.get("name", "")), "last": l.get("last", {}).get("sets", []), "new": false}
@@ -118,6 +125,8 @@ static func from_plan(plan_lifts: Array, step_kg: float) -> Array:
 			out.append({"name": str(l.name), "sets": (l.aimSets as Array).duplicate(true), "ss": int(l.get("ss", 0))})
 			continue
 		out.append({"name": str(o.name), "sets": aim_of(o.get("last", []), step_kg), "ss": 0})
+		if l.get("optional") is Dictionary:
+			out[out.size() - 1]["optional"] = (l.optional as Dictionary).duplicate()
 	return out
 
 
@@ -160,6 +169,8 @@ static func plan_lifts(prep, before: Array, today: String, marks: Dictionary) ->
 			"kind": Missions.kind_of(n), "variations": [n], "last": last, "since": since, "gap": 0.0, "same": 0,
 			"prep": true, "aimSets": (x.get("sets", []) as Array).duplicate(true), "ss": int(x.get("ss", 0)),
 			"goal": goal_of(x)})
+		if x.get("optional") is Dictionary:
+			out[out.size() - 1]["optional"] = (x.optional as Dictionary).duplicate()
 		i += 1
 	return out
 
@@ -361,7 +372,10 @@ static func _lifts_for(settings: Dictionary, date: String, plan_lifts: Array, st
 	var have = lifts_of(of(settings, date))
 	if not have.is_empty():
 		return have.duplicate(true)
-	return from_plan(plan_lifts, step_kg)
+	# (`step_kg` is ONE lift's own jump (App.prep_goal / prep_way): the plan's other lifts are made with the usual
+	# step, and a lift with a jump of its own carries it on its sets, Missions._tag_steps. A prep the game makes for
+	# a way or a goal tapped on the Today card keeps the optional lifts, with their mark.)
+	return from_plan(plan_lifts, Missions._step_kg("lb" if str(settings.get("weightUnit", "kg")) == "lb" else "kg"), true)
 
 
 ## The index of the prepped lift `lift_name` stands for: the same name, else the same movement

@@ -209,6 +209,9 @@ static func plan_rows(plan: Dictionary, wu: String) -> Array:
 	var out = []
 	var step = 2.5 if wu == "kg" else Fmt.unit_to_kg(5.0, wu)
 	for l in plan.get("lifts", []):
+		# (an optional lift is not written into the note: its muscle has had its week)
+		if l.get("optional") is Dictionary:
+			continue
 		var sp = LiftNames.split(str(l.name))
 		var aim = LiftTrend.next_target(l.last.sets, step).sets if not bool(l.pt) else l.last.sets
 		var kg = 0.0

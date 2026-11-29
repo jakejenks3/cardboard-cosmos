@@ -115,8 +115,9 @@ static func day(sets: Array) -> Dictionary:
 				out["bandId"] = str(one.band).strip_edges().to_lower()
 				out["bandReps"] = r
 		out.bestReps = maxi(int(out.bestReps), r)
-		# (a dumbbell lift typed per dumbbell: sets tagged by Pairs.tag_sets count both in the weight moved)
-		out.volumeKg += r * w * Pairs.of_set(one)
+		# (a dumbbell lift typed per dumbbell: sets tagged by Pairs.tag_sets count both in the weight moved; a
+		# bodyweight lift's sets tagged by BodyLoad.tag_sets add the body weight a rep moved)
+		out.volumeKg += r * (w * Pairs.of_set(one) + BodyLoad.of_set(one))
 		if w > float(out.topKg) + 1e-9 or (absf(w - float(out.topKg)) <= 1e-9 and r > int(out.topReps)):
 			out.topKg = w
 			out.topReps = r
@@ -579,11 +580,13 @@ const DOWN_TO = 10
 ##  "set": the set that changes (1-based, 0 = all), "reps": its reps, "addKg",
 ##  "addSec", "kg": the working weight, "sides": 1, or 2 when the reps are
 ##  both sides added up}. `step_kg`: the weight to add (2.5 kg, or 5 lb in kg).
-static func next_target(sets: Array, step_kg: float) -> Dictionary:
+static func next_target(sets: Array, step_kg_in: float) -> Dictionary:
 	var real = real_sets(sets)
 	var out = {"kind": "none", "sets": [], "set": 0, "reps": 0, "addKg": 0.0, "addSec": 0, "kg": 0.0, "sides": 1}
 	if real.is_empty():
 		return out
+	# The lift's own weight jump (Steps: sets tagged by the day's plan or the lift's page) wins over the usual one.
+	var step_kg = Steps.of_sets(real, step_kg_in)
 	var sides = Sides.of_sets(real)
 	out.sides = sides
 	var aim = []
@@ -630,6 +633,29 @@ static func next_target(sets: Array, step_kg: float) -> Dictionary:
 		out.sets = aim
 		out["heavier"] = true
 		return out
+	# A big jump (the next weight up is more than BIG_JUMP of the load: 15 to 20 lb): the reps go on up until the
+	# heavier weight for BIG_DOWN_TO reps is no harder than what was done (ready_reps), then a step heavier and
+	# back down to BIG_DOWN_TO. (2026-11-28: "+5 lb per dumbbell is a huge jump" for a lateral raise.)
+	var load = top + Steps.base_of(real)
+	if top > 0.0 and step_kg > 0.0 and step_kg / load > BIG_JUMP + 1e-9:
+		var ready = ready_reps(load, step_kg, BIG_DOWN_TO) * sides
+		out["big"] = true
+		out["ready"] = ready
+		if int(real[least_i].reps) >= ready:
+			for i in work:
+				aim[i].weightKg = top + step_kg
+				aim[i].reps = BIG_DOWN_TO * sides
+			out.kind = "weight"
+			out.addKg = step_kg
+			out.reps = BIG_DOWN_TO * sides
+			out.sets = aim
+			return out
+		aim[least_i].reps = int(aim[least_i].reps) + 1
+		out.kind = "reps"
+		out.set = least_i + 1
+		out.reps = int(aim[least_i].reps)
+		out.sets = aim
+		return out
 	if top > 0.0 and int(real[least_i].reps) >= most:
 		for i in work:
 			aim[i].weightKg = top + step_kg
@@ -644,6 +670,22 @@ static func next_target(sets: Array, step_kg: float) -> Dictionary:
 	out.reps = int(aim[least_i].reps)
 	out.sets = aim
 	return out
+
+
+## A weight jump that is more than this share of the load is a big one (5 lb on a 15 lb raise): the reps go up
+## further before it is asked for, and come down to BIG_DOWN_TO (a side) after it.
+const BIG_JUMP = 0.1
+const BIG_DOWN_TO = 8
+
+
+## The reps (a side) every working set at `load` kg has to reach before a step of `step` kg for `down` reps is
+## about as hard as it (the same estimated one-rep max, Xp.e1rm's formula): at least one more than `down`, never
+## past HIGH_REPS.
+static func ready_reps(load: float, step: float, down: int) -> int:
+	if load <= 0.0:
+		return HIGH_REPS
+	var need = ((load + step) / load * (1.0 + down / 30.0) - 1.0) * 30.0
+	return clampi(int(ceil(need - 1e-6)), down + 1, HIGH_REPS)
 
 
 ## Heavy and light days (2026-11-27, the user's "build all": rotating rep ranges). A lift of a muscle being
@@ -705,8 +747,16 @@ static func _range_target(real: Array, aim: Array, out: Dictionary, work: Array,
 		if int(real[i].reps) < int(real[least_i].reps):
 			least_i = i
 	var avg = sum / float(work.size())
-	if avg >= float(lo) - 0.5 and avg <= float(hi) + 0.5:
-		if int(real[least_i].reps) >= hi:
+	# (a big jump, see next_target: the reps go past the top of the range before the heavier weight is asked for)
+	var load = top + Steps.base_of(real)
+	var hi_go = hi
+	if step_kg > 0.0 and load > 0.0 and step_kg / load > BIG_JUMP + 1e-9:
+		hi_go = maxi(hi, ready_reps(load, step_kg, int(RANGES[rng][0])) * sides)
+		if hi_go > hi:
+			out["big"] = true
+			out["ready"] = hi_go
+	if avg >= float(lo) - 0.5 and avg <= float(hi_go) + 0.5:
+		if int(real[least_i].reps) >= hi_go:
 			for i in work:
 				aim[i].weightKg = top + step_kg
 				aim[i].reps = lo
@@ -718,6 +768,9 @@ static func _range_target(real: Array, aim: Array, out: Dictionary, work: Array,
 			out.kind = "reps"
 			out.set = least_i + 1
 			out.reps = int(aim[least_i].reps)
+			# (past the range's top on the way to a big jump: no "6-8" over it)
+			if int(aim[least_i].reps) > hi:
+				out.erase("range")
 		out.sets = aim
 		return out
 	var best = 0.0

@@ -78,7 +78,8 @@ static func is_mobility(ex: Dictionary, marks: Dictionary) -> bool:
 ##  days_trained, parts: {part: {direct, indirect, last7, reps, vol}},
 ##  bands: [n per REP_BANDS], sets, lifts: [..], mobility: [..],
 ##  both: [names of the lifts logged as both sides added up],
-##  pairs: [names of the dumbbell lifts whose weight is per dumbbell (Pairs): their weight moved counts both]}.
+##  pairs: [names of the dumbbell lifts whose weight is per dumbbell (Pairs): their weight moved counts both],
+##  bodyLifts: [the movements whose weight moved counted the body weight in the window (BodyLoad)]}.
 ## A part's "reps" and the bands count ONE side of a lift logged as both
 ## sides added up (Sides); "vol" is the weight as logged, both sides.
 static func figures(saved: Dictionary, today: String) -> Dictionary:
@@ -94,7 +95,8 @@ static func figures(saved: Dictionary, today: String) -> Dictionary:
 	var from = Dates.add_days(today, -(days - 1))
 	var week_from = Dates.add_days(today, -6)
 	var out = {"from": from, "to": today, "first": first, "span": span, "days": days, "weeks": days / 7.0, "count": {}, "count7": {},
-		"trained": {}, "parts": {}, "bands": [0, 0, 0, 0], "sets": 0, "lifts": {}, "mobility": {}, "sessions": sessions, "both": [], "pairs": []}
+		"trained": {}, "parts": {}, "bands": [0, 0, 0, 0], "sets": 0, "lifts": {}, "mobility": {}, "sessions": sessions, "both": [], "pairs": [], "bodyLifts": []}
+	var body_weights = BodyLoad.weights_of(saved.get("body", []) if saved.get("body") is Array else [])
 	for s in sessions:
 		var d = str(s.date)
 		var disc = str(s.get("discipline", ""))
@@ -116,6 +118,8 @@ static func figures(saved: Dictionary, today: String) -> Dictionary:
 			var sides = Sides.n(settings, name)
 			# (weight typed per dumbbell, two of them: the weight moved counts both; Pairs)
 			var pairs = Pairs.n(settings, name)
+			# (a pull-up, a dip, a push-up: a rep moves that share of the body weight of the day; BodyLoad)
+			var body_rep = BodyLoad.share(name) * BodyLoad.kg_in(body_weights, d)
 			if not book.has(key):
 				book[key] = {"name": name, "part": part(name), "days": {}, "sets": 0, "inWindow": 0, "first": null, "last": null, "best": null, "sides": sides, "pairs": pairs}
 				if sides > 1:
@@ -152,6 +156,11 @@ static func figures(saved: Dictionary, today: String) -> Dictionary:
 				# (both sides added up: one side did half of it; 25 is a 12 and a 13)
 				p.reps = float(p.reps) + Sides.a_side(reps, sides)
 				p.vol = float(p.vol) + reps * float(one.get("weightKg", 0.0)) * pairs
+				if body_rep > 0.0 and BodyLoad.counts(name, one):
+					p.vol = float(p.vol) + reps * body_rep
+					var bmove = str(LiftNames.split(name).move)
+					if not out.bodyLifts.has(bmove):
+						out.bodyLifts.append(bmove)
 				out.sets = int(out.sets) + 1
 				var side_reps = int(ceil(Sides.a_side(reps, sides)))
 				for i in range(REP_BANDS.size()):
@@ -269,7 +278,10 @@ static func text(saved: Dictionary, today: String) -> String:
 			if int(f.bands[i]) > 0:
 				bands.append("%s %d%%" % [str(REP_BANDS[i][2]), int(round(100.0 * int(f.bands[i]) / float(f.sets)))])
 		L.append("- All working sets by reps: %s. Total %s sets a week." % [", ".join(PackedStringArray(bands)), per_week.call(f.sets)])
-		L.append("- Weight moved counts weighted sets only (bodyweight sets add none).")
+		if f.bodyLifts.is_empty():
+			L.append("- Weight moved counts weighted sets only (bodyweight sets add none).")
+		else:
+			L.append("- Weight moved counts weighted sets, and for %s my body weight of that day (all of it for a pull-up or a dip, about two thirds for a push-up); other bodyweight sets add none." % ", ".join(PackedStringArray(f.bodyLifts.map(func(n): return str(n).to_lower() + "s"))))
 		if not f.pairs.is_empty():
 			L.append("- Dumbbell lifts marked \"per DB\" below are logged with the weight of ONE dumbbell (two are lifted): 25 lb means a 25 in each hand. Their weight moved counts both dumbbells.")
 		if not f.both.is_empty():

@@ -140,6 +140,7 @@ static func derive(saved: Dictionary, today: String) -> Dictionary:
 	var settings = saved.get("settings", {})
 	# (dumbbell lifts typed per dumbbell count both in the weight lifted, as in the game: Pairs)
 	Pairs.use(settings if settings is Dictionary else {})
+	BodyLoad.use(saved.get("body", []) if saved.get("body") is Array else [])
 	return Derive.derive({
 		"sessions": saved.get("sessions", []),
 		"claims": saved.get("claims", []),

@@ -146,11 +146,12 @@ static func step_value(value: float, step_size: float, direction: int, min_value
 	return maxf(min_value, TTUtil.jsround(next * step_size * 10000.0) / 10000.0)
 
 
-## Weight x reps of these sets; a set tagged by Pairs.tag_sets ("dumbbells": 2) counts its weight twice.
+## Weight x reps of these sets; a set tagged by Pairs.tag_sets ("dumbbells": 2) counts its weight twice, one
+## tagged by BodyLoad.tag_sets ("bodyKg") adds the body weight a rep moved.
 static func volume_kg(sets: Array) -> float:
 	var total: float = 0.0
 	for s in sets:
-		total += max(0, s.reps) * max(0, s.weightKg) * Pairs.of_set(s)
+		total += max(0, s.reps) * (max(0, s.weightKg) * Pairs.of_set(s) + BodyLoad.of_set(s))
 	return total
 
 

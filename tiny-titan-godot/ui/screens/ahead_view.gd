@@ -186,6 +186,12 @@ static func _lift_row(l: Dictionary, wu: String) -> Control:
 	top.add_child(Kit.soft_name(str(sp.move), 14, null, true, 200.0))
 	if l.has("dose"):
 		top.add_child(Kit.vcenter(Kit.tag("FOR " + Dose.part_name(str(l.dose.part)).to_upper(), JourneyLifts.part_color(str(l.dose.part)), true, 10)))
+	elif Missions.is_optional(l):
+		# (its muscle will have had its week by then: not counted on, Dose.mark_optional)
+		var ot = Kit.tag("OPTIONAL", Pal.LINE.darkened(0.2), true, 10)
+		ot.tooltip_text = Missions.optional_why(l)
+		ot.set_meta("ahead_optional", str(l.optional.get("part", "")))
+		top.add_child(Kit.vcenter(ot))
 	left.add_child(top)
 	# (2026-11-28) a record picked as that day's goal in its prep (Prep.with_goal): a gold tag under the name.
 	var goal = l.get("goal") if l.get("goal") is Dictionary else {}

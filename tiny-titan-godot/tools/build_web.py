@@ -116,6 +116,9 @@ def pack_files(path):
 def check_pack():
     files = pack_files(os.path.join(OUT, "index.pck"))
     odd = [f for f in files if not f.startswith(PACK_OK)]
+    # (a *_local* file holds one person's own data, e.g. a one-off repair of the owner's save: never in a build
+    # other people open; export_presets.cfg leaves them out, and this stops a build that has one anyway)
+    odd += [f for f in files if "_local." in f]
     if odd or len(files) < 50:
         shutil.rmtree(OUT, ignore_errors=True)
         sep = chr(10) + "  "

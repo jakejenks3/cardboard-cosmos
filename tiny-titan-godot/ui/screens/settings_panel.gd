@@ -370,6 +370,17 @@ func _build_focus() -> void:
 		rsw.set_meta("rep_ranges", true)
 		rr.add_child(Kit.vcenter(rsw))
 		card.add(rr)
+		# Optional lifts: a muscle being built that has had its week's sets (Dose.mark_optional).
+		var orow = Kit.hbox(8)
+		var ol = Kit.vbox(1)
+		ol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ol.add_child(Kit.label("Optional lifts", 14, null, true))
+		ol.add_child(Kit.para("When a muscle you build has had its sets for the week, its other lifts of the day are marked optional: no box to tick, not in Start workout.", 11, Pal.MUTED))
+		orow.add_child(ol)
+		var osw = Kit.switch(st.get("optionalLifts", true) != false, _on_optional_lifts, "Mark lifts optional when their muscle has had its week")
+		osw.set_meta("optional_lifts", true)
+		orow.add_child(Kit.vcenter(osw))
+		card.add(orow)
 		if Dose.run_on(st):
 			# The run's day: its goals show on that day only.
 			var picked = st.get("runDay")
@@ -387,6 +398,12 @@ func _build_focus() -> void:
 		see.set_meta("see_dose", true)
 		card.add(see)
 	add_child(card)
+
+
+func _on_optional_lifts(on: bool) -> void:
+	Sfx.tick()
+	App.update_settings({"optionalLifts": on})
+	call_deferred("_refill")
 
 
 func _on_rep_ranges(on: bool) -> void:

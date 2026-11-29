@@ -82,6 +82,10 @@ static func usual(settings: Dictionary, lift_name: String) -> bool:
 	var v = str(sp.variation).to_lower()
 	if ONE_MOVES.has(move):
 		return false
+	# (a lift of the body, a pull-up or a dip: a dumbbell on it is one, held or hung)
+	var entry = LiftNames.movement(str(sp.move))
+	if entry is Dictionary and (entry.get("only", []) as Array).has("Bodyweight"):
+		return false
 	for w in ONE_WORDS:
 		if v.contains(w):
 			return false

@@ -434,6 +434,15 @@ static func _totals(cur: Dictionary, other, mode: String, wu: String) -> Control
 	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for t in tiles:
 		g.add_child(_total_tile(str(t[0]), float(t[1]), float(t[2]), str(t[3]), wu))
+	# A bodyweight lift whose sets say what the body weighed (BodyLoad.tagged): the weight it moved, in a line.
+	if mode != "kg" and mode != "sec" and float(d.volumeKg) > 0.0:
+		var box = Kit.vbox(4)
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.add_child(g)
+		var mv = Kit.clip("Moved %s, your body weight counted" % Fmt.fmt_big_kg(float(d.volumeKg), wu), 12, Pal.MUTED)
+		mv.set_meta("body_moved", float(d.volumeKg))
+		box.add_child(mv)
+		return box
 	return g
 
 
@@ -698,10 +707,16 @@ static func _next_card(cur: Dictionary, mode: String, wu: String):
 				why = "Every set at %s went past %d reps a side: too light to build much. Add %s and come down to %d reps, %d a side." % [Fmt.fmt_weight(float(t.kg), wu), LiftTrend.HIGH_REPS, Fmt.fmt_weight(float(t.addKg), wu), int(t.reps), LiftTrend.DOWN_TO]
 			elif bool(t.get("heavier", false)):
 				why = "Every set at %s went past %d reps: too light to build much. Add %s and come down to %d reps." % [Fmt.fmt_weight(float(t.kg), wu), LiftTrend.HIGH_REPS, Fmt.fmt_weight(float(t.addKg), wu), int(t.reps)]
+			elif bool(t.get("big", false)):
+				# (a big jump, LiftTrend.BIG_JUMP: the reps were built up for it)
+				why = "Every set at %s has the reps for the next weight up. %s is a big jump: add it and come down to %d reps%s." % [Fmt.fmt_weight(float(t.kg), wu), Fmt.fmt_weight(float(t.addKg), wu), int(t.reps), " (both sides added up)" if both else ""]
 			else:
 				why = "Every set at %s got %d reps: add %s." % [Fmt.fmt_weight(float(t.kg), wu), int(t.reps), Fmt.fmt_weight(float(t.addKg), wu)]
 		"reps":
-			if float(t.kg) > 0.0:
+			if float(t.kg) > 0.0 and bool(t.get("big", false)):
+				# (the next weight up is a big jump: more reps first, LiftTrend.ready_reps)
+				why = "One more rep on set %d: %d reps at %s. The next weight up is a big jump for this lift, so the reps go to %d a set first." % [int(t.set), int(t.reps), Fmt.fmt_weight(float(t.kg), wu), int(t.get("ready", t.reps))]
+			elif float(t.kg) > 0.0:
 				why = "One more rep on set %d: %d reps at %s." % [int(t.set), int(t.reps), Fmt.fmt_weight(float(t.kg), wu)]
 			elif str(t.get("band", "")) != "":
 				why = "One more rep on set %d: %d reps with the %s." % [int(t.set), int(t.reps), Bands.words(t.band)]

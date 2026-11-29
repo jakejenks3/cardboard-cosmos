@@ -48,8 +48,8 @@ static func summarize_session(s: Dictionary, settings: Dictionary) -> String:
 				n += 1
 		parts.append("%s exercise%s" % [str(n), "" if n == 1 else "s"])
 		parts.append("%s sets" % TTUtil.num_str(st.sets))
-		if st.volumeKg != 0:
-			parts.append(Fmt.fmt_big_kg(st.volumeKg, settings.weightUnit))
+		if Xp.moved_kg(st) != 0:
+			parts.append(Fmt.fmt_big_kg(Xp.moved_kg(st), settings.weightUnit))
 		if st.bwReps != 0:
 			parts.append("%s BW reps" % TTUtil.num_str(st.bwReps))
 	elif s.discipline == "climb":

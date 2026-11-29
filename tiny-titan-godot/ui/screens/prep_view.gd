@@ -282,7 +282,7 @@ static func _lift_card(i: int, glabel: String) -> Control:
 	var done_before = st != null and not (st.history as Array).is_empty()
 	var recs = []
 	if done_before:
-		recs = App.challenge_options(str(x.name)) if _date == App.today else Challenges.options(str(x.name), st.history, _date, Missions._step_kg(wu), fmt_w)
+		recs = App.challenge_options(str(x.name)) if _date == App.today else Challenges.options(str(x.name), st.history, _date, App.lift_step_kg(str(x.name)), fmt_w)
 	var goal = _goal(x)
 	if not goal.is_empty() and not recs.any(func(o): return Challenges.same_option(o, goal)):
 		var g = goal.duplicate()
@@ -387,7 +387,7 @@ static func _set_row(i: int, j: int) -> Control:
 		row.add_child(Kit.vcenter(Kit.label("× %s" % Bands.words(str(s.band)), 12, Pal.MUTED, true)))
 	else:
 		row.add_child(Kit.vcenter(Kit.label("×", 13, Pal.MUTED)))
-		var ws = Kit.stepper(LogWidgets.trim_num(float(s.w)) if float(s.w) > 0.0 else "", Missions._step_kg(wu) if wu == "kg" else 5.0, PrepView._on_weight.bind(i, j), {"min": 0, "width": 54, "compact": true, "snap": true, "placeholder": wu})
+		var ws = Kit.stepper(LogWidgets.trim_num(float(s.w)) if float(s.w) > 0.0 else "", float(App.lift_step(str(x.name)).step), PrepView._on_weight.bind(i, j), {"min": 0, "width": 54, "compact": true, "snap": true, "placeholder": wu})
 		ws.tooltip_text = "%s: weight of set %d" % [str(x.name), j + 1]
 		ws.set_meta("prep_weight", "%d:%d" % [i, j])
 		row.add_child(ws)
@@ -732,7 +732,7 @@ static func _set_way(i: int, way: String) -> void:
 	var had_goal = not _goal(_lifts[i]).is_empty()
 	var st = _hist.get(Xp.normalize_exercise(way))
 	var last = st.history[0].sets if (st != null and not (st.history as Array).is_empty()) else []
-	var x = _to_edit({"name": way, "sets": Prep.aim_of(last, Missions._step_kg(App.weight_unit()))}, App.weight_unit())
+	var x = _to_edit({"name": way, "sets": Prep.aim_of(App.step_tagged(way, last), App.lift_step_kg(way))}, App.weight_unit())
 	x["ss"] = int(_lifts[i].ss)
 	if _lifts[i].get("_ways") is Array:
 		x["_ways"] = _lifts[i]._ways
@@ -770,7 +770,7 @@ static func _tap_record(key: Control, i: int, o: Dictionary) -> void:
 	for s in x.sets:
 		stored.append(_set_to_store(s, wu))
 	var sets = []
-	for one in Prep.apply_goal(stored, o, Missions._step_kg(wu)):
+	for one in Prep.apply_goal(stored, o, App.lift_step_kg(str(x.name))):
 		sets.append(_set_to_edit(one, wu))
 	x["sets"] = sets
 	x["goal"] = Prep.clean_goal(o)
@@ -831,7 +831,7 @@ static func _add_lift(lift_name: String) -> void:
 	Sfx.pop()
 	var st = _hist.get(Xp.normalize_exercise(lift_name))
 	var last = st.history[0].sets if (st != null and not (st.history as Array).is_empty()) else []
-	_lifts.append(_to_edit({"name": lift_name, "sets": Prep.aim_of(last, Missions._step_kg(App.weight_unit()))}, App.weight_unit()))
+	_lifts.append(_to_edit({"name": lift_name, "sets": Prep.aim_of(App.step_tagged(lift_name, last), App.lift_step_kg(lift_name))}, App.weight_unit()))
 	_query = ""
 	var before = _add_box.global_position.y if (_add_box != null and is_instance_valid(_add_box) and _add_box.is_inside_tree()) else null
 	_just_added = lift_name

@@ -218,8 +218,8 @@ static func lift_tiles(session: Dictionary) -> Control:
 	var items = []
 	items.append([TTUtil.num_str(st.sets), "Sets"])
 	items.append([TTUtil.num_str(int(st.reps) + int(st.bwReps)), "Reps"])
-	if float(st.volumeKg) > 0.0:
-		var moved = JourneyScreen.split_unit(Fmt.fmt_big_kg(float(st.volumeKg), wu))
+	if float(Xp.moved_kg(st)) > 0.0:
+		var moved = JourneyScreen.split_unit(Fmt.fmt_big_kg(float(Xp.moved_kg(st)), wu))
 		items.append([str(moved[0]), "%s moved" % str(moved[1]) if str(moved[1]) != "" else "Moved"])
 	var dur = int(TTUtil.get_or(session, "durationSec", 0))
 	if dur > 0:

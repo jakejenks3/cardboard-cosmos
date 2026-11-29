@@ -200,6 +200,8 @@ static func session_stats(s: Dictionary) -> Dictionary:
 		"hangs": null,
 		"hangSec": null,
 		"bestHangKg": null,
+		# (the body weight its bodyweight lifts moved, BodyLoad: null unless there is some; never part of volumeKg)
+		"bodyVolumeKg": null,
 	}
 	if s.discipline == "lift":
 		for ex in s.exercises:
@@ -217,6 +219,10 @@ static func session_stats(s: Dictionary) -> Dictionary:
 					st.maxSetKg = max(st.maxSetKg, w)
 				else:
 					st.bwReps += reps
+		# Pull-ups, dips, push-ups: the body weight they moved (BodyLoad, off unless App switched it on).
+		var body_kg = BodyLoad.of_session(s)
+		if body_kg > 0.0:
+			st.bodyVolumeKg = body_kg
 	elif s.discipline == "climb":
 		for c in s.get("climbs", []):
 			var n = max(0, c["count"])
@@ -355,6 +361,15 @@ static func _is_cased(c: int) -> bool:
 		return true  # mathematical letters: cased, but without case mappings
 	var ch: String = String.chr(c)
 	return ch.to_upper() != ch or ch.to_lower() != ch
+
+
+## The weight a lift session moved, from its stats: the volume, and the body weight its bodyweight lifts moved
+## (BodyLoad) when there is some. The volume itself (what the XP is paid for) is st.volumeKg.
+static func moved_kg(st: Dictionary):
+	var body = st.get("bodyVolumeKg")
+	if body == null:
+		return st.volumeKg
+	return st.volumeKg + body
 
 
 ## Base XP for a session (no PR bonuses, no perk multiplier).

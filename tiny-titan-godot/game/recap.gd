@@ -103,7 +103,7 @@ static func _numbers(from: String, to: String, state: Dictionary, sessions: Arra
 			out.best = {"id": x.id, "discipline": x.discipline, "xp": xp, "date": str(x.date)}
 		match x.discipline:
 			"lift":
-				out.liftKg += float(st.volumeKg)
+				out.liftKg += float(Xp.moved_kg(st))
 				out.liftSets += int(st.sets)
 			"climb":
 				out.sends += int(st.sends)

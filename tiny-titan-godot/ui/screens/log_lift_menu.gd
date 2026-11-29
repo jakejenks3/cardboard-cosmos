@@ -53,6 +53,18 @@ static func swap_ways(lift_name: String, in_workout: Array, sessions: Array) -> 
 	return out
 
 
+## The weight-jump keys of the More sheet (JourneyLifts.step_chips), redrawn in place when one is tapped; the
+## exercise card behind the sheet follows (its + and - and its "+N" key).
+static func _fill_steps(holder: Control, ed, lift: String) -> void:
+	if not is_instance_valid(holder):
+		return
+	Kit.clear(holder)
+	holder.add_child(JourneyLifts.step_chips(lift, func():
+		LogLiftMenu._fill_steps(holder, ed, lift)
+		ed._changed(true)))
+	holder.add_child(Kit.muted_para(JourneyLifts.step_words(lift), 11))
+
+
 static func open(ed, i: int) -> void:
 	if i < 0 or i >= ed.exercises.size():
 		return
@@ -112,6 +124,15 @@ static func open(ed, i: int) -> void:
 		sk.set_meta("lift_note_save", true)
 		row2.add_child(sk)
 		s.box.add_child(row2)
+
+	# --- weight jumps (Steps): this lift's own step, for its aims and its + and - here -----------------
+	var sname = ed._save_name(e)
+	if sname != "" and not bool(e.get("bodyweight", false)) and not bool(e.get("timed", false)) and not bool(e.get("band", false)):
+		s.box.add_child(Kit.sub_head("WEIGHT JUMPS", Pal.LIFT, null, "How much this lift's weight goes up at a time"))
+		var steps = Kit.vbox(4)
+		steps.set_meta("menu_steps", true)
+		s.box.add_child(steps)
+		_fill_steps(steps, ed, sname)
 
 	# --- effort ----------------------------------------------------------------------------------------
 	s.box.add_child(Kit.sub_head("HOW HARD WAS IT?", Pal.ACCENT, null, "A mark for your history. It never changes your goals."))

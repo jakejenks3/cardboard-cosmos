@@ -463,13 +463,14 @@ static func _apply_session(s: Dictionary, session: Dictionary) -> void:
 	b.sessionDurationSec = max(b.sessionDurationSec, st.durationSec)
 	b.sessionPrs = max(b.sessionPrs, pr_total)
 	if disc == "lift":
-		t.liftVolumeKg += st.volumeKg
+		# (with the body weight its bodyweight lifts moved: BodyLoad; the same number as before when there is none)
+		t.liftVolumeKg += Xp.moved_kg(st)
 		t.liftReps += st.reps
 		t.liftSets += st.sets
 		for n in st.exerciseNames:
 			t.liftExercises[n] = true
 		b.maxSetKg = max(b.maxSetKg, st.maxSetKg)
-		b.sessionVolumeKg = max(b.sessionVolumeKg, st.volumeKg)
+		b.sessionVolumeKg = max(b.sessionVolumeKg, Xp.moved_kg(st))
 		b.sessionBwReps = max(b.sessionBwReps, st.bwReps)
 		_update_ratios(s)
 	elif disc == "climb":
@@ -810,6 +811,8 @@ static func _deal_quirks(q: Dictionary, session: Dictionary, st: Dictionary, dat
 			var n_sets: int = 0
 			# (a dumbbell lift typed per dumbbell: a set's weight moved counts both; Pairs)
 			var pairs: int = Pairs.n_ex(ex)
+			# (a pull-up, a dip, a push-up: a rep moves the body too; BodyLoad, 0 while it is off)
+			var body_rep: float = BodyLoad.per_rep(str(ex.get("name", "")), date)
 			for one_set in ex.sets:
 				var reps: int = maxi(0, int(one_set.reps))
 				var w: float = maxf(0.0, float(one_set.weightKg))
@@ -817,10 +820,13 @@ static func _deal_quirks(q: Dictionary, session: Dictionary, st: Dictionary, dat
 				ws.append(w)
 				if reps == 13:
 					q.bakersDozen = true
+				var body_set: float = body_rep if (body_rep > 0.0 and BodyLoad.counts(str(ex.get("name", "")), one_set)) else 0.0
 				if w > 0.0:
-					_quirk_max(q, "maxSetVolumeKg", reps * w * pairs)
+					_quirk_max(q, "maxSetVolumeKg", reps * (w * pairs + body_set))
 				else:
 					_quirk_max(q, "maxSetReps", reps)
+					if body_set > 0.0:
+						_quirk_max(q, "maxSetVolumeKg", reps * body_set)
 				if reps == 5:
 					same_reps += 1
 				if absf(w - float(ws[0])) > 0.01:

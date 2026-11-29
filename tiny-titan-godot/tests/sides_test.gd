@@ -90,8 +90,12 @@ func _run() -> void:
 	var aim = LiftTrend.next_target(tagged, 2.5)
 	ok(not aim.has("heavier") and aim.kind == "reps" and int(aim.set) == 1 and int(aim.reps) == 23 and int(aim.sides) == 2 and is_equal_approx(float(aim.kg), 8.0), "the same sets as both sides added up: 11 a side is no reason to go heavier, one more rep", aim)
 	ok(aim.sets.map(func(s): return int(s.reps)) == [23, 22, 25] and aim.sets.all(func(s): return is_equal_approx(float(s.weightKg), 8.0)) and Sides.of_sets(aim.sets) == 2, "the sets to aim for, still tagged", aim.sets)
+	# (8 kg + 2.5 is a big jump, LiftTrend.BIG_JUMP: the reps go on up first, to 15 a side; with a heavier weight
+	# the same sets get more weight the usual way)
 	var even = LiftTrend.next_target(Sides.tag_sets(sets([[26, 8], [26, 8], [26, 8]]), 2), 2.5)
-	ok(even.kind == "weight" and not even.has("heavier") and int(even.reps) == 26 and is_equal_approx(float(even.addKg), 2.5), "every set the same: more weight, the usual way", even)
+	ok(even.kind == "reps" and bool(even.get("big", false)) and int(even.reps) == 27 and int(even.ready) == 30, "every set the same at 8 kg: +2.5 kg is a big jump, so one more rep first", even)
+	var even2 = LiftTrend.next_target(Sides.tag_sets(sets([[26, 40], [26, 40], [26, 40]]), 2), 2.5)
+	ok(even2.kind == "weight" and not even2.has("heavier") and int(even2.reps) == 26 and is_equal_approx(float(even2.addKg), 2.5), "every set the same at 40 kg: more weight, the usual way", even2)
 	var high = LiftTrend.next_target(Sides.tag_sets(sets([[30, 8], [31, 8]]), 2), 2.5)
 	ok(bool(high.get("heavier", false)) and int(high.reps) == 20 and high.sets.all(func(s): return int(s.reps) == 20 and is_equal_approx(float(s.weightKg), 10.5)), "15 a side and more on every set: heavier, down to 10 a side (20)", high)
 	var nearly = LiftTrend.next_target(Sides.tag_sets(sets([[29, 8], [31, 8]]), 2), 2.5)

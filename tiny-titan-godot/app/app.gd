@@ -294,6 +294,9 @@ func rename_lift(old_name: String, new_name: String) -> Dictionary:
 	# Its note for next time goes with it (LiftNotes).
 	if saved.settings.has(LiftNotes.KEY):
 		saved.settings[LiftNotes.KEY] = LiftNotes.renamed(saved.settings, old_name, want)
+	# The lift's own weight jump (Steps) goes with it.
+	if saved.settings.has(Steps.KEY):
+		saved.settings[Steps.KEY] = Steps.renamed(saved.settings, old_name, want, joined)
 	# Weight per dumbbell, as it was before the L+R marks move (Pairs.usual reads them).
 	var pairs_was = Pairs.on(saved.settings, old_name)
 	# Reps logged as both sides added up (Sides): the lift stays what it was.
@@ -826,6 +829,7 @@ func receipt_of(s: Dictionary, events: Array):
 		var pairs = Pairs.n_ex(ex)
 		for one in real:
 			vol += float(one.get("weightKg", 0)) * int(one.reps) * pairs
+		vol += BodyLoad.of_exercise(ex, str(s.date))
 	var prs = events.filter(func(e): return str(e.type) == "pr").size()
 	return {"type": "receipt", "sessionId": str(s.id), "date": str(s.date), "parts": parts, "sets": sets, "volKg": vol, "prs": prs,
 		"durationSec": int(s.get("durationSec", 0)), "heat": Recovery.heat([s], str(s.date))}
@@ -875,6 +879,50 @@ func set_lift_note(lift_name: String, text: String) -> void:
 	changed.emit()
 
 
+## Every lift's stats (LiftLibrary.stats of the whole log), kept until the save changes.
+func _stats_now() -> Dictionary:
+	if _aim_stats == null or _aim_stats_at != saved.updatedAt:
+		_aim_stats = LiftLibrary.stats(saved.sessions)
+		_aim_stats_at = saved.updatedAt
+	return _aim_stats
+
+
+## A lift's weight jump (Steps): {"step" (in the player's unit), "kg", "unit", "how": "set" | "log" | "default"}.
+func lift_step(lift_name: String) -> Dictionary:
+	return Steps.of(saved.settings, lift_name, Steps.history_in(_stats_now(), lift_name))
+
+
+func lift_step_kg(lift_name: String) -> float:
+	return float(lift_step(lift_name).kg)
+
+
+## What the jump would be with no step of the player's own (from the lift's weights, else the usual one).
+func lift_step_auto(lift_name: String) -> Dictionary:
+	var bare = saved.settings.duplicate()
+	bare[Steps.KEY] = Steps.with_mark(saved.settings, lift_name, 0.0, weight_unit())
+	return Steps.of(bare, lift_name, Steps.history_in(_stats_now(), lift_name))
+
+
+## The player's own weight jump for a lift, in their unit (0: worked out again from its weights).
+func set_lift_step(lift_name: String, step: float) -> void:
+	if Steps.key(lift_name) == "":
+		return
+	saved.settings[Steps.KEY] = Steps.with_mark(saved.settings, lift_name, step, weight_unit())
+	saved.updatedAt = now_ms()
+	_write()
+	_quests = null
+	_plan = null
+	_ahead = null
+	changed.emit()
+
+
+## Copies of a lift's sets that carry what an aim needs to know of the lift (LiftTrend.next_target): its own
+## weight jump when that is not the usual one (Steps), and the body weight a rep carries (BodyLoad). The same
+## sets when there is nothing to say.
+func step_tagged(lift_name: String, sets: Array) -> Array:
+	return Steps.tag_for(sets, saved.settings, _stats_now(), lift_name, Missions._step_kg(weight_unit()), BodyLoad.per_rep(lift_name, today))
+
+
 ## What to aim for on a lift today: {"cap", "sets", "kind"} or null. A lift of the day's plan (or a way of
 ## doing one) gets the plan's aim (its sets carry the plan's tags: both sides, heavy / light day); any other
 ## lift with a history one step past its last time.
@@ -896,15 +944,14 @@ func aim_for(lift_name: String, both: bool = false):
 				if str(t.kind) == "none":
 					return null
 				return {"cap": LiftTrend.aim_cap(t), "sets": t.sets, "kind": str(t.kind)}
-	if _aim_stats == null or _aim_stats_at != saved.updatedAt:
-		_aim_stats = LiftLibrary.stats(saved.sessions)
-		_aim_stats_at = saved.updatedAt
-	var hist = _aim_stats.get(k)
+	var hist = _stats_now().get(k)
 	if hist == null or (hist.history as Array).is_empty():
 		return null
 	var sets = hist.history[0].sets
 	if both or Sides.both(saved.settings, lift_name):
 		sets = Sides.tag_sets(sets, 2)
+	# (the lift's own weight jump, and the body weight a rep carries)
+	sets = step_tagged(lift_name, sets)
 	var t2 = LiftTrend.next_target(sets, step)
 	if str(t2.kind) == "none":
 		return null
@@ -939,7 +986,7 @@ func prep_goal(lift_name: String, o: Dictionary, date: String = "") -> void:
 	var d = today if date == "" else date
 	var p = plan_on(d)
 	var lifts = p.get("lifts", []) if p != null else []
-	update_settings({Prep.KEY: Prep.with_goal(saved.settings, d, lift_name, o, today, lifts, Missions._step_kg(weight_unit()), _last_sets_before(lift_name, d), now_ms())})
+	update_settings({Prep.KEY: Prep.with_goal(saved.settings, d, lift_name, o, today, lifts, lift_step_kg(lift_name), step_tagged(lift_name, _last_sets_before(lift_name, d)), now_ms())})
 
 
 ## The prepped lift of `planned`'s movement done as `way` on `date` (the equipment there is: Prep.with_way).
@@ -947,7 +994,7 @@ func prep_way(planned: String, way: String, date: String = "") -> void:
 	var d = today if date == "" else date
 	var p = plan_on(d)
 	var lifts = p.get("lifts", []) if p != null else []
-	update_settings({Prep.KEY: Prep.with_way(saved.settings, d, planned, way, today, lifts, Missions._step_kg(weight_unit()), _last_sets_before(way, d), now_ms())})
+	update_settings({Prep.KEY: Prep.with_way(saved.settings, d, planned, way, today, lifts, lift_step_kg(way), step_tagged(way, _last_sets_before(way, d)), now_ms())})
 
 
 ## The goal picked for `lift_name` on `date` in its prep ({} when none).
@@ -1175,7 +1222,7 @@ func challenge_options(lift_name: String) -> Array:
 		return []
 	if not _ch_cache.has(k):
 		var wu = weight_unit()
-		_ch_cache[k] = Challenges.options(lift_name, Missions._history_before(sessions(), lift_name, today), today, Missions._step_kg(wu), func(kg): return Fmt.fmt_weight(float(kg), wu))
+		_ch_cache[k] = Challenges.options(lift_name, Missions._history_before(sessions(), lift_name, today), today, lift_step_kg(lift_name), func(kg): return Fmt.fmt_weight(float(kg), wu))
 	return _ch_cache[k]
 
 
@@ -1285,6 +1332,7 @@ func replay_moves(session: Dictionary) -> Array:
 		var pairs = Pairs.n_ex(ex)
 		for st in sets:
 			vol += float(st.get("weightKg", 0.0)) * float(st.get("reps", 0)) * pairs
+		vol += BodyLoad.of_exercise(ex, str(session.get("date", "")))
 		var sp = LiftNames.split(str(ex.get("name", "")))
 		out.append({"move": str(sp.move), "variation": str(sp.variation), "sets": LiftHistory.describe_sets(sets, fw),
 			"pose": Missions.pose_of(str(ex.get("name", ""))), "n": sets.size(), "vol": vol})
@@ -2057,6 +2105,8 @@ func _derive_of(sessions: Array) -> Dictionary:
 func _recompute() -> void:
 	# Dumbbell lifts typed per dumbbell (Pairs): the replay counts both in the weight lifted.
 	Pairs.use(saved.settings)
+	# Bodyweight lifts (BodyLoad): the weight moved counts the body weight of the day.
+	BodyLoad.use(saved.body)
 	state = Derive.derive({
 		"sessions": saved.sessions,
 		"claims": saved.claims,

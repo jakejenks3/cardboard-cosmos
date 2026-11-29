@@ -441,8 +441,8 @@ static func session_numbers(session: Dictionary) -> String:
 	var st = Xp.session_stats(session)
 	var parts = []
 	parts.append("%s set%s" % [TTUtil.num_str(st.sets), "" if int(st.sets) == 1 else "s"])
-	if float(st.volumeKg) != 0.0:
-		parts.append(Fmt.fmt_big_kg(float(st.volumeKg), App.weight_unit()))
+	if float(Xp.moved_kg(st)) != 0.0:
+		parts.append(Fmt.fmt_big_kg(float(Xp.moved_kg(st)), App.weight_unit()))
 	if int(st.bwReps) != 0:
 		parts.append("%s BW reps" % TTUtil.num_str(st.bwReps))
 	var dur = int(TTUtil.get_or(session, "durationSec", 0))

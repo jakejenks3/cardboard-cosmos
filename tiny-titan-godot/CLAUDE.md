@@ -1198,6 +1198,84 @@ is the Windows handoff.
     lift's page has a "Weight is per dumbbell" card with a switch (metas `pairs_card`, `pairs_switch`; only for a
     dumbbell lift or one switched on) -> `App.set_pairs` (stores, works the hero out again).
   - Tests: `tests/pairs_test.gd`; walkthrough `tests/shots/dumbbells.gd` (year data, also `--fingers`).
+- Bodyweight lifts count the BODY WEIGHT in the weight moved (2026-11-28, picked from a list of ideas: "Pull-ups, dips
+  and push-ups add nothing to tonnage right now"). `game/body_load.gd` (`BodyLoad`).
+  - `SHARE` by movement (the library's name; other spellings through `LiftNames.movement`): pull-up, chin-up, muscle-up,
+    dip, handstand push-up 1.0; push-up 0.65; inverted row 0.6. `LESS`: a variation that says assisted, machine or bench
+    counts nothing, a kneeling or incline push-up half. Not a hold, not a band on a hanging lift or a dip, never leg or
+    core work. The body weight is the weigh-in on or before the workout's day, else the first after it (`kg_in`); none
+    at all: nothing is added. Added weight is the set's own weightKg, as before.
+  - APART FROM THE XP: `Xp.session_stats` gives it as `bodyVolumeKg` (null unless there is some, so parity's key sets
+    hold), never inside `volumeKg`; a bodyweight rep keeps its own XP (LIFT_XP_PER_BW_REP). `Xp.moved_kg(st)` is the
+    weight a session moved: `Derive` (lifetime `totals.liftVolumeKg`, `bests.sessionVolumeKg`, the quirk "Ton Up" set),
+    `Summary`, `Recap`, `Parts.session_numbers`, `SessionView.lift_tiles`, the Log form's preview, the receipt and the
+    replay (`BodyLoad.of_exercise`), `LiftLibrary.stats` ("lifted in all"), `Dosage` (pure, from the save's check-ins).
+    Tonnage trophies can therefore come sooner (and a trophy pays XP), and a first weigh-in counts every earlier set.
+  - On only through App: `BodyLoad.use(saved.body)` in `App._recompute` and `MorningAlert.derive`; `off()` otherwise.
+    Sets that only know themselves read a "bodyKg" tag on COPIES (`tag_sets`, `tagged`: the lift's page).
+  - Screens: the lift's page has a "Counts your body weight" card (meta `body_card`) and, under Compare's tiles, "Moved
+    N, your body weight counted" (meta `body_moved`). A dumbbell on such a lift is ONE (Pairs.usual: a movement whose
+    `only` is Bodyweight). Test: `tests/body_load_test.gd`.
+- A lift's own WEIGHT JUMP, and big jumps (2026-11-28, picked: "The aim always asks for +5 lb, whatever the lift. For
+  lateral raises, +5 lb per dumbbell is a huge jump"). `game/steps.gd` (`Steps`).
+  - A lift's step: the player's own (`settings.liftSteps` = {normalized name: {name, step, unit}}), else `inferred`
+    from the weights used for it (the smallest gap between two of its last 12 days' weights when equipment comes in
+    it, `OPTIONS`; a gap past 10 lb / 5 kg only when seen twice; never for a barbell lift), else 2.5 kg / 5 lb.
+    `Steps.of(settings, lift, history)` -> {step, kg, unit, how: set | log | default}; `App.lift_step`, `lift_step_kg`,
+    `lift_step_auto`, `set_lift_step`; `App.rename_lift` carries the mark.
+  - It TRAVELS WITH THE SETS, as Sides' and the rep range's tags do: `Steps.tag_sets` puts "step" (kg) and "stepBase"
+    (the kg of body a rep carries, BodyLoad, so a weighted pull-up's +5 lb is a small jump) on COPIES;
+    `LiftTrend.next_target` reads them (`Steps.of_sets`, `base_of`). Tagged only where the step is not the usual one
+    or a body is carried: `Missions._tag_steps` (the day's plan: every planned lift and every way), `App.step_tagged`
+    (aim_for, the prep sheet, prep_goal / prep_way), `JourneyLifts._step_tagged` (the lift's page). Challenges get it
+    as their `step_kg` (`Steps.of_sets(main.last, ...)` in Missions.daily, `App.lift_step_kg` elsewhere).
+  - BIG JUMPS (`LiftTrend.BIG_JUMP` 0.1 of the load, `BIG_DOWN_TO` 8, `ready_reps`): when the next weight up is more
+    than a tenth of the load, the aim keeps adding a rep until every working set has the reps that make the heavier
+    weight for 8 reps about as hard (the same estimated 1RM; never past HIGH_REPS 15, where the old "too light" rule
+    takes over), then steps up and comes down to 8. `t.big`, `t.ready`. On a heavy / light day the top of the range
+    waits the same way (`_range_target`: `hi_go`; past the range's top the "6-8" cap is dropped). This changes aims
+    for light lifts whether or not a step is set (40 lb x 12 on every set now asks for a 13th rep, not 45 lb).
+  - Screens: the lift's page has a "Weight jumps" card (metas `steps_card` = how, `steps_value`; keys `step_chip` =
+    auto | the number, `step_on`): `JourneyLifts.step_chips(lift, after)` / `step_words`; the Log tab's More sheet has
+    the same keys ("WEIGHT JUMPS", meta `menu_steps`); an exercise card's weight steppers and "+N" key go by the
+    lift's step (`LogLiftEditor._step_for`; the tab's "± 5 lb" key stays the default); the prep sheet's steppers too.
+    "Next time" says why ("The next weight up is a big jump for this lift, so the reps go to 13 a set first.").
+  - Test: `tests/steps_test.gd`.
+- OPTIONAL LIFTS when a muscle has had its week (2026-11-28, picked: "The plan keeps listing your usual lifts even when
+  that muscle is past its weekly range, as with shoulders at 30 of 16"). `Dose.mark_optional`, called by
+  `Missions.day_plan` with a focus on a day that is not off and not prepped.
+  - A planned lift of a muscle being BUILT is optional when the muscle's sets of the six days before today plus the
+    sets of the lifts planned before it today are at or past its weekly most: `l.optional` = {part, have, min, max}
+    (`Missions.is_optional`, `optional_why`: "Triceps: 19 of 8-16 sets this week already"). Never an extra lift of
+    the focus, PT, a stretch, or a KEPT muscle's lift (the legs keep the volume they have); one strength lift of a day
+    always stays required. `settings.optionalLifts == false` switches it off (Settings -> Training focus, meta
+    `optional_lifts`). From `before` only, so the marks do not move while the day is logged.
+  - It stays in `plan.lifts`, in its place, with its aim. What treats it differently: `Dose.planned_sets` (0, so
+    `doseToday` and the look-ahead's weeks leave it out), `day_boxes` (no box, so not part of the perfect day),
+    `Missions.daily` (no challenge), `picks` (kind "optional", last), `morning_text` ("Optional today: ..."),
+    `pretend_lift`, `_mark_rotation`, `Prep.from_plan` (not prepped by itself; a way or record tapped on its own
+    row still adds it), `DocClear.plan_rows`, `TodayView` (rows last under "OPTIONAL TODAY", metas `optional_head`,
+    `optional_line`, `today_optional`, `optional_aim`; not in `workout_names`; "N of M done" counts the others),
+    `LogPlanCard` (kicker "OPTIONAL · ENOUGH THIS WEEK", not in its counts), `AheadView` (tag, meta `ahead_optional`).
+  - Review fixes (2026-11-29): what stays required must be the day's own kind (`mark_optional(..., kind)`: a core
+    lift does not keep the split moving); the marks are made once before `Dose.extras` (which counts an optional
+    lift as 0 sets, `planned_sets`) and again with the extras in front; a prep the GAME makes for a way or record
+    tapped on the Today card keeps the optional lifts with their mark (`Prep.from_plan(..., keep_optional)`,
+    `with_prep` and `plan_lifts` carry `optional`) and makes the other lifts with the usual step; the prep SHEET
+    leaves them out (what the player saves there is what they mean to do).
+  - Test: `tests/optional_test.gd`.
+- The Today card's lifts as separate cards (2026-11-29, "All the boxes and colors just get a bit jumbled together and
+  hard to tell when one stops and another starts"): `TodayView._lift_row(..., num)` is a framed paper card
+  (`Kit.card` + `accent`: its muscle's colour, green once done; it was a flat slip) with its number on a plate in
+  that colour (meta `today_num`), and a little air between two lifts (`Kit.gap(4)`).
+- Overnight 2026-11-28/29: helper workflows (a photo build, design reviews, code reviews) ran into the 5-hour limit
+  and took the weekly allowance from 51% to 97%. The photo updates were NOT built (four unfinished helper files are
+  parked in the session scratchpad, not in the project); QOL proposals for today / workout / missions / challenges
+  were gathered but not built. Do not start agent fan-outs for this user unless they ask for one in so many words.
+- A `*_local*` file is never in a build (2026-11-28: the owner's one-off book repair, app/fixes_local.gd, had been
+  shipping in the public pack and would have given a newcomer their eight books): `export_presets.cfg` leaves
+  `*_local*` out and `build_web.check_pack` stops a build whose pack holds one. `App._local_fixes` finds no file and
+  does nothing.
 - The player's units where the rules write kg and km (2026-11-23, after I pointed out that the record
   cards said kg to a player who logs in lb: "Yeah always lbs"). `game/units.gd` (`Units`, pure).
   - The ported rules count in kg and km and their TEXTS say so: the results reel's record cards
@@ -2619,6 +2697,9 @@ godot --headless --path . --script res://tests/challenges_test.gd
 godot --headless --path . --script res://tests/prep_test.gd
 godot --headless --path . --script res://tests/photo_test.gd
 godot --headless --path . --script res://tests/pairs_test.gd
+godot --headless --path . --script res://tests/body_load_test.gd
+godot --headless --path . --script res://tests/steps_test.gd
+godot --headless --path . --script res://tests/optional_test.gd
 godot --headless --path . --script res://tests/rpg_shell_test.gd
 godot --headless --path . --script res://tests/rpg_stats_test.gd
 godot --headless --path . --script res://tests/rpg_boosts_test.gd

@@ -39,6 +39,7 @@ const KICKERS = {
 	"lift": "PROBABLY TODAY",
 	"new": "TRY SOMETHING NEW",
 	"pt": "PHYSICAL THERAPY",
+	"optional": "OPTIONAL · ENOUGH THIS WEEK",
 	"done": "DONE TODAY",
 }
 
@@ -123,6 +124,8 @@ static func _group_color(g: String) -> Color:
 			return Pal.PT
 		"extra":
 			return Pal.ACCENT2
+		"optional":
+			return Pal.MUTED
 	return Pal.LIFT
 
 
@@ -173,15 +176,17 @@ static func build(ed: LogLiftEditor):
 	var here = {}
 	for i in range(ed.exercises.size()):
 		here[Xp.normalize_exercise(str(ed.exercises[i].name))] = i
-	# Rows that are seen to: done today, or in this workout one way or another.
+	# Rows that are seen to: done today, or in this workout one way or another. (An optional row is not counted:
+	# the day is complete without it.)
+	var asked = rows.filter(func(r): return str(r.kind) != "optional")
 	var seen_to = 0
-	for r in rows:
+	for r in asked:
 		if str(r.done) != "" or here.has(Xp.normalize_exercise(str(r.name))) or r.ways.any(func(w): return here.has(Xp.normalize_exercise(str(w.name)))):
 			seen_to += 1
 
-	var count = Kit.tag("%d/%d" % [seen_to, rows.size()], Pal.GOOD if seen_to >= rows.size() else Pal.LIFT, true, 12)
+	var count = Kit.tag("%d/%d" % [seen_to, asked.size()], Pal.GOOD if seen_to >= asked.size() else Pal.LIFT, true, 12)
 	count.set_meta("plan_count", seen_to)
-	count.tooltip_text = "%d of %d seen to: in this workout, or done today" % [seen_to, rows.size()]
+	count.tooltip_text = "%d of %d seen to: in this workout, or done today" % [seen_to, asked.size()]
 	count.mouse_filter = Control.MOUSE_FILTER_PASS
 	var fold = LogWidgets.mini_chip("Show" if folded else "Hide", false, _toggle_fold.bind(ed), null, 8)
 	fold.tooltip_text = "Show the day's plan" if folded else "Fold the day's plan away"
@@ -211,8 +216,9 @@ static func picker():
 		for i in range(draft.exercises.size()):
 			if draft.exercises[i] is Dictionary:
 				here[Xp.normalize_exercise(str(draft.exercises[i].get("name", "")))] = i
-	var count = Kit.tag("%d to go" % rows.size(), Pal.LIFT, true, 12)
-	count.set_meta("plan_left", rows.size())
+	var to_go = rows.filter(func(r): return str(r.kind) != "optional").size()
+	var count = Kit.tag("%d to go" % to_go, Pal.LIFT, true, 12)
+	count.set_meta("plan_left", to_go)
 	var c = _card("plan", _note(count))
 	c.set_meta("plan_picker", true)
 	c.add(_intro(plan, "Lifts from today's plan: tap one to open your workout with it, last time's sets filled in."))
@@ -241,7 +247,7 @@ static func _goal_of_row(r: Dictionary) -> Dictionary:
 
 
 static func _group(r: Dictionary) -> String:
-	if str(r.kind) == "extra" or str(r.kind) == "new":
+	if str(r.kind) == "extra" or str(r.kind) == "new" or str(r.kind) == "optional":
 		return str(r.kind)
 	return "pt" if (str(r.kind) == "pt" and r.get("lift") == null) else "lift"
 

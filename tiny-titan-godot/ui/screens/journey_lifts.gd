@@ -374,6 +374,124 @@ static func _sides_block(holder: Control, lift: String, ctx, tag_slot) -> void:
 			tag_slot.add_child(t)
 
 
+## A lift's history with its sets carrying the lift's own weight jump and the body weight a rep carries
+## (App.step_tagged's tags): new rows; the same rows when there is nothing to say.
+static func _step_tagged(history: Array, lift: String) -> Array:
+	var out = []
+	for h in history:
+		var sets = h.get("sets", [])
+		var tagged = App.step_tagged(lift, sets)
+		if is_same(tagged, sets):
+			out.append(h)
+		else:
+			var row = h.duplicate()
+			row["sets"] = tagged
+			out.append(row)
+	return out
+
+
+## The keys that set a lift's weight jump (Steps): "Auto" (what its weights show, else the usual one) and the
+## jumps equipment comes in. `after`: called once a key has stored its choice. The words on a key never change.
+static func step_chips(lift: String, after: Callable) -> Control:
+	var st = App.lift_step(lift)
+	var auto = App.lift_step_auto(lift)
+	var wu = str(st.unit)
+	var flow = Kit.flow(5)
+	var own = str(st.how) == "set"
+	var ak = Kit.chip("Auto · %s" % Steps.words(float(auto.step), wu), not own, func():
+		Sfx.tick()
+		App.set_lift_step(lift, 0.0)
+		after.call(), Pal.LIFT, 12)
+	ak.tooltip_text = "%s: the jump its weights show, else the usual one" % lift
+	ak.set_meta("step_chip", "auto")
+	ak.set_meta("step_on", not own)
+	flow.add_child(ak)
+	for v in Steps.CHOICES.get(wu, []):
+		var on = own and absf(float(st.step) - float(v)) <= 1e-6
+		var k = Kit.chip(Steps.words(float(v), wu), on, func():
+			Sfx.tick()
+			App.set_lift_step(lift, float(v))
+			after.call(), Pal.LIFT, 12)
+		k.tooltip_text = "%s: weights go up %s at a time" % [lift, Steps.words(float(v), wu)]
+		k.set_meta("step_chip", TTUtil.num_str(float(v)))
+		k.set_meta("step_on", on)
+		flow.add_child(k)
+	return flow
+
+
+## What a lift's weight jump is, in a sentence.
+static func step_words(lift: String) -> String:
+	var st = App.lift_step(lift)
+	var said = Steps.words(float(st.step), str(st.unit))
+	match str(st.how):
+		"set":
+			return "Yours: aims, records to go for and the Log tab's + and − go up %s at a time on this lift." % said
+		"log":
+			return "%s at a time, worked out from the weights you have used. Pick another if that is not how it goes up." % said
+	return "The usual %s. Pick another if your dumbbells or the stack go up differently." % said
+
+
+## The weight-jump card of a lift (Steps). Rebuilt in place; the views above are drawn again, since the aim goes by it.
+static func _steps_block(holder: Control, lift: String, ctx) -> void:
+	if not is_instance_valid(holder):
+		return
+	Kit.clear(holder)
+	var st = App.lift_step(lift)
+	var c = Kit.card(6, Callable(), 10)
+	c.set_meta("steps_card", str(st.how))
+	c.set_meta("steps_value", TTUtil.num_str(float(st.step)))
+	if str(st.how) != "default":
+		c.accent(Pal.LIFT)
+	var row = Kit.hbox(8)
+	row.add_child(Kit.vcenter(Icons.rect("plus", 16)))
+	var title = Kit.clip("Weight jumps", 14, null, true)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(Kit.vcenter(title))
+	row.add_child(Kit.vcenter(Kit.tag(Steps.words(float(st.step), str(st.unit)), Pal.LIFT, true, 12)))
+	c.add(row)
+	c.add(step_chips(lift, JourneyLifts._steps_changed.bind(holder, lift, ctx)))
+	c.add(Kit.para(step_words(lift), 12, Pal.MUTED))
+	holder.add_child(c)
+
+
+static func _steps_changed(holder: Control, lift: String, ctx) -> void:
+	if not is_instance_valid(holder):
+		return
+	var before = holder.global_position.y
+	_steps_block(holder, lift, ctx)
+	# The views above go by it: tag the history anew and draw the view again.
+	if ctx is Dictionary and is_instance_valid(ctx.get("holder")):
+		var at = ctx.history.find(ctx.cur)
+		var bare = []
+		for h in ctx.history:
+			var row = h.duplicate()
+			row["sets"] = Steps.tag_sets(h.get("sets", []), 0.0, 0.0)
+			bare.append(row)
+		ctx["history"] = _step_tagged(bare, lift)
+		if not ctx.history.is_empty():
+			ctx["cur"] = ctx.history[maxi(0, at)]
+		LiftViews.show_view(str(ctx.view), ctx)
+		_keep_in_place(ctx.get("sheet"), holder, before)
+
+
+## The card of a bodyweight lift that counts the body weight in its weight moved (BodyLoad): what a rep moves, the
+## weigh-in it goes by, or how to get one.
+static func _body_card(lift: String) -> Control:
+	var c = Kit.card(6, Callable(), 10)
+	var kg = BodyLoad.kg_on(App.today)
+	c.set_meta("body_card", kg > 0.0)
+	var row = Kit.hbox(8)
+	row.add_child(Kit.vcenter(Icons.rect("scale", 16)))
+	row.add_child(Kit.vcenter(Kit.clip("Counts your body weight", 14, null, true)))
+	c.add(row)
+	if kg > 0.0:
+		c.accent(Pal.LIFT)
+		c.add(Kit.para("A rep moves %s: %s by your last weigh-in. Weight you add counts on top. The weight moved of a workout, your week and your lifetime total count it; the XP of a bodyweight rep is as it was." % [BodyLoad.share_words(lift), Fmt.fmt_weight(BodyLoad.per_rep(lift, App.today), App.weight_unit(), 0)], 12, Pal.MUTED))
+	else:
+		c.add(Kit.para("A rep moves %s. Log your weight once (Log, then Body check-in) and this lift's weight moved will count it." % BodyLoad.share_words(lift), 12, Pal.MUTED))
+	return c
+
+
 ## The dumbbell card of a lift: a switch for weight typed per dumbbell, two of them (Pairs). Rebuilt in place; the
 ## views above are drawn again, since the weight moved goes by it.
 static func _pairs_block(holder: Control, lift: String, ctx) -> void:
@@ -571,6 +689,11 @@ static func open_detail(e: Dictionary, rows: Array, opts: Dictionary = {}) -> vo
 	var pairs = Pairs.n(App.settings(), lift)
 	if pairs > 1:
 		history = Pairs.tagged(history, pairs)
+	# A pull-up, a dip, a push-up: a rep moves the body too (BodyLoad). Its sets say how much, by each day's weigh-in.
+	if BodyLoad.share(lift) > 0.0:
+		history = BodyLoad.tagged(history, lift)
+	# The lift's own weight jump (Steps), where it is not the usual one: "Next time" steps by it.
+	history = _step_tagged(history, lift)
 	var cur = null
 	if pending is Dictionary:
 		for hh in history:
@@ -630,6 +753,15 @@ static func open_detail(e: Dictionary, rows: Array, opts: Dictionary = {}) -> vo
 	sides_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(sides_holder)
 	_sides_block(sides_holder, lift, ctx, sides_tag)
+	# A bodyweight lift whose weight moved counts the body (BodyLoad): said in words.
+	if BodyLoad.share(lift) > 0.0:
+		box.add_child(_body_card(lift))
+	# The weight jumps of a lift that carries weight (Steps).
+	if st != null and LiftTrend.weighted(st.history):
+		var steps_holder = Kit.vbox(0)
+		steps_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.add_child(steps_holder)
+		_steps_block(steps_holder, lift, ctx)
 	# A dumbbell lift: is the weight per dumbbell, two of them (Pairs)?
 	_pairs_holder = null
 	if Pairs.is_dumbbell(lift) or Pairs.on(App.settings(), lift):

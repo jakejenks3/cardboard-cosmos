@@ -194,7 +194,12 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 		chip = _find("rest_chip")
 		check(bool(plan.off) and str(plan.rest.call) == "rest" and text.contains("REST DAY · YOUR CALL") and text.contains("Push day moves to tomorrow") and text.contains("Your call: push day moves to tomorrow"), "Rest: today is a rest day by the player's call, and the card says what moves")
 		check(chip != null and absf(chip.get_global_rect().position.y - y0) < 1.0, "the chip stays under the cursor")
-		check(not text.contains("YOUR FOCUS ADDS") and not text.contains("Chest Fly") and not App.quests().daily.any(func(m): return str(m.id).contains(":beat:") or str(m.id).contains(":dose:")), "no lift on the card, none in the missions (%s)" % str([text.contains("YOUR FOCUS ADDS"), text.contains("Chest Fly"), App.quests().daily.filter(func(m): return str(m.id).contains(":beat:") or str(m.id).contains(":dose:")).map(func(m): return m.id)]))
+		# (the Today card's own words: the Recent list further down the page may name a lift of an earlier day)
+		var today_text = text
+		for n in ShotHelper.walk(main):
+			if n.has_meta("section") and str(n.get_meta("section")) == "today":
+				today_text = ShotHelper.all_text(n)
+		check(not today_text.contains("YOUR FOCUS ADDS") and not today_text.contains("Chest Fly") and not App.quests().daily.any(func(m): return str(m.id).contains(":beat:") or str(m.id).contains(":dose:")), "no lift on the card, none in the missions (%s)" % str([text.contains("YOUR FOCUS ADDS"), text.contains("Chest Fly"), App.quests().daily.filter(func(m): return str(m.id).contains(":beat:") or str(m.id).contains(":dose:")).map(func(m): return m.id)]))
 		var words_after = App.ahead().map(func(a): return str(Missions.ahead_word(a).text))
 		print("AHEAD before ", words_before, " after ", words_after)
 		check(words_after[0] == "Push" and words_after[1] == "Legs" and words_after[2] == "Pull", "Coming up: the push day is tomorrow now, and the days after follow (%s)" % ", ".join(PackedStringArray(words_after)))

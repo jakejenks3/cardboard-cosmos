@@ -825,9 +825,25 @@ static func _sets_word(n: int) -> String:
 	return "set" if n == 1 else "sets"
 
 
+## Is this planned lift optional today (Dose.mark_optional: its muscle has had its week's sets already)?
+static func is_optional(l) -> bool:
+	return l is Dictionary and l.get("optional") is Dictionary
+
+
+## Why a planned lift is optional, in words: "Triceps: 19 of 8-16 sets this week already" ("" for any other lift).
+static func optional_why(l) -> String:
+	if not is_optional(l):
+		return ""
+	var o = l.optional
+	return "%s: %s of %d-%d sets this week already" % [Dose.part_name(str(o.get("part", ""))), TTUtil.num_str(snappedf(float(o.get("have", 0.0)), 0.5)), int(o.get("min", 0)), int(o.get("max", 0))]
+
+
 static func day_boxes(plan: Dictionary, sessions: Array, today: String) -> Array:
 	var out = []
 	for l in plan.get("lifts", []):
+		# (an optional lift is no box: the day is complete without it)
+		if is_optional(l):
+			continue
 		out.append({"what": str(l.name), "done": lift_done(l, plan, sessions, today) != ""})
 	if plan.get("new") != null:
 		out.append({"what": "new", "done": new_done(sessions, today, plan)})
@@ -871,7 +887,8 @@ static func picks(plan: Dictionary, sessions: Array, today: String) -> Array:
 	var out = []
 	var seen = {}
 	var lifts = plan.get("lifts", [])
-	for l in lifts.filter(func(x): return x.has("dose")) + lifts.filter(func(x): return not x.has("dose")):
+	# (what the focus adds, the day's lifts, then the optional ones: their muscle has had its week)
+	for l in lifts.filter(func(x): return x.has("dose")) + lifts.filter(func(x): return not x.has("dose") and not is_optional(x)) + lifts.filter(func(x): return not x.has("dose") and is_optional(x)):
 		var opts = l.get("options", [])
 		var before = l.get("last")
 		var main = opts[0] if not opts.is_empty() else {"name": str(l.name), "new": false, "last": before.sets if before is Dictionary and before.has("sets") else []}
@@ -883,7 +900,8 @@ static func picks(plan: Dictionary, sessions: Array, today: String) -> Array:
 		var ways = []
 		for o in opts.slice(1):
 			ways.append({"name": str(o.name), "word": way_label(o, str(sp.move)), "new": bool(o.get("new", false))})
-		out.append({"kind": "extra" if l.has("dose") else ("pt" if bool(l.get("pt", false)) else "lift"),
+		out.append({"kind": "extra" if l.has("dose") else ("pt" if bool(l.get("pt", false)) else ("optional" if is_optional(l) else "lift")),
+			"optional": optional_why(l),
 			"name": str(main.name), "move": str(sp.move), "variation": str(sp.variation),
 			"new": bool(main.get("new", false)), "pt": bool(l.get("pt", false)), "part": str(l.dose.part) if l.has("dose") else "",
 			"last": main.get("last", []), "sides": int(main.get("sides", 1)), "why": str(l.get("why", "")),
@@ -1176,6 +1194,9 @@ static func day_plan(sessions: Array, today: String, marks: Dictionary = {}, set
 	var extra = []
 	if Dose.plan_id(settings) != "":
 		if not off and not prepped:
+			# (the marks first, on the usual lifts, and again below with the extras in front: an optional lift is
+			# not counted on when the extras are worked out)
+			Dose.mark_optional(lifts, before, today, marks, settings, kind)
 			extra = Dose.extras(lifts, before, today, marks, settings, kind, group, hist, avoid)
 		for x in extra:
 			x["mode"] = str(x.dose.mode)
@@ -1185,6 +1206,9 @@ static func day_plan(sessions: Array, today: String, marks: Dictionary = {}, set
 					avoid.append(omk)
 		for l in lifts:
 			l["mode"] = "" if bool(l.pt) else Dose.mode_of(settings, str(l.name))
+		# A lift whose muscle has had its week's sets already is optional today (Dose.mark_optional).
+		if not off and not prepped:
+			Dose.mark_optional(extra + lifts, before, today, marks, settings, kind)
 	var new = null
 	if group != "" and not off:
 		# Never done before today (what is done today keeps the day's pick).
@@ -1255,7 +1279,8 @@ static func day_plan(sessions: Array, today: String, marks: Dictionary = {}, set
 	for l in extra + lifts:
 		_tag_sides(l, settings)
 		_tag_ranges(l, settings)
-		if not bool(l.get("prep", false)):
+		_tag_steps(l, settings, hist, today)
+		if not bool(l.get("prep", false)) and not is_optional(l):
 			_mark_rotation(l, hist)
 	# One change offered a day at most: the lift done the same way the longest.
 	var rot = (extra + lifts).filter(func(x): return x.has("rotate"))
@@ -1301,6 +1326,26 @@ static func _tag_sides(l: Dictionary, settings: Dictionary) -> void:
 		if on > 1:
 			o["last"] = Sides.tag_sets(o.get("last", []), on)
 			o["sides"] = on
+
+
+## A lift's own weight jump (Steps: set by the player, or what the weights used for it show) and the body weight
+## a rep of it carries (BodyLoad): its sets, and those of every way to do it, say so, so whatever makes an aim of
+## them steps by that jump and can tell a big jump from a small one (LiftTrend.next_target). Nothing is tagged
+## where the jump is the usual one and no body weight is carried.
+static func _tag_steps(l: Dictionary, settings: Dictionary, hist: Dictionary, today: String) -> void:
+	if bool(l.get("pt", false)):
+		return
+	var usual = _step_kg("lb" if str(settings.get("weightUnit", "kg")) == "lb" else "kg")
+	if l.get("last") is Dictionary:
+		var nm = str(l.get("name", ""))
+		var tagged = Steps.tag_for(l.last.get("sets", []), settings, hist, nm, usual, BodyLoad.per_rep(nm, today))
+		if not is_same(tagged, l.last.get("sets", [])):
+			var last = l.last.duplicate()
+			last["sets"] = tagged
+			l["last"] = last
+	for o in l.get("options", []):
+		var on = str(o.get("name", ""))
+		o["last"] = Steps.tag_for(o.get("last", []), settings, hist, on, usual, BodyLoad.per_rep(on, today))
 
 
 ## Heavy and light days (LiftTrend.RANGES) for a lift of a muscle being built: its sets, and those of every
@@ -1502,7 +1547,7 @@ static func daily(today: String, data: Dictionary, state: Dictionary, claims: Ar
 	# A lift the player gave a goal in the day's prep (Prep.with_goal) is challenged first: they picked it.
 	TTUtil.stable_sort(ranked, func(a, b): return (not (a.get("goal", {}) as Dictionary).is_empty()) and (b.get("goal", {}) as Dictionary).is_empty())
 	for l in ranked:
-		if beats >= BEAT_MISSIONS or bool(l.pt) or l.has("dose"):
+		if beats >= BEAT_MISSIONS or bool(l.pt) or l.has("dose") or is_optional(l):
 			continue
 		var main = l.options[0]
 		var aim = LiftTrend.next_target(main.last, _step_kg(wu))
@@ -1511,7 +1556,7 @@ static func daily(today: String, data: Dictionary, state: Dictionary, claims: Ar
 			aim = {"kind": "prep", "sets": l.aimSets}
 		var ways = l.options.map(func(o): return str(o.name))
 		var hist = _history_before(sessions, str(main.name), today)
-		var opts = [] if bool(main.new) else Challenges.options(str(main.name), hist, today, _step_kg(wu), fmt_w)
+		var opts = [] if bool(main.new) else Challenges.options(str(main.name), hist, today, Steps.of_sets(main.last, _step_kg(wu)), fmt_w)
 		# The goal picked in the prep is one of the records to go for, first (picked on another day, it may no
 		# longer be among today's three: it is put in front of them).
 		var goal: Dictionary = l.get("goal", {}) if l.get("goal") is Dictionary else {}
@@ -1893,6 +1938,9 @@ static func pretend_lift(log: Array, day: String, plan: Dictionary, with_new: bo
 	var have = {}
 	var invented = []
 	for l in plan.lifts:
+		# (an optional lift is not counted on: its muscle has had its week)
+		if is_optional(l):
+			continue
 		var opts = l.get("options", [])
 		var nm = str(opts[0].name) if not opts.is_empty() else str(l.name)
 		var k = Xp.normalize_exercise(nm)
@@ -2112,8 +2160,13 @@ static func morning_text(plan: Dictionary, daily_missions: Array, wu: String, du
 		if aim != "" and int(o.get("sides", 1)) > 1:
 			aim += " (both sides added up)"
 		return t + (": " + aim if aim != "" else "")
+	var optional_names = []
 	for l in plan.lifts:
 		if bool(l.pt) or not l.has("options") or l.options.is_empty():
+			continue
+		if is_optional(l):
+			# (said in one line after the day's lifts)
+			optional_names.append("%s (%s)" % [short_name(str(l.options[0].name)), optional_why(l).to_lower()])
 			continue
 		var lead = ""
 		if l.has("dose"):
@@ -2129,6 +2182,8 @@ static func morning_text(plan: Dictionary, daily_missions: Array, wu: String, du
 		for o in l.options.slice(1):
 			if l.has("dose") or not bool(o.new):
 				lines.append("  or " + str(way.call(o)))
+	if not optional_names.is_empty():
+		lines.append("Optional today: %s." % "; ".join(PackedStringArray(optional_names)))
 	if plan.new != null:
 		lines.append("Try: %s" % new_words(plan.new))
 	# The day's challenges: a record to go for on each, pick one (Challenges).

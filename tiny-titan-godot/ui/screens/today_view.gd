@@ -84,7 +84,10 @@ static func card() -> Control:
 	# One list: what the focus adds (a muscle that is short this week) first, the heavy lift before the usual
 	# ones; each row with its ways and, for the day's challenges, its MISSION strip.
 	shown_challenges = {}
-	var lifts = plan.lifts.filter(func(l): return l.has("dose")) + plan.lifts.filter(func(l): return not l.has("dose"))
+	# (the optional ones last, under a heading of their own: their muscle has had its week, Dose.mark_optional)
+	var must = plan.lifts.filter(func(l): return not Missions.is_optional(l))
+	var maybe = plan.lifts.filter(func(l): return Missions.is_optional(l))
+	var lifts = must.filter(func(l): return l.has("dose")) + must.filter(func(l): return not l.has("dose")) + maybe
 	if not lifts.is_empty():
 		var usual = lifts.filter(func(l): return not l.has("dose"))
 		var shared = _shared_why(usual)
@@ -93,12 +96,25 @@ static func card() -> Control:
 		var slots = _stable_ways(lifts.map(func(l): return _ways_of(l)))
 		# (what the player has ever logged: a way never done is a light blue key, a way done has its aim)
 		var known = LiftLibrary.stats(App.sessions())
+		var said_optional = false
 		for i in range(lifts.size()):
 			var l = lifts[i]
+			if Missions.is_optional(l) and not said_optional:
+				said_optional = true
+				var oh = Kit.sub_head("OPTIONAL TODAY", Pal.MUTED, null, "These muscles have had their week's sets already: do them if you feel like it")
+				oh.set_meta("optional_head", maybe.size())
+				c.add(oh)
+				var ol = Kit.para("These muscles have had their sets this week. Skip them or do them: the day is complete without.", 12, Pal.MUTED)
+				ol.set_meta("optional_line", true)
+				c.add(ol)
 			var m = _mission_of(l, missions)
 			if m != null:
 				shown_challenges[str(m.id)] = true
-			c.add(_lift_row(l, wu, {} if bool(l.pt) else Missions.same_of(str(l.name), plan), shared, slots[i], known, m))
+			# (2026-11-29, "hard to tell when one stops and another starts": a little air between two lifts, and each
+			# is a framed card with its number, _lift_row)
+			if i > 0:
+				c.add(Kit.gap(4))
+			c.add(_lift_row(l, wu, {} if bool(l.pt) else Missions.same_of(str(l.name), plan), shared, slots[i], known, m, i + 1))
 	# The two keys of the day: prep it, then start it.
 	var keys = _keys_row(plan)
 	if keys != null:
@@ -132,8 +148,10 @@ static func card() -> Control:
 ## (the rows then leave it out), else what a tap on a way does.
 static func _lifts_head(c: Card, plan: Dictionary, lifts: Array, shared: String) -> void:
 	var prepped = bool(plan.get("prepped", false))
-	var n_done = lifts.filter(func(l): return _done_name(l, plan) != "").size()
-	var count = Kit.label("%d of %d done" % [n_done, lifts.size()], 11, Pal.GOOD if n_done > 0 else Pal.MUTED, true)
+	# (the lifts the day asks for: an optional one is not counted)
+	var asked = lifts.filter(func(l): return not Missions.is_optional(l))
+	var n_done = asked.filter(func(l): return _done_name(l, plan) != "").size()
+	var count = Kit.label("%d of %d done" % [n_done, asked.size()], 11, Pal.GOOD if n_done > 0 else Pal.MUTED, true)
 	if prepped:
 		c.add(Kit.sub_head("YOUR PREP FOR TODAY", Pal.LIFT, count, "The lifts, ways and sets you prepped for today"))
 	else:
@@ -310,6 +328,9 @@ static func workout_names(plan: Dictionary) -> Array:
 	var seen = {}
 	for l in plan.lifts:
 		if _done_name(l, plan) != "":
+			continue
+		# (an optional lift is not brought along: it is one tap away on the Log tab's plan card)
+		if Missions.is_optional(l):
 			continue
 		var opts = l.get("options", [])
 		var nm = str(opts[0].name) if not opts.is_empty() else str(l.name)
@@ -585,7 +606,7 @@ static func _when(date: String) -> String:
 ## before (first time, beat last time, same, lighter), the last time it is compared with, and the mission strip
 ## (its Claim key). `slot`: the row's ways in a stable order ({"gi", "names", "ref"}, `_stable_ways`);
 ## `known`: LiftLibrary.stats of the log (a way never done, a way's aim); `m`: its challenge mission or null.
-static func _lift_row(l: Dictionary, wu: String, same: Dictionary = {}, shared_why: String = "", slot: Dictionary = {}, known: Dictionary = {}, m = null) -> Card:
+static func _lift_row(l: Dictionary, wu: String, same: Dictionary = {}, shared_why: String = "", slot: Dictionary = {}, known: Dictionary = {}, m = null, num: int = 0) -> Card:
 	var fmt_w = func(kg): return Fmt.fmt_weight(float(kg), wu)
 	var opts = l.get("options", [])
 	var main = opts[0] if not opts.is_empty() else {"name": str(l.name), "new": false, "last": l.last.sets, "lastDate": str(l.last.get("date", ""))}
@@ -599,11 +620,20 @@ static func _lift_row(l: Dictionary, wu: String, same: Dictionary = {}, shared_w
 	var part_col = JourneyLifts.part_color(part)
 	var ring = JourneyLifts.part_color(str(dose.part)) if dose != null else part_col
 	var gi = int(slot.get("gi", 0))
-	var c = Kit.row(JourneyLifts.open_named.bind(shown, {"view": "compare"}), ring, Pal.GOOD if done_name != "" else null, 6, 6)
+	# One lift = one framed paper card: a frame in its muscle's colour (green once done), its number on a plate in
+	# that colour, so it is plain where a lift starts and stops (the user, 2026-11-29: "All the boxes and colors
+	# just get a bit jumbled together and hard to tell when one stops and another starts").
+	var c = Kit.card(6, JourneyLifts.open_named.bind(shown, {"view": "compare"}), 3)
+	c.accent(Pal.GOOD if done_name != "" else ring)
+	c.set_meta("today_num", num)
 	c.tooltip_text = "Last time, and what to beat"
 	c.set_meta("today_lift", str(main.name))
 	var main_row = Kit.hbox(8)
 	main_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if num > 0:
+		var plate = Kit.tag(str(num), Pal.GOOD if done_name != "" else ring, true, 13)
+		plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		main_row.add_child(Kit.vcenter(plate))
 	main_row.add_child(Kit.vcenter(Kit.badge(part_icon(part), ring, 24)))
 	var left = Kit.vbox(2)
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -680,6 +710,13 @@ static func _lift_row(l: Dictionary, wu: String, same: Dictionary = {}, shared_w
 		fl.tooltip_text = "What a muscle still needs this week, from your training focus"
 		fl.mouse_filter = Control.MOUSE_FILTER_PASS
 		kick.add_child(Kit.vcenter(fl))
+	elif Missions.is_optional(l):
+		# Its muscle has had its week (Dose.mark_optional): said on a tag, with the numbers beside it.
+		var ot = Kit.tag("OPTIONAL", Pal.LINE.darkened(0.2), true, 11)
+		ot.tooltip_text = "This muscle has had its sets for the week: the day is complete without this lift"
+		ot.set_meta("today_optional", str(l.optional.get("part", "")))
+		kick.add_child(Kit.vcenter(ot))
+		why = Missions.optional_why(l)
 	elif part != "":
 		var pl = Kit.label(LiftLibrary.part_name(part).to_upper(), 11, part_col, true)
 		pl.set_meta("today_part", part)
@@ -701,7 +738,13 @@ static func _lift_row(l: Dictionary, wu: String, same: Dictionary = {}, shared_w
 		main_row.add_child(_goal_block(goal, wu))
 	else:
 		var aim = aim_words(l, main, wu, int(Dose.extra_done(l, App.sessions(), App.today, same).sets) if dose != null else 0)
-		main_row.add_child(_aim_block(aim))
+		var ab = _aim_block(aim)
+		if Missions.is_optional(l):
+			# (no box of the day: the walkthroughs count `done_tick`)
+			ab.remove_meta("done_tick")
+			ab.set_meta("optional_aim", true)
+			ab.modulate = Color(1, 1, 1, 0.75)
+		main_row.add_child(ab)
 	c.add(main_row)
 	# Today's way: the lift's ways as keys, today's lit (the equipment there is).
 	var names = slot.get("names", [])
@@ -753,7 +796,7 @@ static func _ways_row(l: Dictionary, main: Dictionary, names: Array, ref: String
 		var fresh = not on and st == null
 		var tip = ""
 		if not on and st != null and not (st.history as Array).is_empty():
-			tip = "aim " + LiftHistory.describe_sets(LiftTrend.next_target(st.history[0].sets, _step_kg(wu)).sets, fmt_w)
+			tip = "aim " + LiftHistory.describe_sets(LiftTrend.next_target(App.step_tagged(str(n), st.history[0].sets), _step_kg(wu)).sets, fmt_w)
 		var rot = str(l.get("rotate", "")) == str(n)
 		if rot:
 			tip = "try a change" + (" · " + tip if tip != "" else "")

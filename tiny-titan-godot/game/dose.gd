@@ -465,10 +465,61 @@ static func day_target(t: Array, have: float, freq: float) -> float:
 	return clampf(want, 0.0, maxf(0.0, minf(float(t[1]) - have, DAY_CAP)))
 
 
+## Marks the planned strength lifts whose muscle has had its week already (2026-11-28; the user picked it: "The
+## plan keeps listing your usual lifts even when that muscle is past its weekly range, as with shoulders at 30 of
+## 16. Those could be marked optional today"). A lift of a muscle being BUILT is optional when the muscle's sets
+## of the six days before today, plus the sets of the lifts planned before it today, are at or past its weekly
+## most: `l.optional` = {"part", "have", "min", "max"}. It stays in the plan, in its place, with its aim (it can
+## still be done), but counts no sets for today (planned_sets), is no box of the perfect day, gets no challenge,
+## is not brought by Start workout and is not pretended in the look-ahead.
+## Never: an extra lift of the focus (extras refuses one that would pass the most), physical therapy, a stretch,
+## a lift of a KEPT muscle (the user's rule: a kept muscle's lifts are treated like any other), a prepped day.
+## One strength lift of the day always stays required, so a day is never all optional (and the split moves on).
+## Off with settings.optionalLifts == false. `lifts`: the whole plan in its order (the extras first); `before`:
+## the sessions before today, so the marks do not move while the day is logged.
+static func mark_optional(lifts: Array, before: Array, today: String, marks: Dictionary, settings: Dictionary, kind: String = "") -> void:
+	var plan = plan_of(settings)
+	if plan == null or settings.get("optionalLifts", true) == false:
+		return
+	var w = window(before, marks, settings, Dates.add_days(today, -1), DAYS - 1)
+	var cover = {}
+	var required = 0
+	var marked = []
+	for l in lifts:
+		l.erase("optional")
+		var n = planned_sets(l, marks)
+		if n <= 0:
+			continue
+		var p = main_part(str(l.name))
+		var t = plan.targets.get(p)
+		var row = w.parts.get(p)
+		if not l.has("dose") and t != null and str(t[2]) == "build" and row is Dictionary:
+			var have = float(row.total) + float(cover.get(p, 0.0))
+			if have >= float(t[1]) - 0.01:
+				l["optional"] = {"part": p, "have": have, "min": float(t[0]), "max": float(t[1])}
+				marked.append(l)
+				continue
+		# (what stays required has to be the day's own work, or the day would not read as its kind and the split
+		# would not move on: a core lift or one moved here from another kind of day does not count)
+		if kind == "" or Missions.fits(Missions.kind_of(str(l.name)), kind):
+			required += 1
+		add_lift(cover, str(l.name), float(n))
+	if required == 0 and not marked.is_empty():
+		var keep = marked[0]
+		for m in marked:
+			if kind == "" or Missions.fits(Missions.kind_of(str(m.name)), kind):
+				keep = m
+				break
+		keep.erase("optional")
+
+
 ## The sets a planned lift counts for today: an extra lift what it asks for,
 ## any other what it was done for last time. 0 for physical therapy and stretches.
 static func planned_sets(l: Dictionary, marks: Dictionary) -> int:
 	if bool(l.get("pt", false)):
+		return 0
+	# (an optional lift is not counted on: mark_optional)
+	if l.get("optional") is Dictionary:
 		return 0
 	if l.has("dose"):
 		return int(l.dose.sets)
@@ -526,7 +577,7 @@ static func extras(lifts: Array, before: Array, today: String, marks: Dictionary
 	for l in lifts:
 		if bool(l.pt) or Dosage.is_mobility({"name": str(l.name), "sets": l.last.sets}, marks):
 			continue
-		add_lift(cover, str(l.name), float(LiftTrend.real_sets(l.last.sets).size()))
+		add_lift(cover, str(l.name), float(planned_sets(l, marks)))
 		planned[_mk(str(l.name))] = true
 	var taken = taken_in.duplicate()
 	var out = []

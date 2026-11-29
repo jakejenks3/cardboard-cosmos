@@ -484,7 +484,7 @@ func refresh() -> void:
 	var sub = ""
 	match discipline:
 		"lift":
-			sub = "%s · %d reps · %d sets" % [Fmt.fmt_big_kg(float(st.volumeKg), wu), int(st.reps) + int(st.bwReps), int(st.sets)]
+			sub = "%s · %d reps · %d sets" % [Fmt.fmt_big_kg(float(Xp.moved_kg(st)), wu), int(st.reps) + int(st.bwReps), int(st.sets)]
 		"climb":
 			sub = "%d sends" % int(st.sends)
 			var tops = []

@@ -203,6 +203,16 @@ func _step() -> float:
 	return TT.weight_step_of(App.settings())
 
 
+## One tap on a weight of this exercise, and its "+N" key: the lift's own jump (Steps: the player's, or what its
+## weights show), else the tab's "± 5 lb".
+func _step_for(e: Dictionary) -> float:
+	var nm = _save_name(e)
+	if nm == "":
+		return _step()
+	var st = App.lift_step(nm)
+	return float(st.step) if str(st.how) != "default" else _step()
+
+
 func _fmt_w(kg) -> String:
 	return Fmt.fmt_weight(float(kg), wu)
 
@@ -627,7 +637,7 @@ func _exercise_card(i: int) -> Card:
 			var w_opts = {"placeholder": wu, "width": 54, "snap": true, "min": 0, "compact": true}
 			if ref_set != null and float(ref_set.weightKg) > 0.0:
 				w_opts["base"] = TTUtil.jsround(Fmt.kg_to_unit(float(ref_set.weightKg), wu) * 100.0) / 100.0
-			ws = Kit.stepper(s.weight, _step(), Callable(), w_opts)
+			ws = Kit.stepper(s.weight, _step_for(e), Callable(), w_opts)
 			LogWidgets.slim_stepper(ws, "ex%d.s%d.weight" % [i, j]).tooltip_text = "%s weight for set %d" % [label_name, j + 1]
 			ws.changed.connect(_on_set_text.bind(i, j, "weight"))
 			row.add_child(ws)
@@ -681,7 +691,7 @@ func _exercise_card(i: int) -> Card:
 		bump.tooltip_text = "%s: every set one band heavier" % label_name
 		bump.set_meta("band_bump", true)
 	elif not e.bodyweight:
-		bump = Kit.button("+%s %s" % [TTUtil.num_str(_step()), wu], "secondary", bump_all.bind(i, "weight"), "sm")
+		bump = Kit.button("+%s %s" % [TTUtil.num_str(_step_for(e)), wu], "secondary", bump_all.bind(i, "weight"), "sm")
 		bump.tooltip_text = "Add one weight step to every set"
 	if bump != null:
 		bump.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1349,7 +1359,7 @@ func bump_all(i: int, field: String) -> void:
 		elif field == "hold":
 			s["hold"] = TTUtil.num_str(LogWidgets.num(s.get("hold", "")) + 5.0)
 		else:
-			s.weight = LogWidgets.trim_num(LiftHistory.step_value(LogWidgets.num(s.weight), _step(), 1))
+			s.weight = LogWidgets.trim_num(LiftHistory.step_value(LogWidgets.num(s.weight), _step_for(exercises[i]), 1))
 	_changed(true)
 
 
