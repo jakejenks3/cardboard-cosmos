@@ -128,5 +128,37 @@ func _init() -> void:
 	ok(names.has("Bench Press - Barbell") and names.has("Tricep Pushdown - Rope") and not names.any(func(n): return str(n).begins_with("Overhead Press")), "the player's own lifts of those muscles, not one already in the workout", names)
 	ok(area.size() <= 8 and area.any(func(e): return not bool(e.own)), "then the library's staples", area)
 	ok(not names.any(func(n): return Missions.part_of(str(n)) == "back" or Missions.part_of(str(n)) == "biceps"), "never another area's lifts")
+
+	# Swapping a lift of the day (2026-11-29): the prep made from the plan, the new lift in its place, remembering
+	# the one it stands in for; back again; skipped and put back.
+	var sw = Prep.with_swap(settings, TOMORROW, str(plain.lifts[0].name), "Push-up", TODAY, plain.lifts, 2.5, [], 9)
+	var sw_lifts = sw[TOMORROW].lifts
+	var at0 = sw_lifts.map(func(x): return str(x.name)).find("Push-up")
+	ok(at0 == 0 and str(sw_lifts[0].get("from", "")) == str(plain.lifts[0].name) and sw_lifts.size() == Prep.from_plan(plain.lifts, 2.5, true).size(), "a swap: the new lift in the old one's place, remembering it", sw_lifts)
+	var wst3 = settings.duplicate()
+	wst3["preps"] = sw
+	var swapped = Missions.day_plan(log, TOMORROW, {}, wst3)
+	ok(str(swapped.lifts[0].name) == "Push-up" and str(swapped.lifts[0].get("from", "")) == str(plain.lifts[0].name) and str(swapped.lifts[0].why).begins_with("Instead of"), "the day's plan has it, \"Instead of ...\"", swapped.lifts[0])
+	var sw2 = Prep.with_swap(wst3, TOMORROW, "Push-up", "Dip", TODAY, swapped.lifts, 2.5)
+	ok(str(sw2[TOMORROW].lifts[0].name) == "Dip" and str(sw2[TOMORROW].lifts[0].from) == str(plain.lifts[0].name), "a second swap still remembers the lift the day planned")
+	var wst4 = settings.duplicate()
+	wst4["preps"] = sw2
+	var back = Prep.with_swap(wst4, TOMORROW, "Dip", str(plain.lifts[0].name), TODAY, [], 2.5)
+	ok(str(back[TOMORROW].lifts[0].name) == str(plain.lifts[0].name) and not back[TOMORROW].lifts[0].has("from"), "back to it: no note left")
+	ok(JSON.stringify(Prep.with_swap(wst4, TOMORROW, "Dip", str(sw2[TOMORROW].lifts[1].name), TODAY, [], 2.5)) == JSON.stringify(sw2), "never to a lift the day has already")
+	var sk = Prep.without(wst4, TOMORROW, "Dip", TODAY, [], 2.5)
+	var wst5 = settings.duplicate()
+	wst5["preps"] = sk
+	ok(not Prep.lifts_of(Prep.of(wst5, TOMORROW)).any(func(x): return str(x.name) == "Dip") and Prep.skipped_of(wst5, TOMORROW) == [str(plain.lifts[0].name)], "skipped: out of the day, the planned lift kept as skipped", Prep.skipped_of(wst5, TOMORROW))
+	ok(not Missions.day_plan(log, TOMORROW, {}, wst5).lifts.any(func(l): return str(l.name) == "Dip" or str(l.name) == str(plain.lifts[0].name)), "and out of the day's plan")
+	var one_left = settings.duplicate()
+	one_left["preps"] = Prep.with_prep({}, TOMORROW, [{"name": "Squat", "sets": []}], TODAY)
+	ok(JSON.stringify(Prep.without(one_left, TOMORROW, "Squat", TODAY, [], 2.5)) == JSON.stringify(one_left.preps), "the day's only lift cannot be skipped")
+	var bk = Prep.with_back(wst5, TOMORROW, str(plain.lifts[0].name), TODAY, [], 2.5)
+	var wst6 = settings.duplicate()
+	wst6["preps"] = bk
+	ok(Prep.lifts_of(Prep.of(wst6, TOMORROW)).any(func(x): return str(x.name) == str(plain.lifts[0].name)) and Prep.skipped_of(wst6, TOMORROW).is_empty(), "put back: on the list again, not skipped")
+	var keep = Prep.with_prep(wst5, TOMORROW, Prep.lifts_of(Prep.of(wst5, TOMORROW)), TODAY)
+	ok(keep[TOMORROW].get("skipped", []) == [str(plain.lifts[0].name)], "a prep saved again keeps what was skipped")
 	print("PREP: %d/%d passed" % [passed, total])
 	quit(0 if passed == total else 1)

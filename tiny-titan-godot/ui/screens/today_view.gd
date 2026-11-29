@@ -126,6 +126,10 @@ static func card() -> Control:
 			c.add(lr)
 			if cells.has(i):
 				(cells[i] as Card).on_tap(_reveal_row.bind(lr))
+	# Lifts skipped today (SwapView's "Skip it today"), each with a key to put it back.
+	if not off:
+		for n in App.skipped_on():
+			c.add(_skipped_row(str(n)))
 	# The two keys of the day: prep it, then start it.
 	var keys = _keys_row(plan)
 	if keys != null:
@@ -887,10 +891,20 @@ static func _lift_row(l: Dictionary, wu: String, same: Dictionary = {}, shared_w
 			ab.modulate = Color(1, 1, 1, 0.75)
 		main_row.add_child(ab)
 	c.add(main_row)
-	# Today's way: the lift's ways as keys, today's lit (the equipment there is).
+	# Today's way: the lift's ways as keys, today's lit (the equipment there is); then the Swap key (SwapView:
+	# anything else instead, or skip it today), at the end of the ways' line, or on a line of its own.
 	var names = slot.get("names", [])
+	var swap = _swap_key(l)
 	if (names as Array).size() > 1:
-		c.add(_ways_row(l, main, names, str(slot.get("ref", sp.move)), gi, known, wu))
+		var wr = _ways_row(l, main, names, str(slot.get("ref", sp.move)), gi, known, wu)
+		wr.add_child(swap)
+		c.add(wr)
+	else:
+		var sl = HBoxContainer.new()
+		sl.alignment = BoxContainer.ALIGNMENT_END
+		sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sl.add_child(swap)
+		c.add(sl)
 	# A barbell lift: the warm-up and what goes on the bar.
 	if not bool(l.pt) and not bool(main.new) and Plates.is_barbell(shown):
 		var top_kg = 0.0
@@ -913,6 +927,36 @@ static func _lift_row(l: Dictionary, wu: String, same: Dictionary = {}, shared_w
 	if m != null:
 		c.add(ChallengeView.strip(m, gi))
 	return c
+
+
+## A lift's Swap key (2026-11-29): SwapView for it (meta `today_swap` = the lift; its own name for the screen's
+## anchor, so it stays under the finger whatever the row becomes).
+static func _swap_key(l: Dictionary) -> Button:
+	var b = Kit.button("Swap", "secondary", SwapView.open.bind(str(l.name), str(l.get("from", ""))), "sm", "repeat")
+	b.tooltip_text = "No equipment for it? Swap it for something else today, or skip it"
+	b.set_meta("today_swap", str(l.name))
+	b.set_meta("anchor_id", "today_swap:" + Xp.normalize_exercise(str(l.name)))
+	return b
+
+
+## A lift skipped today (Prep.without): a slim line with its name and a key to put it back (meta `today_skipped`).
+static func _skipped_row(n: String) -> Control:
+	var r = Kit.row(Callable(), Pal.LINE, null, 6, 0)
+	r.set_meta("today_skipped", n)
+	var h = Kit.hbox(8)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(Kit.vcenter(Kit.tag("SKIPPED", Pal.LINE.darkened(0.2), true, 10)))
+	var nm = Kit.clip(Missions.short_name(n), 13, Pal.MUTED, true)
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(Kit.vcenter(nm))
+	var b = Kit.button("Put back", "secondary", func():
+		Sfx.pop()
+		App.unskip_lift(n), "sm", "plus")
+	b.set_meta("today_unskip", n)
+	b.tooltip_text = "Back on today's list"
+	h.add_child(Kit.vcenter(b))
+	r.add(h)
+	return r
 
 
 ## "TODAY'S WAY" and a key per way of a lift (ChallengeView.way_key), in the order first shown today: the one

@@ -1334,6 +1334,27 @@ is the Windows handoff.
     "a free day"; meta `ahead_size`) and PREPPED on a green tag (meta `ahead_prepped`).
   - Walkthroughs: today (the groups, a claim of yesterday's in place, Collect all, the reel card, the chest's words
     and moment, a four-lift checklist, the Coming up tiles), tracking (the swap's preview), newcomer (`fresh` data).
+- SWAP OR SKIP A LIFT OF TODAY (2026-11-29, the user: "For workouts I don't have equipment for, can we make a swap
+  exercise option. That way on the today that it gets moved for something else instead of showing as not done at all.
+  Sometimes I won't do something at all, but sometimes I do a similar thing given the equipment I have").
+  - Every Today row not done yet has a Swap key (`TodayView._swap_key`, meta `today_swap` = the plan's lift, anchor_id
+    `today_swap:<lift>`): at the end of its TODAY'S WAY line, or on a line of its own. It opens `SwapView`
+    (ui/screens/swap_view.gd, sheet meta `swap_lift_sheet`): "Back to <the lift planned>" (meta `swap_back`), SAME LIFT,
+    OTHER EQUIPMENT (`LogLiftMenu.swap_ways`), SAME MUSCLE (`Prep.area_lifts` of the lift's part), ANOTHER LIFT (a
+    search of everything, `LiftLibrary.search`, or a name typed in, `Prep.typed_lift`; key meta `swap_use`, line meta
+    `swap_new`), NOT TODAY ("Skip it today", meta `swap_skip`; not for the day's only lift). A candidate is a row (meta
+    `swap_to`) with its last time or "New to you" and a Swap key (meta `swap_key`). Never a lift already on the day's list.
+  - Stored in TODAY'S PREP (`settings.preps`), as a way or a goal is: `Prep.with_swap` (the prep made from the plan
+    first; the new lift in the old one's place, its superset kept, its sets the aim after its last time, its `from` =
+    the lift the day planned, dropped when swapped back), `Prep.without` (out of the prep, its planned name in the prep's
+    `skipped`), `Prep.with_back`, `Prep.skipped_of`; `with_prep` keeps `skipped` (a name back in the lifts is no longer
+    skipped) and each entry's `from`; `plan_lifts` carries `from` with why "Instead of <lift>". App: `swap_lift`,
+    `skip_lift` (false for the only lift), `unskip_lift`, `skipped_on`. The prep sheet keeps `from` too.
+  - So the day's plan, boxes, perfect day, checklist, missions, Start workout, the Log tab's plan card and the morning
+    text all follow: the swapped lift ticks when it is logged; a skipped one is no box. The Today card lists skipped
+    lifts under the others, "SKIPPED" with Put back (`TodayView._skipped_row`, metas `today_skipped`, `today_unskip`).
+  - Tests: prep_test (swap, back, a second swap, skip, the only lift, put back, kept on save); walkthrough
+    `tests/shots/swap.gd` (year data, also --fingers).
 - Overnight 2026-11-28/29: helper workflows ran into the 5-hour limit and took the weekly allowance from 51% to 97% while
   building little. Do not start agent fan-outs for this user unless they ask for one in so many words.
 - A `*_local*` file is never in a build (2026-11-28: the owner's one-off book repair, app/fixes_local.gd, had been
@@ -2841,6 +2862,7 @@ rungs (a lift done by double progression: the Beat it step chart, the reel's Bea
 tidy (the exercise card's title, last / aim box and green done sets, the plan's done rows, Journey -> Log by week with a filter, a workout's sheet; year data, also --fingers),
 fx (a fight's effects filmed frame by frame into sheets, the result as it plays, every effect on a catalogue page; year data),
 newcomer (a first day with no workouts: the Today card's "Start with one workout" and its Log key; `fresh` data, also --fingers),
+swap (a lift of today swapped on the Today card: same lift other equipment, same muscle, typed; back; logged and ticked; skipped and put back; year data, also --fingers),
 realdoc (the real Google Doc, see below). Demo data: fresh, new, week, year.
 
 To check the phone inbox against the user's real Google Doc, set `TINY_TITAN_INBOX_URL`

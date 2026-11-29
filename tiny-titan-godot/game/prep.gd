@@ -52,9 +52,12 @@ static func lifts_of(prep) -> Array:
 
 
 ## The settings' preps with `date` set to `lifts` (empty: the prep taken off), days older than KEPT_DAYS dropped.
-static func with_prep(settings: Dictionary, date: String, lifts: Array, today: String, at_ms: int = 0) -> Dictionary:
+## `skipped` (names skipped that day, `without`): null keeps the day's as they were; a name back in `lifts` is
+## no longer skipped.
+static func with_prep(settings: Dictionary, date: String, lifts: Array, today: String, at_ms: int = 0, skipped = null) -> Dictionary:
 	var out = {}
 	var all = settings.get(KEY, {})
+	var sk = skipped if skipped is Array else skipped_of(settings, date)
 	if all is Dictionary:
 		for d in all:
 			if str(d) >= Dates.add_days(today, -KEPT_DAYS) and str(d) != date:
@@ -80,10 +83,82 @@ static func with_prep(settings: Dictionary, date: String, lifts: Array, today: S
 		# (an optional lift of the plan kept in a prep the game made: still optional, Dose.mark_optional)
 		if x.get("optional") is Dictionary:
 			entry["optional"] = (x.optional as Dictionary).duplicate()
+		# (a lift swapped in for one the day had planned: `with_swap`)
+		if str(x.get("from", "")).strip_edges() != "":
+			entry["from"] = str(x.from).strip_edges()
 		clean.append(entry)
 	if not clean.is_empty():
 		out[date] = {"lifts": clean, "at": at_ms}
+		var in_keys = clean.map(func(e): return Xp.normalize_exercise(str(e.name)))
+		var left = []
+		for n in sk:
+			var k = Xp.normalize_exercise(str(n))
+			if k != "" and not in_keys.has(k) and not left.any(func(o): return Xp.normalize_exercise(str(o)) == k):
+				left.append(str(n))
+		if not left.is_empty():
+			out[date]["skipped"] = left
 	return out
+
+
+## The lifts skipped on `date` (`without`), by name.
+static func skipped_of(settings: Dictionary, date: String) -> Array:
+	var all = settings.get(KEY, {})
+	if not (all is Dictionary):
+		return []
+	var p = all.get(date)
+	if not (p is Dictionary) or not (p.get("skipped") is Array):
+		return []
+	return (p.skipped as Array).map(func(n): return str(n))
+
+
+## SWAP A LIFT (2026-11-29, the user: "For workouts I don't have equipment for, can we make a swap exercise option.
+## That way on the today that it gets moved for something else instead of showing as not done at all"): the
+## settings' preps with the prepped lift standing for `planned` (the same name, else the same movement) replaced
+## by `to`, which keeps its place and superset and remembers the lift the day had planned (`from`; swapping back
+## to that lift drops it). Its sets are the aim after `last_sets`; no goal (a goal belongs to one lift). The prep
+## is made from the plan first when the day has none. Unchanged when `to` is that lift already, or is another
+## lift of the prep.
+static func with_swap(settings: Dictionary, date: String, planned: String, to: String, today: String, plan_lifts: Array, step_kg: float, last_sets: Array = [], at_ms: int = 0) -> Dictionary:
+	var lifts = _lifts_for(settings, date, plan_lifts, step_kg)
+	var i = _index_of(lifts, planned)
+	var tk = Xp.normalize_exercise(to)
+	if i < 0 or tk == "":
+		return settings.get(KEY, {})
+	for j in range(lifts.size()):
+		if Xp.normalize_exercise(str(lifts[j].name)) == tk:
+			return settings.get(KEY, {})
+	var was = str(lifts[i].get("from", lifts[i].name))
+	var x = {"name": to, "sets": aim_of(last_sets, step_kg), "ss": int(lifts[i].get("ss", 0))}
+	if Xp.normalize_exercise(was) != tk:
+		x["from"] = was
+	lifts[i] = x
+	return with_prep(settings, date, lifts, today, at_ms)
+
+
+## The settings' preps with the lift standing for `lift_name` taken out of `date`'s prep and kept as skipped
+## (the Today card says so, with a key to put it back). The lift the day had planned is the one remembered.
+## Unchanged when it is the prep's only lift (a prep with no lifts is no prep: the day would plan it again).
+static func without(settings: Dictionary, date: String, lift_name: String, today: String, plan_lifts: Array, step_kg: float, at_ms: int = 0) -> Dictionary:
+	var lifts = _lifts_for(settings, date, plan_lifts, step_kg)
+	var i = _index_of(lifts, lift_name)
+	if i < 0 or lifts.size() < 2:
+		return settings.get(KEY, {})
+	var gone = str(lifts[i].get("from", lifts[i].name))
+	lifts.remove_at(i)
+	var sk = skipped_of(settings, date)
+	sk.append(gone)
+	return with_prep(settings, date, lifts, today, at_ms, sk)
+
+
+## The settings' preps with a skipped lift put back into `date`'s prep, at the end, its sets the aim after
+## `last_sets`.
+static func with_back(settings: Dictionary, date: String, lift_name: String, today: String, plan_lifts: Array, step_kg: float, last_sets: Array = [], at_ms: int = 0) -> Dictionary:
+	var lifts = _lifts_for(settings, date, plan_lifts, step_kg)
+	var k = Xp.normalize_exercise(lift_name)
+	var sk = skipped_of(settings, date).filter(func(n): return Xp.normalize_exercise(str(n)) != k)
+	if not lifts.any(func(x): return Xp.normalize_exercise(str(x.name)) == k):
+		lifts.append({"name": lift_name, "sets": aim_of(last_sets, step_kg), "ss": 0})
+	return with_prep(settings, date, lifts, today, at_ms, sk)
 
 
 ## A lift name typed into the prep's "Add a lift" (2026-11-28, the user: "Can't add a lift from prep session. I can
@@ -165,12 +240,17 @@ static func plan_lifts(prep, before: Array, today: String, marks: Dictionary) ->
 		if st != null and not (st.history as Array).is_empty():
 			last = {"date": str(st.history[0].date), "sets": st.history[0].sets}
 			since = Dates.days_between(str(st.history[0].date), today)
-		out.append({"name": n, "score": 100.0 - i, "why": "Your prep", "part": Missions.part_of(n), "pt": Pt.is_pt(marks, n),
+		var from = str(x.get("from", ""))
+		# ("Instead of Bench Press": the movement alone when it is another one, so the words fit beside the part)
+		var was_words = str(LiftNames.split(from).move) if Missions.move_of(from) != Missions.move_of(n) else Missions.short_name(from)
+		out.append({"name": n, "score": 100.0 - i, "why": ("Instead of %s" % was_words) if from != "" else "Your prep", "part": Missions.part_of(n), "pt": Pt.is_pt(marks, n),
 			"kind": Missions.kind_of(n), "variations": [n], "last": last, "since": since, "gap": 0.0, "same": 0,
 			"prep": true, "aimSets": (x.get("sets", []) as Array).duplicate(true), "ss": int(x.get("ss", 0)),
 			"goal": goal_of(x)})
 		if x.get("optional") is Dictionary:
 			out[out.size() - 1]["optional"] = (x.optional as Dictionary).duplicate()
+		if from != "":
+			out[out.size() - 1]["from"] = from
 		i += 1
 	return out
 

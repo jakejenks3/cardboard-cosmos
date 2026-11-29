@@ -113,7 +113,7 @@ static func _to_edit(x: Dictionary, wu: String) -> Dictionary:
 			# (a set mark with no goal on the lift, as a plan's aim can carry, is no goal)
 			s.erase("goal")
 		sets.append(s)
-	return {"name": str(x.name), "sets": sets, "ss": int(x.get("ss", 0)), "goal": goal}
+	return {"name": str(x.name), "sets": sets, "ss": int(x.get("ss", 0)), "goal": goal, "from": str(x.get("from", ""))}
 
 
 static func _set_to_edit(one: Dictionary, wu: String) -> Dictionary:
@@ -145,6 +145,9 @@ static func _to_store(wu: String) -> Array:
 		for s in x.sets:
 			sets.append(_set_to_store(s, wu))
 		var entry = {"name": x.name, "sets": sets, "ss": int(x.ss)}
+		# (a lift swapped in on the Today card keeps the one it stands in for, while it is still that lift)
+		if str(x.get("from", "")) != "":
+			entry["from"] = str(x.from)
 		var g = x.get("goal", {})
 		if g is Dictionary and not (g as Dictionary).is_empty():
 			entry["goal"] = g
@@ -734,6 +737,9 @@ static func _set_way(i: int, way: String) -> void:
 	var last = st.history[0].sets if (st != null and not (st.history as Array).is_empty()) else []
 	var x = _to_edit({"name": way, "sets": Prep.aim_of(App.step_tagged(way, last), App.lift_step_kg(way))}, App.weight_unit())
 	x["ss"] = int(_lifts[i].ss)
+	var was = str(_lifts[i].get("from", ""))
+	if was != "" and Xp.normalize_exercise(was) != Xp.normalize_exercise(way):
+		x["from"] = was
 	if _lifts[i].get("_ways") is Array:
 		x["_ways"] = _lifts[i]._ways
 	_lifts[i] = x

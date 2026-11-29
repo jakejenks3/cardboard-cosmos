@@ -19,6 +19,9 @@ sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish
 8. [x] The goal block on a Today row reads like the tile tapped ("55 lb" big, "GOAL · 8 REPS" small; it says "1×8").
 9. [x] Coming up tiles: say how big each day is ("4 lifts + run", "PREPPED").
 
+## Also done 2026-11-29 (asked after the list)
+- [x] Swap or skip a lift of today on the Today card (SwapView; see CLAUDE.md "SWAP OR SKIP A LIFT OF TODAY").
+
 ## Ideas the user has seen and not yet picked (for giving the app to other people)
 First run that asks what they do and their focus (today it defaults to the owner's "upper body first"); a warning
 that Safari and the Home Screen app keep separate data; a short "how it works" page; hide the PC / Google-script

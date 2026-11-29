@@ -1013,6 +1013,41 @@ func prep_way(planned: String, way: String, date: String = "") -> void:
 	update_settings({Prep.KEY: Prep.with_way(saved.settings, d, planned, way, today, lifts, lift_step_kg(way), step_tagged(way, _last_sets_before(way, d)), now_ms())})
 
 
+## Swap a lift of `date`'s plan for another (Prep.with_swap: the Today card's Swap sheet). The new lift takes its
+## place in the day's prep and remembers the one it stands in for.
+func swap_lift(planned: String, to: String, date: String = "") -> void:
+	var d = today if date == "" else date
+	var p = plan_on(d)
+	var lifts = p.get("lifts", []) if p != null else []
+	update_settings({Prep.KEY: Prep.with_swap(saved.settings, d, planned, to, today, lifts, lift_step_kg(to), step_tagged(to, _last_sets_before(to, d)), now_ms())})
+
+
+## Take a lift out of `date`'s plan for that day (Prep.without); false when it cannot be (the day's only lift).
+func skip_lift(lift_name: String, date: String = "") -> bool:
+	var d = today if date == "" else date
+	var p = plan_on(d)
+	var lifts = p.get("lifts", []) if p != null else []
+	var before = JSON.stringify(saved.settings.get(Prep.KEY, {}))
+	var after = Prep.without(saved.settings, d, lift_name, today, lifts, Missions._step_kg(weight_unit()), now_ms())
+	if JSON.stringify(after) == before:
+		return false
+	update_settings({Prep.KEY: after})
+	return true
+
+
+## Put a skipped lift back into `date`'s plan (Prep.with_back).
+func unskip_lift(lift_name: String, date: String = "") -> void:
+	var d = today if date == "" else date
+	var p = plan_on(d)
+	var lifts = p.get("lifts", []) if p != null else []
+	update_settings({Prep.KEY: Prep.with_back(saved.settings, d, lift_name, today, lifts, lift_step_kg(lift_name), step_tagged(lift_name, _last_sets_before(lift_name, d)), now_ms())})
+
+
+## The lifts skipped on `date` (today by default).
+func skipped_on(date: String = "") -> Array:
+	return Prep.skipped_of(saved.settings, today if date == "" else date)
+
+
 ## The goal picked for `lift_name` on `date` in its prep ({} when none).
 func goal_on(lift_name: String, date: String = "") -> Dictionary:
 	var x = Prep.lift_on(saved.settings, today if date == "" else date, lift_name)
