@@ -28,13 +28,29 @@ static var _use_key = null
 static var _note = null
 static var _own: Array = []
 static var _hist: Dictionary = {}
+## What a pick does: empty = today's plan (App.swap_lift); else called with the lift picked (the prep sheet's
+## Swap key, `open_pick`: the prep being edited changes, and is saved with Save prep).
+static var _on_pick: Callable = Callable()
 
 
+## The Today card's Swap key: a lift of today's plan.
 static func open(lift_name: String, from: String = "") -> void:
+	_open(lift_name, from, App.plan().get("lifts", []).map(func(l): return str(l.name)), Callable())
+
+
+## The prep sheet's Swap key (2026-11-29, "Allow swap during prep area too, instead of having to go type it in"):
+## the same lists for a lift of the prep being edited (`taken`: its lifts); a pick calls `on_pick` with the lift.
+## No "Skip it today": the prep sheet takes a lift out with its own cross.
+static func open_pick(lift_name: String, from: String, taken: Array, on_pick: Callable) -> void:
+	_open(lift_name, from, taken, on_pick)
+
+
+static func _open(lift_name: String, from: String, taken: Array, on_pick: Callable) -> void:
 	Sfx.tap()
 	_lift = lift_name
 	_from = from
-	_taken = App.plan().get("lifts", []).map(func(l): return str(l.name))
+	_taken = taken.duplicate()
+	_on_pick = on_pick
 	_query = ""
 	_own = App.lift_names()
 	_hist = LiftLibrary.stats(App.sessions())
@@ -86,7 +102,7 @@ static func open(lift_name: String, from: String = "") -> void:
 	_note = Kit.para("", 11, Pal.MUTED)
 	_note.visible = false
 	box.add_child(_note)
-	if _taken.size() >= 2:
+	if _taken.size() >= 2 and not _on_pick.is_valid():
 		box.add_child(Kit.sub_head("NOT TODAY", Pal.MUTED))
 		var skip = Kit.button("Skip it today", "ghost", SwapView._skip, "md", "close")
 		skip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -176,6 +192,10 @@ static func _swap(to: String) -> void:
 	var was = _lift
 	if is_instance_valid(_sheet):
 		_sheet.close()
+	if _on_pick.is_valid():
+		Sfx.pop()
+		_on_pick.call(to)
+		return
 	App.swap_lift(was, to)
 	Sfx.pop()
 	App.toast("Swapped: %s for %s" % [Missions.short_name(was), Missions.short_name(to)], "good", "repeat")

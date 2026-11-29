@@ -299,6 +299,10 @@ static func _lift_card(i: int, glabel: String) -> Control:
 	if not (ways is Array and (ways as Array).any(func(w): return Xp.normalize_exercise(str(w)) == Xp.normalize_exercise(str(x.name)))):
 		ways = _ways(str(x.name))
 		x["_ways"] = ways
+	# (2026-11-29) and the Swap key: anything else in its place (SwapView), at the end of the ways' line.
+	var swap = Kit.button("Swap", "secondary", PrepView._open_swap.bind(i), "sm", "repeat")
+	swap.tooltip_text = "Swap %s for another lift: other equipment, the same muscle, or any lift" % str(x.name)
+	swap.set_meta("prep_swap", str(x.name))
 	if ways.size() > 1:
 		var wr = Kit.flow(5)
 		var cap = Kit.label("WAY", 9, Pal.MUTED, true)
@@ -310,7 +314,13 @@ static func _lift_card(i: int, glabel: String) -> Control:
 			k.tooltip_text = "%s: do it as %s" % [str(sp.move), str(w)]
 			k.set_meta("prep_way", str(w))
 			wr.add_child(k)
+		wr.add_child(swap)
 		c.add(wr)
+	else:
+		var sl = HBoxContainer.new()
+		sl.alignment = BoxContainer.ALIGNMENT_END
+		sl.add_child(swap)
+		c.add(sl)
 	# Last time and the best, that way. (Never done: the goal line says "new to you".)
 	if done_before:
 		var info = "LAST %s: %s" % [Dates.format_date(str(st.history[0].date), {"month": "short", "day": "numeric"}).to_upper(), LiftHistory.describe_sets(st.history[0].sets, fmt_w)]
@@ -745,6 +755,36 @@ static func _set_way(i: int, way: String) -> void:
 	_lifts[i] = x
 	if had_goal:
 		App.toast("The goal was for the other way: pick a record for %s" % Missions.short_name(way), "info", "star")
+	_changed()
+
+
+## The Swap key of lift `i`: SwapView's lists for it; the lift picked takes its place in this prep.
+static func _open_swap(i: int) -> void:
+	if i < 0 or i >= _lifts.size():
+		return
+	var x = _lifts[i]
+	SwapView.open_pick(str(x.name), str(x.get("from", "")), _lifts.map(func(l): return str(l.name)), PrepView._swap_to.bind(i))
+
+
+## Lift `i` swapped for `to` (another movement, or another way of it): its place and superset kept, its sets the
+## aim after its last time, and the lift it stands in for remembered (`from`, as the Today card's swap keeps it).
+static func _swap_to(to: String, i: int) -> void:
+	if i < 0 or i >= _lifts.size() or Xp.normalize_exercise(to) == Xp.normalize_exercise(str(_lifts[i].name)):
+		return
+	var was = str(_lifts[i].get("from", ""))
+	if was == "":
+		was = str(_lifts[i].name)
+	var had_goal = not _goal(_lifts[i]).is_empty()
+	var st = _hist.get(Xp.normalize_exercise(to))
+	var last = st.history[0].sets if (st != null and not (st.history as Array).is_empty()) else []
+	var x = _to_edit({"name": to, "sets": Prep.aim_of(App.step_tagged(to, last), App.lift_step_kg(to))}, App.weight_unit())
+	x["ss"] = int(_lifts[i].ss)
+	if Xp.normalize_exercise(was) != Xp.normalize_exercise(to):
+		x["from"] = was
+	_lifts[i] = x
+	App.toast("Swapped for %s" % Missions.short_name(to), "good", "repeat")
+	if had_goal:
+		App.toast("The goal was for the lift before: pick a record for %s" % Missions.short_name(to), "info", "star")
 	_changed()
 
 

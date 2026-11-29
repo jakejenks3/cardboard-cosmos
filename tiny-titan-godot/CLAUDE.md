@@ -1353,6 +1353,7 @@ is the Windows handoff.
   - So the day's plan, boxes, perfect day, checklist, missions, Start workout, the Log tab's plan card and the morning
     text all follow: the swapped lift ticks when it is logged; a skipped one is no box. The Today card lists skipped
     lifts under the others, "SKIPPED" with Put back (`TodayView._skipped_row`, metas `today_skipped`, `today_unskip`).
+  - The PREP SHEET has the same Swap key on every lift (meta `prep_swap`, at the end of its WAY line): `SwapView.open_pick(lift, from, taken, on_pick)` opens the same lists over it (no Skip: the prep has its cross); a pick is `PrepView._swap_to` (place, superset and `from` kept; saved with Save prep).
   - Tests: prep_test (swap, back, a second swap, skip, the only lift, put back, kept on save); walkthrough
     `tests/shots/swap.gd` (year data, also --fingers).
 - Overnight 2026-11-28/29: helper workflows ran into the 5-hour limit and took the weekly allowance from 51% to 97% while
@@ -2862,7 +2863,7 @@ rungs (a lift done by double progression: the Beat it step chart, the reel's Bea
 tidy (the exercise card's title, last / aim box and green done sets, the plan's done rows, Journey -> Log by week with a filter, a workout's sheet; year data, also --fingers),
 fx (a fight's effects filmed frame by frame into sheets, the result as it plays, every effect on a catalogue page; year data),
 newcomer (a first day with no workouts: the Today card's "Start with one workout" and its Log key; `fresh` data, also --fingers),
-swap (a lift of today swapped on the Today card: same lift other equipment, same muscle, typed; back; logged and ticked; skipped and put back; year data, also --fingers),
+swap (a lift of today swapped on the Today card: same lift other equipment, same muscle, typed; back; logged and ticked; skipped and put back; the prep sheet's Swap; year data, also --fingers),
 realdoc (the real Google Doc, see below). Demo data: fresh, new, week, year.
 
 To check the phone inbox against the user's real Google Doc, set `TINY_TITAN_INBOX_URL`

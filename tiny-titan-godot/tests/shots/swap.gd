@@ -200,5 +200,49 @@ func run(m: Node, t: SceneTree) -> void:
 			await ShotHelper.click(tree, put)
 			await ShotHelper.wait(tree, 0.9)
 	check(_plan_names().has(OHP) and App.skipped_on().is_empty() and _one("today_skipped") == null, "put back: on the list again")
+
+	# The prep sheet's Swap key: the same lists; the pick changes the prep being edited, saved with Save prep.
+	var tomorrow = Dates.add_days(App.today, 1)
+	App.set_prep(tomorrow, [
+		{"name": BENCH, "sets": [{"reps": 8, "weightKg": 60.0}], "ss": 0},
+		{"name": PULL, "sets": [{"reps": 10, "weightKg": 45.0}], "ss": 0}])
+	PrepView.open(tomorrow)
+	await ShotHelper.wait(tree, 0.7)
+	var psheet = _sheet()
+	var pswap = _one("prep_swap", BENCH, psheet) if psheet != null else null
+	check(pswap != null, "the prep sheet has a Swap key on each lift (%d)" % _all("prep_swap", psheet).size())
+	if pswap != null:
+		ShotHelper.reveal(pswap)
+		await ShotHelper.frames(tree, 3)
+		await ShotHelper.snap(tree, "swap_7_prep")
+		await ShotHelper.click(tree, pswap)
+		await ShotHelper.wait(tree, 0.7)
+		var ssheet = _sheet()
+		var plist = _all("swap_to", ssheet).map(func(n): return str(n.get_meta("swap_to")))
+		check(ssheet != psheet and ssheet != null and not plist.is_empty() and _one("swap_skip", null, ssheet) == null, "its list opens over the prep (no Skip there: the prep has its own cross)")
+		await ShotHelper.snap(tree, "swap_8_prep_list")
+		var ppick = ""
+		for n in plist:
+			if str(LiftNames.split(n).move) != "Bench Press":
+				ppick = n
+				break
+		var pkey = _one("swap_key", ppick, ssheet)
+		if pkey != null:
+			ShotHelper.reveal(pkey)
+			await ShotHelper.frames(tree, 3)
+			await ShotHelper.click(tree, pkey)
+			await ShotHelper.wait(tree, 0.8)
+		check(PrepView._lifts.size() == 2 and str(PrepView._lifts[0].name) == ppick and str(PrepView._lifts[0].get("from", "")) == BENCH, "the prep's first lift is %s now, in the bench's place" % ppick)
+		check(Prep.lifts_of(Prep.of(App.settings(), tomorrow))[0].name == BENCH, "nothing saved until Save prep")
+		await ShotHelper.snap(tree, "swap_9_prep_swapped")
+		var psave = _one("prep_save", null, _sheet())
+		if psave != null:
+			ShotHelper.reveal(psave)
+			await ShotHelper.frames(tree, 3)
+			await ShotHelper.click(tree, psave)
+			await ShotHelper.wait(tree, 0.8)
+		var saved_first = Prep.lifts_of(Prep.of(App.settings(), tomorrow))[0]
+		check(str(saved_first.name) == ppick and str(saved_first.get("from", "")) == BENCH, "saved: tomorrow's prep has it, remembering the bench")
+	App.set_prep(tomorrow, [])
 	App.set_prep(App.today, [])
 	print("SWAP %s" % ("ok" if fails == 0 else "%d FAILED" % fails))
