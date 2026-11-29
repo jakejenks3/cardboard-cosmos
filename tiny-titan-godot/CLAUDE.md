@@ -1,6 +1,6 @@
 # Tiny Titan — notes for Claude sessions
 
-Godot 4.7 game (GDScript). A pixel-RPG fitness tracker: the user logs lifting, bouldering,
+Godot 4.7 game (GDScript). The open to-do list of the last session is NEXT.md. A pixel-RPG fitness tracker: the user logs lifting, bouldering,
 runs, rides and body check-ins; a pixel hero levels up, fights bosses, earns trophies, gear
 and pets. Read README.md first. It was built in a long cloud session on Linux; this folder
 is the Windows handoff.

@@ -1,0 +1,30 @@
+# Next up (handoff written 2026-11-29)
+
+Read CLAUDE.md first: it holds every feature, rule and change so far. This file is only the to-do list the last
+session left.
+
+## Polish still to build (the user asked for "QOL or visual improvements for the workout/today/mission/challenge
+sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish (2026-11-29)")
+1. Missions: one "Collect all" key when two or more missions are done, and a claimed "from yesterday" mission
+   stays as a DONE row for the rest of the day instead of vanishing (rows must not move under the finger).
+2. The perfect-day chest (TodayView._perfect_row): say what is left in words ("Left: your run, PT"), and open as a
+   full-screen moment (LootPop-like) instead of a small row at the very bottom of the card.
+3. Results reel after a workout: a "MISSION DONE" card for the day's challenge with its Claim key.
+4. Today card: a small checklist of the day's lifts under "TODAY'S WORKOUT" (one cell each: done tick or not) when
+   there are 3 or more lifts, so the day reads at a glance without scrolling.
+5. A newcomer's first day: the Today card says "Start with one workout" with a Log key instead of "No pattern yet".
+6. Missions on the Hero tab in plain groups: FROM YESTERDAY ("gone at midnight"), TODAY, THIS WEEK (weekly ones can
+   only be claimed on the Adventure tab today).
+7. "Swap one" as a real key with the trade shown before it is made.
+8. The goal block on a Today row reads like the tile tapped ("55 lb" big, "GOAL · 8 REPS" small; it says "1×8").
+9. Coming up tiles: say how big each day is ("4 lifts + run", "PREPPED").
+
+## Ideas the user has seen and not yet picked (for giving the app to other people)
+First run that asks what they do and their focus (today it defaults to the owner's "upper body first"); a warning
+that Safari and the Home Screen app keep separate data; a short "how it works" page; hide the PC / Google-script
+settings on the phone; units from the phone's region; strength standards that are not men-only.
+
+## Working rules learned the hard way (also in memory)
+- No helper-agent fan-outs unless the user asks: they burned the weekly allowance overnight on 2026-11-28/29.
+- When the user is gaming on the PC: nothing that runs the game, not even headless tests. Check idle time first.
+- Publish to the phone and push the branch without asking (standing permission), after testing.
