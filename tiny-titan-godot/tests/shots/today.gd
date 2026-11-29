@@ -165,6 +165,14 @@ func run(m: Node, t: SceneTree) -> void:
 		await ShotHelper.wait(tree, 0.7)
 		check(not bool(App.plan().off) and (App.settings().get("dayCalls", {}) as Dictionary).is_empty() and ShotHelper.all_text(main).contains("PICK ONE"), "Rest again: a lift day as before")
 		await _home()
+	# (2026-11-29 polish) The day at a glance: a cell per lift under the head, when the day asks for 3 or more.
+	var asked_n = App.plan().lifts.filter(func(l): return not Missions.is_optional(l)).size()
+	var grid = ShotHelper.walk(main).filter(func(n): return n.has_meta("today_checklist"))
+	var cells_now = ShotHelper.walk(main).filter(func(n): return n.has_meta("check_cell"))
+	if asked_n >= 3:
+		check(grid.size() == 1 and cells_now.size() == asked_n, "TODAY'S WORKOUT starts with a checklist, a cell a lift (%d)" % cells_now.size())
+	else:
+		check(grid.is_empty(), "under 3 lifts: no checklist (%d lifts)" % asked_n)
 	var t0 = _ticks()
 	var t_base = t0.count(true)
 	check(t0.size() >= plan.lifts.size() + 1 and not t0.slice(0, plan.lifts.size()).has(true), "every Today row ends in a box; the lifts not done yet are empty (%s; the demo rides today)" % str(t0))
@@ -239,6 +247,20 @@ func run(m: Node, t: SceneTree) -> void:
 	var aim = target.aim if (target.get("options", []) as Array).is_empty() else [{"reps": int(target.options[0].reps), "weightKg": float(target.options[0].kg)}]
 	App.commit_sessions([{"id": "today1", "discipline": "lift", "date": App.today, "createdAt": App.now_ms(), "source": "manual",
 		"exercises": [{"name": str(target.lift), "sets": aim}]}], "Workout logged!")
+	# (2026-11-29 polish) The reel ends with a MISSION DONE card for the challenge, with its Claim key.
+	var cont = null
+	for i in range(40):
+		await ShotHelper.wait(tree, 0.4)
+		cont = ShotHelper.find_button(main, "Continue")
+		if cont != null and not cont.disabled:
+			break
+	var mcard = ShotHelper.walk(main).filter(func(n): return n.has_meta("reel_mission") and str(n.get_meta("reel_mission")) == str(target.id))
+	var mkey = ShotHelper.walk(main).filter(func(n): return n is Button and n.has_meta("reel_claim") and str(n.get_meta("reel_claim")) == str(target.id))
+	check(mcard.size() == 1 and mkey.size() == 1, "the reel has a MISSION DONE card with its Claim key")
+	if not mcard.is_empty():
+		ShotHelper.reveal(mcard[0])
+		await ShotHelper.frames(tree, 3)
+	await ShotHelper.snap(tree, "today_2b_reel_mission")
 	await _dismiss_reels()
 	var after = App.quests().daily.filter(func(x): return x.id == target.id)
 	check(after.size() == 1 and after[0].done, "doing one of its records does it (%s)" % str(target.lift))
@@ -263,6 +285,14 @@ func run(m: Node, t: SceneTree) -> void:
 		await _dismiss_reels()
 		await _home()
 		check(_ticks().count(true) == t_base + 2, "trying the new movement ticks its row too (%s)" % str(_ticks()))
+		# (2026-11-29 polish) The chest says in words what is still to tick.
+		var left_now = TodayView.left_words(App.plan(), App.sessions(), App.today)
+		var pl = ShotHelper.walk(main).filter(func(n): return n.has_meta("perfect_left"))
+		check(left_now == "" or (pl.size() == 1 and str(pl[0].get_meta("perfect_left")) == left_now), "the chest says what is left (Left: %s)" % left_now)
+		if not pl.is_empty():
+			ShotHelper.reveal(pl[0])
+			await ShotHelper.frames(tree, 3)
+			await ShotHelper.snap(tree, "today_3b2_chest_left")
 		await ShotHelper.snap(tree, "today_3b_ticks")
 		# The PT too, and any other lift of the plan not done yet (a lift due by
 		# its gap shows up on some weekdays): every box ticked, the chest opens once.
@@ -289,8 +319,11 @@ func run(m: Node, t: SceneTree) -> void:
 			var before_claims = App.saved.claims.size()
 			await ShotHelper.click(tree, open_key)
 			await ShotHelper.wait(tree, 0.5)
+			check(Kit.overlay_root.get_children().any(func(c): return c is LootPop and str(c.get_meta("loot_pop", "")) == "Perfect day"), "the chest opens as a moment over the whole screen")
+			await ShotHelper.wait(tree, 1.6)
 			await ShotHelper.snap(tree, "today_3d_chest_open")
-			await ShotHelper.wait(tree, 0.8)
+			LootPop.close_all()
+			await ShotHelper.wait(tree, 0.4)
 			check(App.saved.claims.size() == before_claims + 1 and App.saved.claims.any(func(c): return str(c.questId).ends_with(":perfect")) and ShotHelper.find_button(main, "Open the chest") == null and ShotHelper.all_text(main).contains("Opened"), "the chest paid once and says it was opened")
 		for n in ShotHelper.walk(main):
 			if n is Button and str(n.text).begins_with("Claim"):
@@ -316,6 +349,63 @@ func run(m: Node, t: SceneTree) -> void:
 			claims_shown += 1
 	check(not y.is_empty() and claims_shown >= y.size(), "yesterday's finished missions wait to be claimed (%d, %d Claim keys)" % [y.size(), claims_shown])
 	await ShotHelper.snap(tree, "today_4_yesterday")
+
+	# (2026-11-29 polish) MISSIONS in plain groups; a claim of yesterday's keeps its row, as DONE, where it was;
+	# "Collect all" takes the rest at once and its place stays.
+	var groups = ShotHelper.walk(main).filter(func(n): return n.has_meta("mission_group")).map(func(n): return str(n.get_meta("mission_group")))
+	check(groups.has("yesterday") and groups.has("today") and groups.has("week"), "MISSIONS in groups: from yesterday, today, this week (%s)" % str(groups))
+	check(ShotHelper.find_text(main, "gone at midnight") != null, "yesterday's group says they go at midnight")
+	var ykey = null
+	for n in ShotHelper.walk(main):
+		if n is Button and n.has_meta("anchor_id") and y.any(func(mm): return str(n.get_meta("anchor_id")) == "claim:" + str(mm.id)):
+			ykey = n
+			break
+	check(ykey != null, "a Claim key on one of yesterday's")
+	if ykey != null:
+		var yid = str(ykey.get_meta("anchor_id")).substr(6)
+		ShotHelper.reveal(ykey)
+		await ShotHelper.frames(tree, 3)
+		var ycard = ykey.get_parent()
+		while ycard != null and not (ycard is Card):
+			ycard = ycard.get_parent()
+		var y_at = ycard.get_global_rect().position.y
+		await ShotHelper.click(tree, ykey)
+		await ShotHelper.wait(tree, 0.9)
+		var stamp = null
+		for n in ShotHelper.walk(main):
+			if n.has_meta("quest_done") and str(n.get_meta("quest_done")) == yid:
+				stamp = n
+		check(App.saved.claims.any(func(c): return str(c.questId) == yid) and stamp != null, "claimed: yesterday's stays as a DONE row")
+		if stamp != null:
+			var scard = stamp.get_parent()
+			while scard != null and not (scard is Card):
+				scard = scard.get_parent()
+			check(absf(scard.get_global_rect().position.y - y_at) < 2.0, "and its row did not move (%.0f -> %.0f)" % [y_at, scard.get_global_rect().position.y])
+		await ShotHelper.snap(tree, "today_4b_yesterday_done")
+	await _home()
+	var open_now = App.claimable_quests() - App.quests().daily.filter(func(x): return bool(x.get("perfect", false)) and x.done and not x.claimed).size()
+	var ckey = null
+	for n in ShotHelper.walk(main):
+		if n is Button and n.has_meta("collect_all") and int(n.get_meta("collect_all")) > 0:
+			ckey = n
+	if open_now >= 2:
+		check(ckey != null and int(ckey.get_meta("collect_all")) == open_now, "Collect all, for the %d done (%s)" % [open_now, str(ckey.get_meta("collect_all")) if ckey != null else "none"])
+	else:
+		check(ckey == null, "under 2 done: no Collect all (%d)" % open_now)
+	if ckey != null:
+		ShotHelper.reveal(ckey)
+		await ShotHelper.frames(tree, 3)
+		await ShotHelper.snap(tree, "today_4c_collect_all")
+		var k_at = ckey.get_global_rect().position.y
+		await ShotHelper.click(tree, ckey)
+		await ShotHelper.wait(tree, 0.9)
+		var after_key = null
+		for n in ShotHelper.walk(main):
+			if n is Button and n.has_meta("collect_all"):
+				after_key = n
+		check(App.claimable_quests() == 0 or App.claimable_quests() == App.quests().daily.filter(func(x): return bool(x.get("perfect", false)) and x.done and not x.claimed).size(), "everything is claimed at once (%d left)" % App.claimable_quests())
+		check(after_key != null and after_key.disabled and absf(after_key.get_global_rect().position.y - k_at) < 2.0, "the key's place stays, greyed (Collected)")
+		await ShotHelper.snap(tree, "today_4d_collected")
 
 	# Settings: pick a training split; the Today card then names the split's day.
 	SettingsSheet.open()
@@ -381,4 +471,42 @@ func run(m: Node, t: SceneTree) -> void:
 	print("MESSAGE ", msg.title, "\n", msg.text)
 	check(str(msg.title).begins_with("Tiny Titan - ") and str(msg.text).length() > 10 and str(msg.title).to_ascii_buffer().size() == str(msg.title).length(), "the morning message: a plain title and the plan")
 	await _close_sheets()
+
+	# (2026-11-29 polish) A day of four lifts (prepped): the checklist under the head, the bench (done today)
+	# ticked; a tap on a cell brings its row up. Tomorrow prepped too: its Coming up tile says PREPPED, and
+	# each tile how big its day is.
+	var four = [
+		{"name": "Bench Press - Barbell", "sets": [{"reps": 8, "weightKg": 40.0}], "ss": 0},
+		{"name": "Overhead Press - Barbell", "sets": [{"reps": 8, "weightKg": 30.0}], "ss": 0},
+		{"name": "Lat Pulldown - Cable", "sets": [{"reps": 10, "weightKg": 45.0}], "ss": 0},
+		{"name": "Bent Over Row - Barbell", "sets": [{"reps": 8, "weightKg": 50.0}], "ss": 0}]
+	App.set_prep(App.today, four)
+	App.set_prep(Dates.add_days(App.today, 1), four.slice(0, 3))
+	await _home()
+	var cells4 = ShotHelper.walk(main).filter(func(n): return n.has_meta("check_cell"))
+	check(cells4.size() == 4 and cells4.filter(func(n): return bool(n.get_meta("check_cell"))).size() >= 1, "four lifts: a checklist of 4, the bench done today ticked (%s)" % str(cells4.map(func(n): return bool(n.get_meta("check_cell")))))
+	var tiles = ShotHelper.walk(main).filter(func(n): return n.has_meta("ahead_size"))
+	var prepped_tag = ShotHelper.walk(main).filter(func(n): return n.has_meta("ahead_prepped"))
+	check(tiles.size() >= 2 and tiles.all(func(n): return str(n.get_meta("ahead_size")) != ""), "each Coming up tile says how big its day is (%s)" % str(tiles.map(func(n): return str(n.get_meta("ahead_size")))))
+	check(prepped_tag.size() == 1 and str(prepped_tag[0].get_meta("ahead_prepped")) == Dates.add_days(App.today, 1) and str(tiles[0].get_meta("ahead_size")).begins_with("3 lifts"), "tomorrow's tile: PREPPED, 3 lifts")
+	if not cells4.is_empty():
+		ShotHelper.reveal(cells4[0])
+		await ShotHelper.frames(tree, 3)
+		await ShotHelper.snap(tree, "today_8_checklist")
+		var last = cells4[cells4.size() - 1]
+		await ShotHelper.click(tree, last)
+		await ShotHelper.wait(tree, 0.6)
+		var scroll = main.find_children("*", "ScrollContainer", true, false).filter(func(s): return s.is_visible_in_tree() and s.get_global_rect().size.y > 300)
+		var rows4 = ShotHelper.walk(main).filter(func(n): return n is Card and n.has_meta("today_lift"))
+		if not rows4.is_empty() and not scroll.is_empty():
+			var top_gap = rows4[rows4.size() - 1].get_global_rect().position.y - scroll[0].get_global_rect().position.y
+			check(rows4.size() == 4 and top_gap >= 0.0 and top_gap < 60.0, "a tap on the last cell brings its row up to the top (%.0f px under it)" % top_gap)
+		await ShotHelper.snap(tree, "today_8b_checklist_tap")
+	var tile0 = tiles[0] if not tiles.is_empty() else null
+	if tile0 != null:
+		ShotHelper.reveal(tile0)
+		await ShotHelper.frames(tree, 3)
+		await ShotHelper.snap(tree, "today_9_coming_up")
+	App.set_prep(App.today, [])
+	App.set_prep(Dates.add_days(App.today, 1), [])
 	print("TODAY DONE, failures: %d" % fails)

@@ -150,59 +150,118 @@ func _notices() -> VBoxContainer:
 	return notes
 
 
-## MISSIONS: yesterday's done ones and today's done ones as rows with their
-## Claim key, then the ones still open as small tiles two across. The perfect
-## day is the Today card's chest, so it is not listed here as well.
+## MISSIONS (2026-11-29 polish: in plain groups, each said once):
+##   - "Collect all" across the top when two or more are done (Parts.collect_all: its place stays for the day);
+##   - FROM YESTERDAY ("gone at midnight"): yesterday's done ones; one claimed today stays as a DONE row;
+##   - TODAY: the done ones as rows with their Claim key, then the ones still open as small tiles two across;
+##   - THIS WEEK: the weekly ones the same way (they could only be claimed on the Adventure tab before).
+## The perfect day is the Today card's chest, and a lift challenge is in its lift's row of the Today card, so
+## neither is listed here as well. "Swap one" is a key in the head (meta `mission_swap`).
 func _missions() -> Control:
 	var q = App.quests()
 	var yesterday = q.get("yesterday", [])
-	# (the perfect day is the Today card's chest; a lift challenge is in its lift's row of the Today card, so
-	# one is listed here only if no row showed it: TodayView.shown_challenges, filled as the card was drawn)
+	var weekly = q.get("weekly", [])
+	# (a challenge is listed here only if no Today row showed it: TodayView.shown_challenges, filled as the card was drawn)
 	var shown = TodayView.shown_challenges
 	var daily = q.daily.filter(func(m): return not bool(m.get("perfect", false)) and not (bool(m.get("challenge", false)) and shown.has(str(m.id))))
-	var done = daily.filter(func(m): return bool(m.done))
-	var still = daily.filter(func(m): return not bool(m.done))
 	var right = Kit.hbox(8)
 	# One free swap a day, for a mission that cannot be done today (Missions.rerolled).
 	# (all of today's, the challenges in the Today rows too: the swap sheet lists them all)
 	var swappable = q.daily.filter(func(m): return Missions.can_reroll(m))
 	if App.reroll_left() and not swappable.is_empty():
-		var sw = Kit.link("Swap one", _open_swap, 13, Pal.ACCENT.lightened(0.45))
+		var sw = Kit.button("Swap one", "secondary", _open_swap, "sm", "repeat")
 		sw.set_meta("mission_swap", swappable.size())
+		sw.tooltip_text = "One swap a day, for a mission you cannot do today"
 		right.add_child(Kit.vcenter(sw))
-	right.add_child(Kit.vcenter(Kit.label("%d / %d" % [done.size(), daily.size()], 12, Pal.TEXT, true)))
 	right.add_child(Kit.vcenter(Kit.link("All →", App.go.bind("adventure", "quests"), 13, Pal.ACCENT.lightened(0.45))))
 	var c = Kit.section("missions", "MISSIONS", "quest", Pal.ACCENT, right, Callable(), 6, 10)
+	# (every finished one of this section and of the Today rows; not the chest)
+	var ca = Parts.collect_all(yesterday + q.daily + weekly, "hero")
+	if ca != null:
+		c.add(ca)
 	if not yesterday.is_empty():
-		c.add(Kit.sub_head("FROM YESTERDAY", Pal.GOOD))
+		var gone = Kit.label("gone at midnight", 11, Pal.MUTED, true)
+		var yh = Kit.sub_head("FROM YESTERDAY", Pal.GOOD, gone, "Yesterday's finished missions: claim them before midnight")
+		yh.set_meta("mission_group", "yesterday")
+		c.add(yh)
 		c.add(Parts.quest_list(yesterday, true, true))
-	if not done.is_empty():
-		c.add(Kit.sub_head("DONE TODAY", Pal.GOOD))
-		c.add(Parts.quest_list(done, true, true))
-	if not still.is_empty():
-		if not yesterday.is_empty() or not done.is_empty():
-			c.add(Kit.sub_head("STILL OPEN", Pal.ACCENT))
-		c.add(Parts.mission_grid(still))
+	var all_today = q.daily.filter(func(m): return not bool(m.get("perfect", false)))
+	var n_done = all_today.filter(func(m): return bool(m.done)).size()
+	var th = Kit.sub_head("TODAY", Pal.ACCENT, Kit.label("%d of %d done" % [n_done, all_today.size()], 11, Pal.GOOD if n_done > 0 else Pal.MUTED, true), "Today's missions: they go at midnight")
+	th.set_meta("mission_group", "today")
+	c.add(th)
+	_mission_group(c, daily)
+	if daily.size() < all_today.size():
+		var in_rows = Kit.clip("Lift challenges: in their rows of TODAY'S WORKOUT", 11, Pal.MUTED)
+		in_rows.set_meta("challenges_above", all_today.size() - daily.size())
+		c.add(in_rows)
+	if not weekly.is_empty():
+		var left = Dates.days_between(App.today, Dates.add_days(Dates.week_key(App.today), 6))
+		var wl = Kit.label("last day!" if left == 0 else "%d days left" % left, 11, Pal.DANGER_DARK if left == 0 else Pal.MUTED, true)
+		var wh = Kit.sub_head("THIS WEEK", Pal.SECOND, wl, "This week's missions: they start again on Monday")
+		wh.set_meta("mission_group", "week")
+		c.add(wh)
+		_mission_group(c, weekly)
 	return c
 
 
-## The free swap of the day: pick a mission that cannot be done today; another one takes its place.
+## A group's missions: the done ones as rows (Claim, or DONE once claimed), the open ones as tiles two across.
+func _mission_group(c: Card, list: Array) -> void:
+	var done = list.filter(func(m): return bool(m.done))
+	var still = list.filter(func(m): return not bool(m.done))
+	if not done.is_empty():
+		c.add(Parts.quest_list(done, true, true))
+	if not still.is_empty():
+		c.add(Parts.mission_grid(still))
+
+
+## The free swap of the day (2026-11-29 polish: the trade is shown before it is made): each mission that can
+## be swapped, OUT, with what would come IN its place under it and a Swap key (meta `swap_pick` = the id).
 func _open_swap() -> void:
 	Sfx.tap()
 	var s = Kit.sheet("Swap a mission")
 	s.set_meta("swap_sheet", true)
-	s.box.add_child(Kit.muted_para("One swap a day, for a mission you cannot do today (equipment taken, the gym closed). Another mission takes its place.", 13))
+	s.box.add_child(Kit.muted_para("One swap a day, for a mission you cannot do today (equipment taken, the gym closed). Here is what comes in its place.", 13))
+	var settings = App.settings()
 	for m in App.quests().daily.filter(func(x): return Missions.can_reroll(x)):
-		var r = Kit.row(func():
-			s.close()
-			if App.reroll_mission(str(m.id)):
-				Sfx.pop()
-				App.toast("Swapped: %s" % str(m.title), "good", "repeat"), Pal.ACCENT, null, 8, 2)
-		r.set_meta("swap_pick", str(m.id))
-		r.add(Kit.clip(str(m.title), 14, null, true))
-		r.add(Kit.clip(str(m.desc), 11, Pal.MUTED))
+		var into = App.reroll_preview(str(m.id))
+		var r = Kit.row(Callable(), Pal.ACCENT, null, 8, 4)
+		r.set_meta("swap_row", str(m.id))
+		r.add(_swap_line("OUT", Pal.DANGER, m, settings))
+		if into == null:
+			r.add(Kit.clip("Nothing to swap it for today", 11, Pal.MUTED))
+		else:
+			var line = _swap_line("IN", Pal.GOOD, into, settings)
+			var key = Kit.button("Swap", "good", func():
+				s.close()
+				if App.reroll_mission(str(m.id)):
+					Sfx.pop()
+					App.toast("Swapped: %s for %s" % [str(m.title), str(into.title)], "good", "repeat"), "sm", "repeat")
+			key.set_meta("swap_pick", str(m.id))
+			line.add_child(Kit.vcenter(key))
+			r.add(line)
+			r.set_meta("swap_into", str(into.title))
 		s.box.add_child(r)
 	s.open()
+
+
+## One side of a swap: OUT / IN on a tag, the mission's icon, its title and what it asks, its reward.
+func _swap_line(word: String, col: Color, m: Dictionary, settings: Dictionary) -> HBoxContainer:
+	var h = Kit.hbox(8)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tag = Kit.tag(word, col, true, 10)
+	tag.custom_minimum_size.x = 38
+	h.add_child(Kit.vcenter(tag))
+	var mc = Pal.disc(m.discipline) if m.get("discipline") != null else Pal.ACCENT
+	h.add_child(Kit.vcenter(Kit.badge(Icons.for_emoji(str(m.icon)), mc, 18)))
+	var v = Kit.vbox(1)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(Kit.clip(Icons.strip_emoji(str(m.title)), 14, Pal.MUTED if word == "OUT" else null, true))
+	v.add_child(Kit.clip(Units.text(Parts.goal_line(m, settings), settings), 11, Pal.MUTED))
+	h.add_child(v)
+	h.add_child(Kit.vcenter(Parts.reward_plate(m.xp, 11)))
+	return h
 
 
 ## The top bar (the Workshop look, 2026-11-27): a wooden board with the hero's face in a gold slot and the

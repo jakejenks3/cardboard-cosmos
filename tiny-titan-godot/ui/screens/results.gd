@@ -435,6 +435,9 @@ func _reveal(i: int, animate: bool) -> void:
 				_shake()
 			"receipt":
 				Sfx.claim()
+			"mission":
+				Sfx.achievement()
+				_confetti.burst(0.6)
 			"reprec":
 				# A rep record is a record: the same fanfare as a heavier set.
 				Sfx.pr()
@@ -641,7 +644,7 @@ func _burst_color(ev: Dictionary):
 			return Pal.hex(Xp.RANKS[int(ev.to)].color)
 		"stage", "pr", "coins", "goal", "reprec":
 			return Pal.ACCENT
-		"beat":
+		"beat", "mission":
 			return Pal.GOOD
 	return null
 
@@ -739,6 +742,8 @@ func _build_card(ev: Dictionary, animate: bool):
 			return _rep_card(ev)
 		"receipt":
 			return _receipt_card(ev)
+		"mission":
+			return _mission_card(ev)
 		"pr":
 			var c = _rcard(Pal.ACCENT)
 			c.main.add_child(_kicker("NEW RECORD", Pal.ACCENT))
@@ -1094,6 +1099,44 @@ func _refresh_buttons() -> void:
 		Kit.style_button(e.button, "ghost" if on else "secondary", "sm")
 	if is_instance_valid(_hero):
 		_hero.setup(App.state, App.profile(), App.loadout(), App.active_pet(), false)
+
+
+## MISSION DONE (App._mission_events, 2026-11-29 polish): the day's challenge this workout finished, the record
+## it set, and its Claim key right on the card (it was a trip to the Hero tab after the reel). Once claimed the
+## key says so and stays where it was. Metas: `reel_mission` = the id on the card, `reel_claim` on the key.
+func _mission_card(ev: Dictionary) -> Control:
+	var c = _rcard(Pal.GOOD, true)
+	c.panel.set_meta("reel_mission", str(ev.id))
+	c.main.add_child(_kicker("MISSION DONE", Pal.GOOD))
+	c.main.add_child(_title_l(Icons.strip_emoji(str(ev.title))))
+	if str(ev.words) != "":
+		c.main.add_child(_sub(Units.text(str(ev.words), App.settings())))
+	var foot = Kit.hbox(8)
+	var claimed = App.saved.claims.any(func(x): return str(x.questId) == str(ev.id))
+	foot.add_child(_mission_key(ev, claimed, foot))
+	c.main.add_child(foot)
+	var icon = Icons.for_emoji(str(ev.icon))
+	return _finish(c, _icon_cell(icon if Icons.has_icon(icon) else "quest", Pal.GOOD))
+
+
+## The card's key: "Claim +200 XP", or a greyed "Claimed" put in its place once tapped.
+func _mission_key(ev: Dictionary, claimed: bool, foot: Control) -> Button:
+	var key = Kit.button("Claimed" if claimed else "Claim +%s XP" % Xp.fmt_int(int(ev.xp)), "good", Callable(), "md", "check" if claimed else "gift")
+	key.disabled = claimed
+	key.set_meta("reel_claim", "claimed" if claimed else str(ev.id))
+	key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if claimed:
+		return key
+	Fx.shine(key, 2.4, 0.5, 0.45)
+	key.pressed.connect(func():
+		Kit.burst(key, Pal.ACCENT, 28)
+		Kit.floater(key, "+%s XP" % Xp.fmt_int(int(ev.xp)), Pal.ACCENT, 0.0, 2)
+		App.claim_quest({"id": str(ev.id), "xp": int(ev.xp), "title": str(ev.title)})
+		var done = _mission_key(ev, true, foot)
+		foot.add_child(done)
+		foot.move_child(done, key.get_index())
+		key.queue_free())
+	return key
 
 
 ## A goal with a date reached (LiftGoals): the lift, the weight for the reps, and how it went against the day.

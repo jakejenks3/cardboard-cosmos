@@ -79,7 +79,10 @@ static func card() -> Control:
 		c.add(_rest_row(plan))
 	var nothing = plan.lifts.is_empty() and plan.others.is_empty() and plan.pt.is_empty() and plan.new == null
 	## (2026-11-28) The lifts of the day first, right under the date: what the user opens the card to see.
-	if nothing and not off:
+	# (a newcomer, with or without lifts the training focus plans: one thing to do first)
+	if App.sessions().is_empty():
+		c.add(_first_day_row())
+	elif nothing and not off:
 		c.add(Kit.para("No pattern for today yet. After a few weeks of workouts this card guesses what is next and what to aim for. Prep today to pick your own lifts.", 13, Pal.MUTED))
 	# One list: what the focus adds (a muscle that is short this week) first, the heavy lift before the usual
 	# ones; each row with its ways and, for the day's challenges, its MISSION strip.
@@ -92,6 +95,11 @@ static func card() -> Control:
 		var usual = lifts.filter(func(l): return not l.has("dose"))
 		var shared = _shared_why(usual)
 		_lifts_head(c, plan, lifts, shared)
+		# (2026-11-29 polish) The day at a glance: a cell per lift with its tick, when there are 3 or more.
+		var cells = {}
+		var asked = lifts.filter(func(l): return not Missions.is_optional(l))
+		if asked.size() >= 3:
+			c.add(_checklist(lifts, plan, cells))
 		var missions = App.quests().get("daily", []).filter(func(m): return bool(m.get("challenge", false)))
 		var slots = _stable_ways(lifts.map(func(l): return _ways_of(l)))
 		# (what the player has ever logged: a way never done is a light blue key, a way done has its aim)
@@ -114,7 +122,10 @@ static func card() -> Control:
 			# is a framed card with its number, _lift_row)
 			if i > 0:
 				c.add(Kit.gap(4))
-			c.add(_lift_row(l, wu, {} if bool(l.pt) else Missions.same_of(str(l.name), plan), shared, slots[i], known, m, i + 1))
+			var lr = _lift_row(l, wu, {} if bool(l.pt) else Missions.same_of(str(l.name), plan), shared, slots[i], known, m, i + 1)
+			c.add(lr)
+			if cells.has(i):
+				(cells[i] as Card).on_tap(_reveal_row.bind(lr))
 	# The two keys of the day: prep it, then start it.
 	var keys = _keys_row(plan)
 	if keys != null:
@@ -168,6 +179,80 @@ static func _lifts_head(c: Card, plan: Dictionary, lifts: Array, shared: String)
 	l.mouse_filter = Control.MOUSE_FILTER_PASS
 	l.set_meta("today_list_line", line)
 	c.add(l)
+
+
+## The day at a glance (2026-11-29 polish), under the list's head when it asks for 3 or more lifts: a small cell
+## per lift (not an optional one), its tick box and its movement's name, green once done today. A tap on a
+## cell brings its row up (`cells`: the cell of each index of `lifts`, for the caller to wire). Meta
+## `today_checklist` = how many on the grid, `check_cell` = done on each cell.
+static func _checklist(lifts: Array, plan: Dictionary, cells: Dictionary) -> GridContainer:
+	var n = lifts.filter(func(l): return not Missions.is_optional(l)).size()
+	# (two across for four: at four across the names were cut to "Bench Pre…")
+	var cols = 2 if n == 4 else 3
+	var g = Kit.grid(cols, 4)
+	g.set_meta("today_checklist", n)
+	for i in range(lifts.size()):
+		var l = lifts[i]
+		if Missions.is_optional(l):
+			continue
+		var done = _done_name(l, plan) != ""
+		var cell = Kit.row(Callable(), Pal.GOOD if done else Pal.LINE, Pal.GOOD if done else null, 5, 0, 0.32)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.set_meta("check_cell", done)
+		var move = str(LiftNames.split(str(l.name)).move)
+		cell.tooltip_text = "%s: %s" % [move, "done today" if done else "still to do"]
+		var h = Kit.hbox(4)
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var box = Kit.tick_box(done, 16)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(Kit.vcenter(box))
+		var nm = Kit.clip(move, 11, Pal.GOOD_DARK if done else Pal.TEXT, true)
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nm.custom_minimum_size = Vector2(24, 0)
+		h.add_child(Kit.vcenter(nm))
+		cell.add(h)
+		cells[i] = cell
+		g.add_child(cell)
+	return g
+
+
+## A checklist cell's tap: its lift's row glides up to near the top of the page.
+static func _reveal_row(row: Control) -> void:
+	if not is_instance_valid(row) or not row.is_inside_tree():
+		return
+	Sfx.tap()
+	var p = row.get_parent()
+	while p != null and not (p is ScrollContainer):
+		p = p.get_parent()
+	if p == null:
+		return
+	var sc = p as ScrollContainer
+	var want = maxi(0, sc.scroll_vertical + int(row.global_position.y - sc.global_position.y) - 12)
+	var tw = sc.create_tween()
+	tw.tween_property(sc, "scroll_vertical", want, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+## A newcomer's first day (2026-11-29 polish: it said "No pattern for today yet"): one thing to do, and its key.
+## Meta `first_day`.
+static func _first_day_row() -> Control:
+	var r = Kit.row(Callable(), Pal.GOOD, Pal.GOOD, 10, 6, 0.12)
+	r.set_meta("first_day", true)
+	var h = Kit.hbox(10)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(Kit.vcenter(Kit.badge("lift", Pal.GOOD, 28)))
+	var v = Kit.vbox(2)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(Kit.label("Start with one workout", 18, Pal.TEXT, true))
+	v.add_child(Kit.para("A lift, a climb or a run: log it, and this card learns your days and what to aim for next.", 12, Pal.MUTED))
+	h.add_child(v)
+	r.add(h)
+	var b = Kit.button("Log a workout", "good", func(): App.open_log(null), "lg", "plus")
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.set_meta("first_day_log", true)
+	Fx.shine(b, 2.6, 0.5, 0.45)
+	r.add(b)
+	return r
 
 
 ## A row's ways: the lift as the day does it first, then its other ways (Missions.options_for), each once.
@@ -269,6 +354,8 @@ static func _day_head(when: String, plan: Dictionary, kind_why: String, col: Col
 		said = kind.to_upper()
 	elif kind_why != "":
 		said = kind_why
+	elif App.sessions().is_empty():
+		said = "Your first day"
 	else:
 		said = "What is likely today, from your last weeks"
 	v.add_child(Kit.clip(said, 12, Pal.ACCENT2, true))
@@ -397,11 +484,15 @@ static func _start(names: Array) -> void:
 ## Perfect day: a chest that fills as the boxes tick; once all are ticked it
 ## glows and opens with a burst. The boxes are pips on a line of their own, so
 ## a day with many never widens the row.
+## (2026-11-29 polish) It says in words what is left ("Left: Bench Press, your run, PT"; meta `perfect_left`),
+## and the chest opens as a moment of its own over the whole screen (LootPop), with the reward and the day's
+## boxes, instead of a few sparks on this small row.
 static func _perfect_row(m: Dictionary) -> Control:
 	var c = Kit.row(Callable(), Pal.GOOD if bool(m.claimed) else Pal.ACCENT, Pal.ACCENT, 8, 4, 0.1)
+	c.set_meta("perfect_row", true)
 	var row = Kit.hbox(10)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var chest = Icons.rect("chest" if not bool(m.claimed) else "gift", 28)
+	var chest = Icons.rect("chest" if not bool(m.claimed) else "gift", 32)
 	chest.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(Kit.vcenter(chest))
 	var v = Kit.vbox(2)
@@ -410,8 +501,17 @@ static func _perfect_row(m: Dictionary) -> Control:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	## (2026-11-27 review: 11 px gold caps on cream were faint) the chest's name on a gold tag.
 	v.add_child(Kit.tag("PERFECT DAY", Pal.ACCENT, true, 11))
+	var left = left_words(App.plan(), App.sessions(), App.today)
 	var said = "Opened: +%s XP" % Xp.fmt_int(int(m.xp)) if bool(m.claimed) else ("Every box ticked!" if bool(m.done) else "%d of %d boxes ticked" % [int(m.progress), int(m.target)])
 	v.add_child(Kit.clip(said, 12, Pal.TEXT if bool(m.done) else Pal.MUTED, true))
+	if not bool(m.done) and not bool(m.claimed) and left != "":
+		var ll = Kit.para("Left: " + left, 12, Pal.TEXT, true)
+		ll.max_lines_visible = 2
+		ll.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		ll.tooltip_text = "Left: " + left
+		ll.mouse_filter = Control.MOUSE_FILTER_PASS
+		ll.set_meta("perfect_left", left)
+		v.add_child(ll)
 	row.add_child(v)
 	if bool(m.done) and not bool(m.claimed):
 		var b = Kit.button("Open the chest", "good", Callable(), "sm", "gift")
@@ -420,7 +520,7 @@ static func _perfect_row(m: Dictionary) -> Control:
 		Fx.twinkle(chest, Pal.ACCENT, 3)
 		row.add_child(Kit.vcenter(b))
 	elif not bool(m.claimed):
-		row.add_child(Kit.vcenter(Kit.tag("+%s XP" % Xp.fmt_int(int(m.xp)), Pal.ACCENT, true, 11)))
+		row.add_child(Kit.vcenter(Parts.reward_plate(int(m.xp), 12)))
 	else:
 		row.add_child(_tick(true))
 	c.add(row)
@@ -428,13 +528,44 @@ static func _perfect_row(m: Dictionary) -> Control:
 	return c
 
 
+## What is still to tick for the perfect day, in words: "Bench Press, your run, PT" ("" when nothing is left).
+static func left_words(plan: Dictionary, sessions: Array, today: String) -> String:
+	var out = []
+	for b in Missions.day_boxes(plan, sessions, today):
+		if not bool(b.done):
+			out.append(box_word(str(b.what)))
+	return ", ".join(PackedStringArray(out))
+
+
+## One box of the day in a word or two: a lift by its movement, "the new move", "PT", "your run".
+static func box_word(what: String) -> String:
+	match what:
+		"new":
+			return "the new move"
+		"pt":
+			return "PT"
+		"climb":
+			return "your climb"
+		"run":
+			return "your run"
+		"ride":
+			return "your ride"
+		"misc":
+			return "your walk"
+	return str(LiftNames.split(what).move)
+
+
 static func _open_chest(m: Dictionary, chest: Control, card: Control) -> void:
 	Kit.burst(chest, Pal.ACCENT, 48)
-	Kit.burst(card, Pal.GOOD, 24)
-	Kit.floater(card, "PERFECT DAY", Pal.ACCENT, 0.0, 2)
-	Kit.floater(card, "+%s XP" % Xp.fmt_int(int(m.xp)), Pal.GOOD, 0.35, 2)
+	var boxes = Missions.day_boxes(App.plan(), App.sessions(), App.today).map(func(b): return box_word(str(b.what)))
+	# (saved first: the moment only shows it, LootPop's rule)
+	App.claim_quest(m, true)
+	var lines = ["+%s XP" % Xp.fmt_int(int(m.xp)), "+%s coins" % Xp.fmt_int(Wallet.xp_coins(int(m.xp)))]
+	if not boxes.is_empty():
+		lines.append("Every box ticked: %s" % ", ".join(PackedStringArray(boxes)))
 	Sfx.level_up()
-	App.claim_quest(m)
+	if LootPop.open("Perfect day", "chest", lines, Pal.ACCENT, "chest") == null:
+		Kit.floater(card, "+%s XP" % Xp.fmt_int(int(m.xp)), Pal.GOOD, 0.0, 2)
 
 
 ## A rest day, a rest from lifting (only ever the player's call): what waits
@@ -999,10 +1130,13 @@ static func _goal_parts(g: Dictionary, wu: String) -> Dictionary:
 			return {"big": "%d reps" % reps, "small": "GOAL · IN A DAY"}
 		"hold":
 			return {"big": "%d s" % int(g.get("sec", 0)), "small": "GOAL · HOLD"}
+	# (2026-11-29 polish: it said "1×8" over "GOAL @ 55 lb"; now it reads like the record's tile that was tapped,
+	# the weight big and the reps small)
+	var reps_word = "%d REP%s" % [reps, "" if reps == 1 else "S"]
 	if band != "":
-		return {"big": "1×%d" % reps, "small": "GOAL · " + Bands.words(band)}
+		return {"big": "%d reps" % reps, "small": "GOAL · " + Bands.words(band).to_upper()}
 	if kg > 0.0:
-		return {"big": "1×%d" % reps, "small": "GOAL @ " + Fmt.fmt_weight(kg, wu)}
+		return {"big": Fmt.fmt_weight(kg, wu), "small": "GOAL · " + reps_word}
 	return {"big": goal_words(g, wu), "small": "GOAL"}
 
 

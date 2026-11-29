@@ -196,10 +196,15 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 		await ShotHelper.snap(tree, "tracking_10_swap")
 		if not picks.is_empty():
 			var id = str(picks[0].get_meta("swap_pick"))
+			# (2026-11-29 polish) The trade is shown before it is made: OUT the mission, IN what takes its place.
+			var into = App.reroll_preview(id)
+			var shown_rows = _all("swap_into", _sheet())
+			check(into != null and shown_rows.any(func(r): return str(r.get_meta("swap_into")) == str(into.title)), "each row shows what comes in its place (%s)" % (str(into.title) if into != null else "none"))
 			await _press(picks[0])
 			await ShotHelper.wait(tree, 0.8)
 			var daily = App.quests().daily
 			check(not App.reroll_left() and not daily.any(func(m): return str(m.id) == id) and daily.any(func(m): return bool(m.get("rerolled", false))), "the mission is swapped for another, and no swap is left")
+			check(into != null and daily.any(func(m): return str(m.title) == str(into.title)), "and it is the one shown")
 			check(_one("mission_swap") == null, "the swap key is gone for today")
 
 	print("TRACKING %s" % ("ok" if fails == 0 else "%d FAILED" % fails))

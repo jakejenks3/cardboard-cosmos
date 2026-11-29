@@ -358,6 +358,10 @@ func _quests(q: Dictionary) -> void:
 	top.add_child(_quest_ring("DAILY", q.daily, "sun"))
 	top.add_child(_quest_ring("WEEKLY", q.weekly, "calendar"))
 	add_child(top)
+	# (2026-11-29 polish) Every finished mission of the page at once, when two or more are (its place stays).
+	var ca = Parts.collect_all(q.get("yesterday", []) + q.daily + q.weekly, "adventure")
+	if ca != null:
+		add_child(ca)
 
 	# (2026-11-27 Workshop review: the groups lay on the bare planks under thin coloured headings) Each group
 	# is a window with its sign, the reset time pinned on a note, the missions as slips inside it.

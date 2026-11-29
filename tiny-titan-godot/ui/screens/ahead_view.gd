@@ -142,8 +142,39 @@ static func _day_tile(a: Dictionary) -> Control:
 	word.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	body.add_child(word)
 	v.add_child(body)
+	# (2026-11-29 polish) How big the day is, in words ("4 lifts + run"), and PREPPED on a green tag once the day
+	# is prepped. Metas `ahead_size` (the words) and `ahead_prepped` (the tag).
+	var size = Kit.clip(size_words(a), 11, Pal.MUTED, true)
+	size.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	size.set_meta("ahead_size", size.text)
+	v.add_child(size)
+	if Prep.of(App.settings(), str(a.date)) != null:
+		var pt = Kit.tag("PREPPED", Pal.GOOD, true, 10)
+		pt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		pt.set_meta("ahead_prepped", str(a.date))
+		v.add_child(pt)
 	t.add_child(v)
 	return t
+
+
+## How big a day of the look-ahead is, in a few words: "4 lifts + run", "1 lift", "run only" (a rest day with
+## its run), "no lifting", "a free day".
+static func size_words(a: Dictionary) -> String:
+	var parts = []
+	if bool(a.lift):
+		var n = a.plan.get("lifts", []).filter(func(l): return not bool(l.get("pt", false)) and not Missions.is_optional(l)).size()
+		if n > 0:
+			parts.append("%d lift%s" % [n, "" if n == 1 else "s"])
+	var others = []
+	for o in a.get("others", []):
+		others.append(str({"run": "run", "climb": "climb", "ride": "ride", "misc": "walk"}.get(str(o.discipline), str(o.discipline))))
+	if not parts.is_empty():
+		return " + ".join(PackedStringArray(parts + others))
+	if others.size() == 1:
+		return "%s only" % others[0] if bool(a.rest) else "no lifting"
+	if others.size() > 1:
+		return " + ".join(PackedStringArray(others))
+	return "no lifting" if bool(a.rest) else "a free day"
 
 
 ## What to aim for on a planned lift, in a few words.

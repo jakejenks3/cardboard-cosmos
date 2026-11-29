@@ -1302,6 +1302,38 @@ is the Windows handoff.
   gain (`LiftProgress.change`, meta `today_gain`) and last time on its own line; `Parts.goal_line` on every open
   mission tile (meta `mission_goal`); `Parts._claim` floats +XP and +coins from the key; a Log tab TRY key sets the
   lift's goal (`e.goal`) on the LAST set still to do (`LogLiftEditor._use_try`).
+- Polish, second round (2026-11-29, NEXT.md items 1-9):
+  - "Collect all" (`Parts.collect_all(list, scope)`, meta `collect_all` = how many, anchor_id `collect_all:<scope>`):
+    a full-width key at the top of the Hero tab's MISSIONS and of the Adventure tab's Missions page when two or more
+    missions are done (not the perfect-day chest). `App.claim_quests` claims them in one save, one sound, one toast.
+    Once shown, its place stays for the day as a greyed key ("Collected +1,900 XP", "1 left to claim, in its row",
+    "All claimed"; static `Parts.collected` / `_collect_shown`, kept while the game runs), so neither it nor a single
+    Claim moves the rows under the thumb.
+  - Yesterday's missions: one claimed today stays in `App.quests().yesterday` (claims carry `date`) and shows as a
+    DONE row for the rest of the day instead of vanishing.
+  - Hero tab MISSIONS in plain groups (meta `mission_group` on each head): FROM YESTERDAY ("gone at midnight"),
+    TODAY ("N of M done"; done ones as rows, open ones as tiles; a line says lift challenges are in their Today
+    rows, meta `challenges_above`), THIS WEEK ("N days left": the weekly ones, claimable here now too).
+  - "Swap one" is a real key in the head (meta `mission_swap`); its sheet shows each trade before it is made: OUT
+    the mission, IN what takes its place (`App.reroll_preview(id)`, `Missions.rerolled` on today's list; meta
+    `swap_into` on the row) and a Swap key (meta `swap_pick`).
+  - Perfect day (`TodayView._perfect_row`): says what is left in words ("Left: Bench Press, your run, PT";
+    `TodayView.left_words` / `box_word`, meta `perfect_left`); "Open the chest" claims it quietly
+    (`App.claim_quest(q, true)`) and opens a LootPop ("Perfect day": +XP, +coins, "Every box ticked: ...").
+  - Results reel: a MISSION DONE card (`App._mission_events`, type "mission", last in the reel) for each challenge
+    the workout finished, with the record it set and a Claim key on the card (meta `reel_mission`, `reel_claim`);
+    after the tap a greyed "Claimed" key takes its place.
+  - Today card: a checklist under TODAY'S WORKOUT when the day asks for 3 or more lifts (`TodayView._checklist`,
+    meta `today_checklist`, `check_cell` = done): a cell per lift with its tick; a tap glides its row up
+    (`_reveal_row`).
+  - A newcomer (no sessions at all): the Today card says "Start with one workout" with a Log a workout key (meta
+    `first_day`, `first_day_log`) instead of "No pattern for today yet".
+  - The gold goal block reads like the tile tapped: the weight big, "GOAL · 8 REPS" small (it said "1×8" over
+    "GOAL @ 55 lb"); a band goal "12 reps" over "GOAL · GREEN BAND".
+  - Coming up tiles say how big each day is (`AheadView.size_words`: "4 lifts + run", "run only", "no lifting",
+    "a free day"; meta `ahead_size`) and PREPPED on a green tag (meta `ahead_prepped`).
+  - Walkthroughs: today (the groups, a claim of yesterday's in place, Collect all, the reel card, the chest's words
+    and moment, a four-lift checklist, the Coming up tiles), tracking (the swap's preview), newcomer (`fresh` data).
 - Overnight 2026-11-28/29: helper workflows ran into the 5-hour limit and took the weekly allowance from 51% to 97% while
   building little. Do not start agent fan-outs for this user unless they ask for one in so many words.
 - A `*_local*` file is never in a build (2026-11-28: the owner's one-off book repair, app/fixes_local.gd, had been
@@ -2808,6 +2840,7 @@ challenges (the day's lift challenges: the Hero section, the Log tab's TRY keys,
 rungs (a lift done by double progression: the Beat it step chart, the reel's Beat last time card, beat tags in the history; `new` data, also --fingers),
 tidy (the exercise card's title, last / aim box and green done sets, the plan's done rows, Journey -> Log by week with a filter, a workout's sheet; year data, also --fingers),
 fx (a fight's effects filmed frame by frame into sheets, the result as it plays, every effect on a catalogue page; year data),
+newcomer (a first day with no workouts: the Today card's "Start with one workout" and its Log key; `fresh` data, also --fingers),
 realdoc (the real Google Doc, see below). Demo data: fresh, new, week, year.
 
 To check the phone inbox against the user's real Google Doc, set `TINY_TITAN_INBOX_URL`

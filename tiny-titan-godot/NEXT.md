@@ -3,21 +3,21 @@
 Read CLAUDE.md first: it holds every feature, rule and change so far. This file is only the to-do list the last
 session left.
 
-## Polish still to build (the user asked for "QOL or visual improvements for the workout/today/mission/challenge
+## Polish (DONE 2026-11-29, second round: see CLAUDE.md "Polish, second round"; the user asked for "QOL or visual improvements for the workout/today/mission/challenge
 sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish (2026-11-29)")
-1. Missions: one "Collect all" key when two or more missions are done, and a claimed "from yesterday" mission
+1. [x] Missions: one "Collect all" key when two or more missions are done, and a claimed "from yesterday" mission
    stays as a DONE row for the rest of the day instead of vanishing (rows must not move under the finger).
-2. The perfect-day chest (TodayView._perfect_row): say what is left in words ("Left: your run, PT"), and open as a
+2. [x] The perfect-day chest (TodayView._perfect_row): say what is left in words ("Left: your run, PT"), and open as a
    full-screen moment (LootPop-like) instead of a small row at the very bottom of the card.
-3. Results reel after a workout: a "MISSION DONE" card for the day's challenge with its Claim key.
-4. Today card: a small checklist of the day's lifts under "TODAY'S WORKOUT" (one cell each: done tick or not) when
+3. [x] Results reel after a workout: a "MISSION DONE" card for the day's challenge with its Claim key.
+4. [x] Today card: a small checklist of the day's lifts under "TODAY'S WORKOUT" (one cell each: done tick or not) when
    there are 3 or more lifts, so the day reads at a glance without scrolling.
-5. A newcomer's first day: the Today card says "Start with one workout" with a Log key instead of "No pattern yet".
-6. Missions on the Hero tab in plain groups: FROM YESTERDAY ("gone at midnight"), TODAY, THIS WEEK (weekly ones can
+5. [x] A newcomer's first day: the Today card says "Start with one workout" with a Log key instead of "No pattern yet".
+6. [x] Missions on the Hero tab in plain groups: FROM YESTERDAY ("gone at midnight"), TODAY, THIS WEEK (weekly ones can
    only be claimed on the Adventure tab today).
-7. "Swap one" as a real key with the trade shown before it is made.
-8. The goal block on a Today row reads like the tile tapped ("55 lb" big, "GOAL · 8 REPS" small; it says "1×8").
-9. Coming up tiles: say how big each day is ("4 lifts + run", "PREPPED").
+7. [x] "Swap one" as a real key with the trade shown before it is made.
+8. [x] The goal block on a Today row reads like the tile tapped ("55 lb" big, "GOAL · 8 REPS" small; it says "1×8").
+9. [x] Coming up tiles: say how big each day is ("4 lifts + run", "PREPPED").
 
 ## Ideas the user has seen and not yet picked (for giving the app to other people)
 First run that asks what they do and their focus (today it defaults to the owner's "upper body first"); a warning

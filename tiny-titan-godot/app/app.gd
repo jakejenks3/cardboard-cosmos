@@ -744,15 +744,20 @@ func mission_data() -> Dictionary:
 ## {"daily": [...], "weekly": [...], "yesterday": [...]} for today (cached until
 ## the data changes). The missions are made from the player's own log
 ## (Missions); "yesterday" holds yesterday's finished missions not claimed yet,
-## since a workout is often imported the day after.
+## since a workout is often imported the day after. One claimed today stays in the list (as a DONE row) for the
+## rest of the day, so the rows under the thumb do not move when it is claimed (2026-11-29 polish).
 func quests() -> Dictionary:
 	if _quests == null:
 		var data = mission_data()
 		var yday = Dates.add_days(today, -1)
+		var claimed_today = {}
+		for c in saved.claims:
+			if str(c.get("date", "")) == today:
+				claimed_today[str(c.get("questId", ""))] = true
 		_quests = {
 			"daily": Missions.daily(today, data, state, saved.claims),
 			"weekly": Missions.weekly(Dates.week_key(today), today, data, state, saved.claims),
-			"yesterday": Missions.daily(yday, data, state, saved.claims).filter(func(m): return m.done and not m.claimed),
+			"yesterday": Missions.daily(yday, data, state, saved.claims).filter(func(m): return m.done and (not m.claimed or claimed_today.has(str(m.id)))),
 		}
 		for m in _quests.yesterday:
 			m.desc = str(m.desc).replace("today", "yesterday")
@@ -846,6 +851,17 @@ func reroll_mission(id: String) -> bool:
 	_quests = null
 	changed.emit()
 	return true
+
+
+## The mission a swap of `id` would bring in (Missions.rerolled on today's list), or null when there is none:
+## the swap sheet shows the trade before it is made.
+func reroll_preview(id: String):
+	var list = quests().daily
+	var out = Missions.rerolled(list, id, today, mission_data(), state, saved.claims)
+	for i in range(mini(list.size(), out.size())):
+		if str(list[i].id) == id:
+			return out[i] if str(out[i].id) != id else null
+	return null
 
 
 ## Is today's swap still there to use?
@@ -1153,6 +1169,7 @@ func commit_sessions(new_sessions: Array, title: String) -> void:
 	if new_sessions.is_empty():
 		return
 	var before = state
+	var ch_before = _challenges_done()
 	var marks_was = JSON.stringify([Pairs.marks(saved.settings), Sides.marks(saved.settings)])
 	var known = {}
 	for s in saved.sessions:
@@ -1198,6 +1215,7 @@ func commit_sessions(new_sessions: Array, title: String) -> void:
 		var rc = receipt_of(fresh[0], events)
 		if rc != null:
 			events = _with_extras(events, [rc])
+	events = _with_extras(events, _mission_events(ch_before))
 	var ids = []
 	for s in fresh:
 		ids.append(s.id)
@@ -1379,15 +1397,74 @@ func delete_body(id) -> void:
 	_prune_photos()
 
 
-## Claim a finished quest (a quest Dictionary from `quests()`).
-func claim_quest(q: Dictionary) -> void:
+## Claim a finished quest (a quest Dictionary from `quests()`). `quiet`: no sound and no toast (the perfect
+## day's chest has a moment of its own).
+func claim_quest(q: Dictionary, quiet: bool = false) -> void:
 	for c in saved.claims:
 		if c.questId == q.id:
 			return
 	saved.claims.append({"id": Rng.uid("q"), "questId": q.id, "xp": q.xp, "claimedAt": now_ms(), "date": today})
 	_commit()
+	if quiet:
+		return
 	Sfx.claim()
 	toast("+%s XP, +%s coins — %s" % [Xp.fmt_int(q.xp), Xp.fmt_int(Wallet.xp_coins(q.xp)), q.title], "good", "gift")
+
+
+## The ids of the challenge missions (a lift's records to set) of today and yesterday that are done.
+func _challenges_done() -> Dictionary:
+	var out = {}
+	var q = quests()
+	for m in q.daily + q.get("yesterday", []):
+		if bool(m.get("challenge", false)) and bool(m.done):
+			out[str(m.id)] = true
+	return out
+
+
+## A MISSION DONE card for the reel (2026-11-29 polish) for each challenge this workout finished: the mission,
+## the record it set and its reward, with a Claim key on the card.
+func _mission_events(done_before: Dictionary) -> Array:
+	var out = []
+	var q = quests()
+	for m in q.daily + q.get("yesterday", []):
+		if not bool(m.get("challenge", false)) or not bool(m.done) or bool(m.claimed) or done_before.has(str(m.id)):
+			continue
+		var hit = m.get("hit", [])
+		var words = ""
+		for o in m.get("options", []):
+			if hit is Array and hit.has(str(o.get("type", ""))):
+				words = "%s: %s" % [str(o.get("title", "")), str(o.get("chip", o.get("words", "")))]
+				break
+		if words == "" and hit is Array and hit.has("other"):
+			words = "Done another way: it beat its last time"
+		out.append({"type": "mission", "id": str(m.id), "title": str(m.title), "xp": int(m.xp), "lift": str(m.get("lift", "")),
+			"words": words, "icon": str(m.get("icon", "")), "discipline": m.get("discipline")})
+	return out
+
+
+## Claim several finished missions at once (the "Collect all" key): one save, one sound, one toast. Returns
+## the XP claimed.
+func claim_quests(list: Array) -> int:
+	var have = {}
+	for c in saved.claims:
+		have[str(c.questId)] = true
+	var xp = 0
+	var coins = 0
+	var n = 0
+	for q in list:
+		if have.has(str(q.id)) or not bool(q.done):
+			continue
+		have[str(q.id)] = true
+		saved.claims.append({"id": Rng.uid("q"), "questId": q.id, "xp": q.xp, "claimedAt": now_ms(), "date": today})
+		xp += int(q.xp)
+		coins += Wallet.xp_coins(q.xp)
+		n += 1
+	if n == 0:
+		return 0
+	_commit()
+	Sfx.claim()
+	toast("+%s XP, +%s coins — %d missions" % [Xp.fmt_int(xp), Xp.fmt_int(coins), n], "good", "gift")
+	return xp
 
 
 ## Reel events with the bounty card right after the boss cards and the coins last.

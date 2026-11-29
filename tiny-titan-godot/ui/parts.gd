@@ -134,6 +134,63 @@ static func _claim(q: Dictionary, from: Control) -> void:
 	App.claim_quest(q)
 
 
+## "Collect all" (2026-11-29 polish): the keys used today by where they sit ("hero" | "adventure"),
+## {scope: {"day", "xp"}}, and the scopes that showed one today, kept while the game runs. Once shown, the key's
+## place is kept for the rest of the day as a greyed key ("Collected +600 XP", "1 left to claim"), so neither
+## the key nor a single Claim pulls the rows under it up under the thumb.
+static var collected = {}
+static var _collect_shown = {}
+
+
+## One full-width "Collect all 3  +600 XP" key when two or more of `list` are done and not claimed (not a
+## perfect-day chest: that is its own moment), its greyed place after, or null. Meta `collect_all` = how many.
+static func collect_all(list: Array, scope: String):
+	var open = list.filter(func(m): return bool(m.done) and not bool(m.claimed) and not bool(m.get("perfect", false)))
+	var key_id = "collect_all:" + scope
+	var today = App.today
+	if open.size() >= 2:
+		_collect_shown[scope] = today
+		var xp = 0
+		for m in open:
+			xp += int(m.xp)
+		var b = Kit.button("Collect all %d   +%s XP" % [open.size(), Xp.fmt_int(xp)], "good", Callable(), "md", "gift")
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.set_meta("anchor_id", key_id)
+		b.set_meta("collect_all", open.size())
+		b.tooltip_text = "Claim every finished mission here at once"
+		b.pressed.connect(_collect.bind(open, scope, xp, b))
+		Fx.shine(b, 2.6, 0.5, 0.45)
+		return b
+	if str(_collect_shown.get(scope, "")) != today:
+		return null
+	var was = collected.get(scope, {})
+	var words = "All claimed"
+	var icon = "check"
+	if open.size() == 1:
+		words = "1 left to claim, in its row"
+		icon = "gift"
+	elif str(was.get("day", "")) == today:
+		words = "Collected   +%s XP" % Xp.fmt_int(int(was.get("xp", 0)))
+	var d = Kit.button(words, "good", Callable(), "md", icon)
+	d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	d.disabled = true
+	d.set_meta("anchor_id", key_id)
+	d.set_meta("collect_all", 0)
+	return d
+
+
+static func _collect(open: Array, scope: String, xp: int, from: Control) -> void:
+	Kit.burst(from, Pal.ACCENT, 40)
+	if is_instance_valid(from):
+		Kit.floater(from, "+%s XP" % Xp.fmt_int(xp), Pal.ACCENT, 0.0, 2)
+		var coins = 0
+		for m in open:
+			coins += Wallet.xp_coins(m.xp)
+		Kit.floater(from, "+%s coins" % Xp.fmt_int(coins), Pal.ACCENT, 0.3, 1)
+	collected[scope] = {"day": App.today, "xp": xp}
+	App.claim_quests(open)
+
+
 ## What an open mission asks, in one short line on screen (a phone shows no tooltip): its progress when it counts
 ## something ("2 / 4 sets"), else the first sentence of what it says.
 static func goal_line(q: Dictionary, settings: Dictionary) -> String:
