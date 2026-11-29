@@ -1297,6 +1297,11 @@ is the Windows handoff.
     photos" with Check in (meta `photo_reminder`).
   - Tests: `tests/photo_pick_test.gd`; the journey walkthrough drives every view, the line-up and the saved picture.
     Not tried on an iPhone.
+- Polish (2026-11-29): challenge tiles of a rep record read weight x reps (`ChallengeView._tile_words`), a foot
+  line says what a tap does (meta `challenge_foot` = pick | goal, with the record's tip); a done Today row says the
+  gain (`LiftProgress.change`, meta `today_gain`) and last time on its own line; `Parts.goal_line` on every open
+  mission tile (meta `mission_goal`); `Parts._claim` floats +XP and +coins from the key; a Log tab TRY key sets the
+  lift's goal (`e.goal`) on the LAST set still to do (`LogLiftEditor._use_try`).
 - Overnight 2026-11-28/29: helper workflows ran into the 5-hour limit and took the weekly allowance from 51% to 97% while
   building little. Do not start agent fan-outs for this user unless they ask for one in so many words.
 - A `*_local*` file is never in a build (2026-11-28: the owner's one-off book repair, app/fixes_local.gd, had been

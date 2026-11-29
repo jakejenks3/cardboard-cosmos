@@ -2287,8 +2287,11 @@ func _use_try(i: int, o: Dictionary) -> void:
 	if i >= exercises.size():
 		return
 	var e = exercises[i]
+	# (2026-11-29 polish: a TRY key does what a tile of the Today card does: the record becomes this lift's GOAL
+	# and the LAST set still to do goes for it, with the gold mark and the banner; it used to fill set one)
+	e["goal"] = Prep.clean_goal(o)
 	var j = -1
-	for k in range(e.sets.size()):
+	for k in range(e.sets.size() - 1, -1, -1):
 		if not bool(e.sets[k].get("done", false)):
 			j = k
 			break
@@ -2302,8 +2305,7 @@ func _use_try(i: int, o: Dictionary) -> void:
 	var s = e.sets[j]
 	# The goal's own key: that set is the one set up for it now (a second go after a set that fell short keeps
 	# its mark on the ticked one; the sets still to do give theirs up).
-	var g = _goal_of(i)
-	if not g.is_empty() and Challenges.same_option(o, g) and str(o.type) != "day_reps":
+	if str(o.type) != "day_reps":
 		for k in range(e.sets.size()):
 			if k != j and not bool(e.sets[k].get("done", false)):
 				e.sets[k].erase("goal")
@@ -2321,7 +2323,7 @@ func _use_try(i: int, o: Dictionary) -> void:
 				s.weight = LogWidgets.trim_num(Fmt.kg_to_unit(float(o.kg), wu))
 	Sfx.pop()
 	_touched(i)
-	App.toast("Set %d: %s. Go for it." % [j + 1, str(o.words)], "info", "target")
+	App.toast("Your goal: %s. Set %d, your last, goes for it." % [str(o.words), j + 1], "info", "target")
 	_changed(true)
 
 

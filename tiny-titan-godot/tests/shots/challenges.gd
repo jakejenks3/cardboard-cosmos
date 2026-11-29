@@ -143,7 +143,8 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	await _press(key)
 	f = _ed()
 	var e = f.lift.exercises[0]
-	check(int(str(e.sets[0].reps)) == int(rep_opt.reps) and is_equal_approx(float(e.sets[0].weight), Fmt.kg_to_unit(float(rep_opt.kg), App.weight_unit())), "a tap puts it into the first set: %s" % str(rep_opt.words))
+	var lj = e.sets.size() - 1
+	check(int(str(e.sets[lj].reps)) == int(rep_opt.reps) and is_equal_approx(float(e.sets[lj].weight), Fmt.kg_to_unit(float(rep_opt.kg), App.weight_unit())) and bool(e.sets[lj].get("goal", false)) and not (e.get("goal", {}) as Dictionary).is_empty(), "a tap makes it the goal: the last set goes for it: %s" % str(rep_opt.words))
 	var lit = _one("try_key", "reps")
 	check(lit != null and bool(lit.get_meta("try_hit")), "and its key lights up: the set does it")
 	await ShotHelper.snap(tree, "challenges_3_hit")

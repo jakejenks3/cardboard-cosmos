@@ -159,6 +159,17 @@ static func strip(m: Dictionary, gi: int = 0) -> Control:
 			var picked = not goal.is_empty() and Challenges.same_option(o, goal)
 			tiles.add_child(_tile(o, hit.has(str(o.type)), shown.size(), picked, m, gi))
 		v.add_child(tiles)
+		if not done:
+			var foot_words = "Tap one to make it your goal: your last set goes for it."
+			if not goal.is_empty():
+				foot_words = "Your last set goes for it."
+				for o in shown:
+					if Challenges.same_option(o, goal) and str(o.get("tip", "")) != "":
+						foot_words += " Try: " + str(o.tip)
+			var foot = Kit.para(foot_words, 11, Pal.MUTED)
+			foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			foot.set_meta("challenge_foot", "goal" if not goal.is_empty() else "pick")
+			v.add_child(foot)
 	if hit.has("other"):
 		var ol = Kit.clip("Done another way: it counts.", 11, Pal.GOOD_DARK, true)
 		ol.set_meta("challenge_other", true)
@@ -399,6 +410,10 @@ static func _tile_words(o: Dictionary) -> Dictionary:
 				var nu = _num_unit(float(o.get("kg", 0.0)))
 				return {"big": nu[0], "unit": nu[1], "times": "×%d" % reps, "sub": ("best " if type == "heavier" else "so far ") + was}
 		"reps":
+			if band == "" and float(o.get("kg", 0.0)) > 0.0:
+				# (the weight and the reps big, as the other records: two rep records no longer read the same)
+				var rn = _num_unit(float(o.get("kg", 0.0)))
+				return {"big": rn[0], "unit": rn[1], "times": "×%d" % reps, "sub": "most there: %s" % was}
 			var at = Bands.words(band) if band != "" else "at " + Fmt.fmt_weight(float(o.get("kg", 0.0)), App.weight_unit())
 			return {"big": str(reps), "unit": "reps", "times": "", "sub": "%s · most %s" % [at, was]}
 		"set_reps":

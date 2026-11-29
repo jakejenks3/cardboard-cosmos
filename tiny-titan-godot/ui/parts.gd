@@ -127,7 +127,21 @@ static func option_tiles(opts: Array, hit: Array) -> Control:
 
 static func _claim(q: Dictionary, from: Control) -> void:
 	Kit.burst(from, Pal.ACCENT, 22)
+	# (2026-11-29 polish: the reward rises from the key the thumb is on; the toast at the top was far away)
+	if is_instance_valid(from):
+		Kit.floater(from, "+%s XP" % Xp.fmt_int(q.xp), Pal.ACCENT, 0.0, 2)
+		Kit.floater(from, "+%s coins" % Xp.fmt_int(Wallet.xp_coins(q.xp)), Pal.ACCENT, 0.3, 1)
 	App.claim_quest(q)
+
+
+## What an open mission asks, in one short line on screen (a phone shows no tooltip): its progress when it counts
+## something ("2 / 4 sets"), else the first sentence of what it says.
+static func goal_line(q: Dictionary, settings: Dictionary) -> String:
+	if float(q.get("target", 0)) > 1.0:
+		return quest_progress_text(q, settings)
+	var d = Icons.strip_emoji(str(q.get("desc", "")))
+	var cut = d.find(". ")
+	return d.substr(0, cut + 1) if cut > 0 else d
 
 
 ## A list of quest rows: icon, title, bar and the reward. A finished quest turns
@@ -230,6 +244,10 @@ static func mission_grid(quests: Array) -> Container:
 		title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(title)
 		t.add(line)
+		# (what it asks, in words: it was only in the tooltip)
+		var gl = Kit.clip(Units.text(goal_line(q, App.settings()), App.settings()), 11, Pal.MUTED)
+		gl.set_meta("mission_goal", str(q.get("id", "")))
+		t.add(gl)
 		var foot = Kit.hbox(6)
 		foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var ratio = 0.0

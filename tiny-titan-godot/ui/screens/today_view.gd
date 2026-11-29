@@ -670,11 +670,19 @@ static func _lift_row(l: Dictionary, wu: String, same: Dictionary = {}, shared_w
 			gm.set_meta("today_goal", str(g_done.get("type", "")))
 			gm.tooltip_text = "Today's goal: %s" % goal_words(g_done, wu)
 			line2.add_child(Kit.vcenter(gm))
-		if not (dw.last as Array).is_empty():
-			var was = Kit.clip("last %s · %s" % [LiftHistory.describe_sets(dw.last, fmt_w), _when(str(dw.lastDate))], 12, Pal.MUTED)
-			was.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			line2.add_child(Kit.vcenter(was))
 		left.add_child(line2)
+		# (2026-11-29 polish, "Progress doesn't feel important": what was gained, in words, then last time, each on
+		# a line of its own; "last ..." was cut off beside the tags)
+		if not (dw.last as Array).is_empty():
+			var sets_now = Missions.sets_on(App.sessions(), done_name, App.today)
+			var gmode = LiftProgress.mode_of_sets(sets_now)
+			var ch = LiftProgress.change(sets_now, Missions._history_before(App.sessions(), done_name, App.today), LiftViews.rung_fmt(gmode, wu))
+			if str(ch.get("words", "")) != "" and str(ch.kind) != "first":
+				var gw = Kit.clip(str(ch.words), 13, Pal.GOOD_DARK if str(ch.kind) == "up" else Pal.MUTED, true)
+				gw.set_meta("today_gain", str(ch.kind))
+				left.add_child(gw)
+			var was = Kit.clip("last %s · %s" % [LiftHistory.describe_sets(dw.last, fmt_w), _when(str(dw.lastDate))], 12, Pal.MUTED)
+			left.add_child(was)
 		var planned_key = Xp.normalize_exercise(str(main.name))
 		if Xp.normalize_exercise(done_name) != planned_key and not bool(l.pt):
 			## (2026-11-27 review: cut off mid-word it said nothing) wrapped, so the one line that explains the
@@ -690,7 +698,9 @@ static func _lift_row(l: Dictionary, wu: String, same: Dictionary = {}, shared_w
 			c.add(ChallengeView.strip(m, gi))
 		return c
 	# Line 2: the body part in its colour, and why it is likely (unless the heading said it).
-	var why = str(l.why)
+	var why = str(l.why).replace("You often do it on ", "Often on ").replace("You did it on a ", "Did it on a ")
+	if why.contains("; last done"):
+		why = why.substr(0, why.find("; last done"))
 	if dose != null:
 		why = ""
 	if why == shared_why:
@@ -1145,7 +1155,7 @@ static func _new_row(nw: Dictionary) -> Card:
 	## goes on the caption line, in its colour, as a lift row's does; the name line keeps its room.
 	var kick = Kit.hbox(4)
 	kick.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	kick.add_child(Kit.clip("SOMETHING NEW · DONE" if done else "TRY SOMETHING NEW", 11, Pal.GOOD if done else Pal.SECOND, true))
+	kick.add_child(Kit.label("SOMETHING NEW · DONE" if done else "TRY SOMETHING NEW", 11, Pal.GOOD if done else Pal.SECOND, true))
 	if not other and str(nw.get("partName", "")) != "":
 		var part_l = Kit.clip("· " + str(nw.partName).to_upper(), 11, JourneyLifts.part_color(str(nw.get("part", ""))), true)
 		part_l.set_meta("new_part", str(nw.get("part", "")))
