@@ -1,0 +1,195 @@
+class_name PhotoFrame
+extends Control
+## A progress photo in a 3:4 frame (added 2026-11-29; it was JourneyBody.PhotoThumb): cropped to fill the
+## frame and drawn with its line-up transform (`align`: {x, y, zoom}, game/photo_pick.gd), so two photos of
+## a body sit on each other. EVERY place that shows a photo of the compare draws it with this control: side
+## by side, the overlay, the flip-book, the line-up sheet, the saved picture.
+##
+##   PhotoFrame.make(id)                  the full photo, at once (the compare, the viewer)
+##   PhotoFrame.make(id, tap, 128)        a small picture (app/photo_store.gd), made when the frame comes on
+##                                        screen: a list of fifty check-ins opens at once
+##   f.align = PhotoStore.align_of(id)    drawn with its transform
+##   f.set_over(other_id, 0.5)            a second photo over it, that much see-through (the overlay, the
+##                                        ghost of the line-up sheet); `set_over_alpha` fades it
+##   f.contain = true                     the whole picture, not cropped (the viewer)
+##
+## A tap acts when the finger LIFTS on the frame, not when it lands (a scroll that starts on a photo used to
+## open the viewer). A photo is drawn smooth (LINEAR); a pixel frame round it belongs to a NEAREST parent.
+## A striped tile stands for a photo that is not on this device.
+
+var photo_id = null
+var tex = null
+var align: Dictionary = {}
+var over_id = null
+var over_tex = null
+var over_align: Dictionary = {}
+var over_alpha: float = 0.0
+## true = show the whole picture instead of cropping it to fill (the transform is not used then).
+var contain: bool = false
+## Keep the frame 3:4 by its width (off for a frame whose size is set by hand).
+var keep_ratio: bool = true
+## Faint lines at the thirds and down the middle (the line-up sheet).
+var guides: bool = false
+var on_click: Callable = Callable()
+## 0 = the full photo; else the side of the small picture this frame shows.
+var side: int = 0
+var _waiting: bool = false
+var _down_at = null
+
+
+static func make(id, cb: Callable = Callable(), small_side: int = 0) -> PhotoFrame:
+	var t = PhotoFrame.new()
+	t.on_click = cb
+	t.side = small_side
+	# Photos are smooth; only the pixel art around them is drawn crisp.
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.custom_minimum_size = Vector2(40, 53)
+	t.mouse_filter = Control.MOUSE_FILTER_PASS if cb.is_valid() else Control.MOUSE_FILTER_IGNORE
+	t.clip_contents = true
+	if cb.is_valid():
+		t.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	t.resized.connect(t._on_resized)
+	t.set_process(false)
+	t.set_photo(id)
+	return t
+
+
+## Show another photo (null: the striped tile).
+func set_photo(id) -> void:
+	photo_id = null if id == null or str(id) == "" else str(id)
+	tex = null
+	_waiting = false
+	if photo_id != null:
+		if side <= 0:
+			tex = PhotoStore.full(photo_id)
+		else:
+			tex = PhotoStore.thumb_cached(photo_id, side)
+			# Not made yet: when the frame comes on screen (_process), one a frame.
+			_waiting = tex == null and App.has_photo(photo_id)
+	set_process(_waiting)
+	queue_redraw()
+
+
+## A second photo drawn over the first, `alpha` of it showing (0 = none, 1 = only it). null takes it off.
+func set_over(id, alpha: float = 0.5) -> void:
+	over_id = null if id == null or str(id) == "" else str(id)
+	over_tex = null
+	if over_id != null:
+		over_tex = PhotoStore.full(over_id) if side <= 0 else PhotoStore.thumb(over_id, side)
+	over_alpha = clampf(alpha, 0.0, 1.0)
+	queue_redraw()
+
+
+func set_over_alpha(alpha: float) -> void:
+	over_alpha = clampf(alpha, 0.0, 1.0)
+	queue_redraw()
+
+
+func set_align(t: Dictionary) -> void:
+	align = t
+	queue_redraw()
+
+
+func _on_resized() -> void:
+	if not keep_ratio or contain:
+		queue_redraw()
+		return
+	var h = roundf(size.x * 4.0 / 3.0)
+	if absf(custom_minimum_size.y - h) > 0.5:
+		custom_minimum_size = Vector2(custom_minimum_size.x, h)
+	queue_redraw()
+
+
+## A small picture still to be made: once the frame is on screen, and only one or two a frame.
+func _process(_delta: float) -> void:
+	if not _waiting or photo_id == null:
+		set_process(false)
+		return
+	if not is_visible_in_tree():
+		return
+	var win = get_viewport_rect()
+	if not win.grow(120.0).intersects(get_global_rect()):
+		return
+	var have = PhotoStore.thumb_cached(photo_id, side)
+	if have == null:
+		if not PhotoStore.take_turn():
+			return
+		have = PhotoStore.thumb(photo_id, side)
+	tex = have
+	_waiting = false
+	set_process(false)
+	queue_redraw()
+
+
+func _gui_input(event: InputEvent) -> void:
+	# (a photo that is not on this device has nothing to open)
+	if not on_click.is_valid() or photo_id == null or (tex == null and not _waiting):
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_down_at = event.global_position
+			# The row or card this photo sits in does not take the press as its own.
+			accept_event()
+		elif _down_at != null:
+			var moved = event.global_position.distance_to(_down_at)
+			_down_at = null
+			accept_event()
+			# A press called off by a scroll lifts far away (ui/touch_scroll.gd): not a tap.
+			if moved < 12.0 and Rect2(Vector2.ZERO, size).has_point(event.position):
+				Sfx.tap()
+				on_click.call()
+
+
+func _draw_photo(t: Texture2D, al: Dictionary, alpha: float) -> void:
+	var tw = float(t.get_width())
+	var th = float(t.get_height())
+	if tw <= 0.0 or th <= 0.0:
+		return
+	var tint = Color(1, 1, 1, alpha)
+	if contain:
+		var kc = minf(size.x / tw, size.y / th)
+		var dw = tw * kc
+		var dh = th * kc
+		draw_texture_rect(t, Rect2((size.x - dw) / 2.0, (size.y - dh) / 2.0, dw, dh), false, tint)
+		return
+	draw_texture_rect(t, PhotoPick.dest_rect(Vector2(tw, th), size, al), false, tint)
+
+
+func _draw() -> void:
+	var w = size.x
+	var h = size.y
+	if tex == null and over_tex == null:
+		draw_rect(Rect2(0, 0, w, h), Pal.WELL)
+		if not _waiting:
+			# No photo here: stripes.
+			var o = -h
+			while o < w:
+				var x0 = o
+				var y0 = 0.0
+				if x0 < 0.0:
+					y0 = -x0
+					x0 = 0.0
+				var x1 = o + h
+				var y1 = h
+				if x1 > w:
+					y1 = h - (x1 - w)
+					x1 = w
+				if y1 > y0:
+					draw_line(Vector2(x0, y0), Vector2(x1, y1), Pal.BG2, 6.0)
+				o += 12.0
+		draw_rect(Rect2(0, 0, w, h), Pal.LINE, false, 1.0)
+		return
+	# (the frame's own ground, where a photo was moved off its edge)
+	draw_rect(Rect2(0, 0, w, h), Pal.WELL)
+	if tex != null:
+		_draw_photo(tex, align, 1.0)
+	if over_tex != null and over_alpha > 0.001:
+		_draw_photo(over_tex, over_align, over_alpha if tex != null else 1.0)
+	if guides:
+		var faint = Pal.with_alpha(Pal.CREAM, 0.45)
+		draw_line(Vector2(w / 2.0, 0), Vector2(w / 2.0, h), faint, 1.0)
+		for k in [1.0, 2.0]:
+			draw_line(Vector2(0, h * k / 3.0), Vector2(w, h * k / 3.0), Pal.with_alpha(Pal.CREAM, 0.28), 1.0)
+	if not contain:
+		draw_rect(Rect2(0, 0, w, h), Pal.LINE, false, 1.0)

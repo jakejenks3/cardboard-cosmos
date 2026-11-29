@@ -4,6 +4,13 @@ extends RefCounted
 
 var main: Node
 var tree: SceneTree
+var fails = 0
+
+
+func check(cond: bool, what: String) -> void:
+	if not cond:
+		fails += 1
+	print("CHECK %s  %s" % ["ok  " if cond else "FAIL", what])
 
 
 func run(m: Node, t: SceneTree) -> void:
@@ -141,22 +148,81 @@ func run(m: Node, t: SceneTree) -> void:
 	_hover(wl, Vector2(wl.size.x - 20, 60))
 	print("BODY hovered ", wl.points[wl.hover])
 	await ShotHelper.snap(tree, "j_body_weight_hover")
-	# Pick an earlier "then" date and switch angle.
-	var sel = _find(func(n): return n is OptionButton)
-	ShotHelper.reveal(sel)
-	print("COMPARE options ", sel.item_count, " selected ", sel.get_item_text(sel.selected))
-	sel.select(1)
-	sel.item_selected.emit(1)
-	await ShotHelper.frames(tree, 3)
-	sel = _find(func(n): return n is OptionButton)
-	ShotHelper.reveal(sel)
-	await ShotHelper.frames(tree, 2)
+	# The compare (PhotoCompare, 2026-11-29): a date stepped, the views, a quick pick, the line-up, the saved picture.
+	var meta_of = func(m: String, v):
+		for n in ShotHelper.walk(main):
+			if n is Control and n.is_visible_in_tree() and n.has_meta(m) and (v == null or str(n.get_meta(m)) == str(v)):
+				return n
+		return null
+	var step = meta_of.call("photo_step", "then:1")
+	check(step != null, "THEN has a next-date key")
+	if step != null:
+		ShotHelper.reveal(step)
+		await ShotHelper.frames(tree, 2)
+		ShotHelper.press(step)
+		await ShotHelper.frames(tree, 3)
+	check(PhotoCompare.then_id != null and str(PhotoCompare.then_id) != str(PhotoCompare.now_id), "a later THEN date is picked (%s)" % str(PhotoCompare.then_id))
 	await ShotHelper.snap(tree, "j_body_compare_then1")
+	var cap = meta_of.call("photo_caption", null)
+	check(cap != null and str(cap.get_meta("photo_caption")).ends_with("apart"), "the caption says how far apart (%s)" % (str(cap.get_meta("photo_caption")) if cap != null else "-"))
+	var qk = meta_of.call("photo_quick", "first")
+	check(qk != null, "a quick pick: First vs latest")
+	if qk != null:
+		ShotHelper.press(qk)
+		await ShotHelper.frames(tree, 3)
+	var ov = meta_of.call("photo_view", "overlay")
+	if ov != null:
+		ShotHelper.press(ov)
+		await ShotHelper.frames(tree, 3)
+	var fk = meta_of.call("photo_fade", 75)
+	check(meta_of.call("photo_overlay", null) != null and fk != null, "the overlay with its fade keys")
+	if fk != null:
+		ShotHelper.press(fk)
+		await ShotHelper.frames(tree, 3)
+	check(is_equal_approx(PhotoCompare.fade, 0.75), "75: NOW shows three quarters")
+	ShotHelper.reveal(meta_of.call("photo_overlay", null))
+	await ShotHelper.frames(tree, 2)
+	await ShotHelper.snap(tree, "j_body_compare_overlay")
+	var fl = meta_of.call("photo_view", "flip")
+	if fl != null:
+		ShotHelper.press(fl)
+		await ShotHelper.frames(tree, 3)
+	var fw = meta_of.call("photo_flip_words", null)
+	check(fw != null and str(fw.text).begins_with("1 of "), "the flip-book from the first photo (%s)" % (str(fw.text) if fw != null else "-"))
+	await ShotHelper.wait(tree, 0.3)
+	await ShotHelper.snap(tree, "j_body_compare_flip")
+	var sd = meta_of.call("photo_view", "side")
+	if sd != null:
+		ShotHelper.press(sd)
+		await ShotHelper.frames(tree, 3)
+	var lu = meta_of.call("photo_lineup", null)
+	check(lu != null, "a Line up key")
+	if lu != null:
+		ShotHelper.press(lu)
+		await ShotHelper.wait(tree, 0.5)
+		for d in ["right", "right", "up", "in"]:
+			var nk = meta_of.call("photo_nudge", d)
+			if nk != null:
+				nk.on_step.call()
+		await ShotHelper.frames(tree, 2)
+		await ShotHelper.snap(tree, "j_body_lineup")
+		var sv = meta_of.call("photo_lineup_save", null)
+		if sv != null:
+			ShotHelper.press(sv)
+		await ShotHelper.wait(tree, 0.5)
+	var now_pid = PhotoPick.photo_of(PhotoPick.resolve(PhotoPick.with_angle(App.body(), "front"), PhotoCompare.then_id, PhotoCompare.now_id).now, "front")
+	check(not PhotoPick.is_plain(PhotoStore.align_of(now_pid)), "the line-up is saved for the NOW photo (%s)" % str(PhotoStore.aligns()))
+	var save = meta_of.call("photo_save", null)
+	if save != null:
+		ShotHelper.press(save)
+		await ShotHelper.wait(tree, 1.2)
+	check(PhotoCompare.last_saved != "" and FileAccess.file_exists(PhotoCompare.last_saved), "Save picture writes the before / after PNG (%s)" % PhotoCompare.last_saved)
+	if PhotoCompare.last_saved != "" and FileAccess.file_exists(PhotoCompare.last_saved):
+		var shot_dir = OS.get_environment("TINY_TITAN_SHOTS")
+		if shot_dir != "":
+			DirAccess.copy_absolute(PhotoCompare.last_saved, shot_dir.path_join("j_body_saved_picture.png"))
 	ShotHelper.press(ShotHelper.find_button(main, "Side"))
 	await ShotHelper.frames(tree, 3)
-	sel = _find(func(n): return n is OptionButton)
-	ShotHelper.reveal(sel)
-	await ShotHelper.frames(tree, 2)
 	await ShotHelper.snap(tree, "j_body_compare_side")
 	ShotHelper.press(ShotHelper.find_button(main, "Back"))
 	await ShotHelper.frames(tree, 3)
@@ -164,11 +230,12 @@ func run(m: Node, t: SceneTree) -> void:
 	# Open a photo in the viewer.
 	ShotHelper.press(ShotHelper.find_button(main, "Front"))
 	await ShotHelper.frames(tree, 3)
-	var thumb = _find(func(n): return n.get_script() != null and n.get("photo_id") != null and n.get("tex") != null)
+	var thumb = _find(func(n): return n is PhotoFrame and n.photo_id != null and n.tex != null and n.on_click.is_valid())
 	ShotHelper.reveal(thumb)
 	await ShotHelper.frames(tree, 2)
 	await ShotHelper.click(tree, thumb)
 	await ShotHelper.wait(tree, 0.4)
+	check(meta_of.call("photo_viewer_caption", null) != null or _find(func(n): return n.has_meta("photo_viewer_caption")) != null, "the viewer opens with its caption")
 	await ShotHelper.snap(tree, "j_body_viewer")
 	for n in ShotHelper.walk(tree.root):
 		if n is Sheet:

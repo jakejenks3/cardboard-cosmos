@@ -157,7 +157,10 @@ func build(parent: Control) -> void:
 	# dark planks, its edge lost; the photo tiles sat loose on the wood).
 	var shown = Kit.label("%d/3" % photos.size(), 12, Pal.TEXT, true)
 	var pics = Kit.section("body_photos", "PROGRESS PHOTOS", "camera", Pal.SECOND, shown, Callable(), 8, 10)
-	pics.tooltip_text = "Same spot, same light, same time of day. Photos stay on this computer."
+	# (said in words: a phone shows no tooltips; 2026-11-29)
+	var tips = Kit.para("Same spot, same light, same time of day, so the photos can be compared. They stay on this device.", 12, Pal.MUTED)
+	tips.set_meta("photo_tips", true)
+	pics.add(tips)
 	var slots = Kit.hbox(8)
 	for a in TT.PHOTO_ANGLES:
 		slots.add_child(_photo_slot(a))
@@ -179,7 +182,8 @@ func _photo_slot(angle: String) -> Control:
 	var v = Kit.vbox(4)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var id = photos.get(angle)
-	var tex = App.photo_texture(id) if id != null else null
+	# (a small picture: a tile never holds the full photo; app/photo_store.gd)
+	var tex = PhotoStore.thumb(id, PhotoStore.TILE_SIDE) if id != null else null
 	var c = Kit.card(4, pick_photo.bind(angle), 0)
 	c.custom_minimum_size = Vector2(0, 112)
 	c.tooltip_text = "%s photo (%s)" % [TT.PHOTO_ANGLE_NAMES[angle], ANGLE_HINT[angle].to_lower()]
@@ -224,6 +228,24 @@ func _photo_slot(angle: String) -> Control:
 	if tex != null:
 		foot.add_child(LogWidgets.quiet_icon("trash", clear_photo.bind(angle), "Remove photo", 24))
 	v.add_child(foot)
+	# How to stand, in words; and for an empty tile the last photo of this angle, small, to match it.
+	var hint = Kit.clip(ANGLE_HINT[angle], 11, Pal.MUTED)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(hint)
+	if tex == null:
+		var last = PhotoPick.last_of(App.body(), angle, date, editing.id if editing != null else null)
+		if not last.is_empty():
+			var ref = Kit.hbox(4)
+			ref.set_meta("photo_ref", str(last.id))
+			var mini = PhotoFrame.make(str(last.id), Callable(), PhotoStore.ROW_SIDE)
+			mini.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			mini.custom_minimum_size = Vector2(27, 36)
+			mini.keep_ratio = false
+			ref.add_child(mini)
+			var lw = Kit.clip("last: %s" % Dates.format_date(str(last.date), {"month": "short", "day": "numeric"}), 11, Pal.MUTED)
+			lw.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			ref.add_child(Kit.vcenter(lw))
+			v.add_child(ref)
 	return v
 
 

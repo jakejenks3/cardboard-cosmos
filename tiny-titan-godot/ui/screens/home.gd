@@ -136,6 +136,12 @@ func _notices() -> VBoxContainer:
 	# The phone app: time to make a backup file (the only copy elsewhere).
 	if OS.has_feature("web") and App.backup_due():
 		notes.add_child(Kit.notice("chest", "Back up your log", "Last backup: %s" % App.backup_age_text(), Pal.ACCENT2, Kit.button("Back up", "good", SettingsPanel.pick_export, "sm")))
+	# Progress photos four weeks old or more: time for new ones (PhotoPick.reminder; 2026-11-29).
+	var pr = PhotoPick.reminder(App.body(), App.today)
+	if bool(pr.due):
+		var pn = Kit.notice("camera", str(pr.title), str(pr.words), Pal.SECOND, Kit.button("Check in", "good", func(): App.open_log("body"), "sm"), func(): App.open_log("body"))
+		pn.set_meta("photo_reminder", int(pr.days))
+		notes.add_child(pn)
 	# A finished week or month has a recap waiting.
 	var ready = _recap_ready()
 	if ready != null:

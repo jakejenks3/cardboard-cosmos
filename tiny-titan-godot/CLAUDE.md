@@ -1268,10 +1268,37 @@ is the Windows handoff.
   hard to tell when one stops and another starts"): `TodayView._lift_row(..., num)` is a framed paper card
   (`Kit.card` + `accent`: its muscle's colour, green once done; it was a flat slip) with its number on a plate in
   that colour (meta `today_num`), and a little air between two lifts (`Kit.gap(4)`).
-- Overnight 2026-11-28/29: helper workflows (a photo build, design reviews, code reviews) ran into the 5-hour limit
-  and took the weekly allowance from 51% to 97%. The photo updates were NOT built (four unfinished helper files are
-  parked in the session scratchpad, not in the project); QOL proposals for today / workout / missions / challenges
-  were gathered but not built. Do not start agent fan-outs for this user unless they ask for one in so many words.
+- PROGRESS PHOTOS, compared (2026-11-29; the user picked all of a list: "overlays and stuff to help see difference").
+  - `game/photo_pick.gd` (`PhotoPick`, pure): check-ins with a photo of an angle (`with_angle`), the pair (`resolve`,
+    `step`), QUICK picks (First vs latest, 4 weeks, 12 weeks, Same weight: `quick`, `quick_options`, `quick_id`), the
+    caption (`caption`: apart, weights and change, body fat), the photo-day reminder (`reminder`: 28 days or more since
+    the last photos), the last photo of an angle (`last_of`), the LINE-UP transform {x, y, zoom} (`clean_align`,
+    `nudge`, `align_words`, `with_align`, `dest_rect`: the one place that says where a photo is drawn in its frame).
+  - `app/photo_store.gd` (`PhotoStore`): SMALL PICTURES for lists (`thumb(id, side)`: made once from the full photo,
+    kept as `<data>/thumbs/<id>_<side>.jpg`, NOT the photos folder, so backups, sync and `_prune_photos` never see them;
+    `prune_once` drops those of photos that are gone), a few FULL ones (`full`), and `settings.photoAlign` =
+    {photo id: {x, y, zoom}} (`aligns`, `align_of`, `set_aligns`: drops photos the log no longer names).
+  - `ui/widgets/photo_frame.gd` (`PhotoFrame`): a photo in a 3:4 frame drawn with its transform, an optional second
+    photo over it (`set_over`, `set_over_alpha`), guides; a small one is made when it comes on screen; a tap acts on
+    the LIFT (a scroll that starts on a photo no longer opens it). `ui/widgets/repeat_key.gd` (`RepeatKey`): a key
+    that steps on a tap and repeats while held (the Stepper's touch rules).
+  - `ui/screens/photo_compare.gd` (`PhotoCompare`, static state kept while the game runs: angle, dates, view, fade):
+    Journey -> Body's THEN & NOW. Angle chips, quick picks (meta `photo_quick`), views Side by side | Overlay |
+    Flip-book (meta `photo_view`); each date with previous / next keys (meta `photo_step` = "then:-1") and a tap for the
+    list; Overlay: THEN under, NOW faded in by keys THEN / 25 / 50 / 75 / NOW (meta `photo_fade`; the box refills in
+    place) and "Hold to flip" (button_down / up, meta `photo_flip_hold`); Flip-book: every photo of the angle, Play /
+    Pause at 0.7 s, previous / next (`FlipPlayer`, meta `photo_flip_words`); the caption (meta `photo_caption`); Line up
+    (meta `photo_lineup`): a sheet moving the NOW (or THEN) photo over a 45% ghost of the other with nudge keys (meta
+    `photo_nudge` = left | right | up | down | in | out | reset), saved (meta `photo_lineup_save`); Save picture (meta
+    `photo_save`): the pair lined up with dates, weights and the change, rendered off screen to a PNG in
+    `App.recap_dir()` (`last_saved`), the share sheet on the phone. The viewer has a caption and previous / next.
+  - The body check-in form says the advice in words (meta `photo_tips`), how to stand under each tile, and for an
+    empty tile the last photo of that angle, small (meta `photo_ref`). The Hero tab's notices: "4 weeks since your last
+    photos" with Check in (meta `photo_reminder`).
+  - Tests: `tests/photo_pick_test.gd`; the journey walkthrough drives every view, the line-up and the saved picture.
+    Not tried on an iPhone.
+- Overnight 2026-11-28/29: helper workflows ran into the 5-hour limit and took the weekly allowance from 51% to 97% while
+  building little. Do not start agent fan-outs for this user unless they ask for one in so many words.
 - A `*_local*` file is never in a build (2026-11-28: the owner's one-off book repair, app/fixes_local.gd, had been
   shipping in the public pack and would have given a newcomer their eight books): `export_presets.cfg` leaves
   `*_local*` out and `build_web.check_pack` stops a build whose pack holds one. `App._local_fixes` finds no file and
@@ -2700,6 +2727,7 @@ godot --headless --path . --script res://tests/pairs_test.gd
 godot --headless --path . --script res://tests/body_load_test.gd
 godot --headless --path . --script res://tests/steps_test.gd
 godot --headless --path . --script res://tests/optional_test.gd
+godot --headless --path . --script res://tests/photo_pick_test.gd
 godot --headless --path . --script res://tests/rpg_shell_test.gd
 godot --headless --path . --script res://tests/rpg_stats_test.gd
 godot --headless --path . --script res://tests/rpg_boosts_test.gd
