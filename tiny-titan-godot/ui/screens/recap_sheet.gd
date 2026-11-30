@@ -227,12 +227,11 @@ static func poster(r: Dictionary) -> Control:
 	card.add(hero_row)
 
 	# --- number tiles -----------------------------------------------------------------
-	var hours = float(r.durationSec) / 3600.0
-	var time_text = ("%dH" % int(floor(hours))) if hours >= 1.0 else ("%dM" % TTUtil.jsround(float(r.durationSec) / 60.0))
+	# (no time trained: NO TIME IN THE APP, 2026-11-30; the XP of the week or month instead)
 	var tiles = Kit.grid(3, 6)
 	tiles.add_child(_tile(str(int(r.sessions)), "SESSIONS", Pal.TEXT))
 	tiles.add_child(_tile(str(int(r.activeDays)), "DAYS", Pal.TEXT))
-	tiles.add_child(_tile(time_text, "TRAINED", Pal.TEXT))
+	tiles.add_child(_tile(Charts.fmt_k(float(r.get("xp", 0))) if int(r.get("xp", 0)) >= 10000 else Xp.fmt_int(int(r.get("xp", 0))), "XP", Pal.ACCENT))
 	var extra = []
 	if float(r.liftKg) > 0.0:
 		var big = JourneyScreen.split_unit(Fmt.fmt_big_kg(r.liftKg, wu))

@@ -56,8 +56,8 @@ var _area = null
 var _shown_names: Array = []
 var _add_btn: Button = null
 var _building: bool = false
-## When the first set of this workout was ticked (unix seconds; 0 = none yet): the workout's time is taken from
-## it when no time is typed (LogSessionForm.auto_duration). Kept in the draft.
+## When the first set of this workout was ticked (unix seconds; 0 = none yet). Kept in the draft. (It timed the
+## workout until 2026-11-30; nothing reads it as a time now: NO TIME IN THE APP.)
 var started: float = 0.0
 var _plates: Array = []  # [exercise] -> Label: what goes on the bar (barbell lifts)
 ## The superset label of each exercise ("A1", "A2", "B1"... or ""), worked out on every build.

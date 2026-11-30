@@ -9,7 +9,6 @@ extends RefCounted
 ## The draft lives here, so the screen can rebuild its controls at any time
 ## without losing what was typed.
 
-const DURATION_CHIPS = [30, 45, 60, 90]
 ## Flash is the gold result (a palette colour, so it follows a restyle).
 static func flash_color() -> Color:
 	return Pal.ACCENT
@@ -274,9 +273,8 @@ func draft() -> Dictionary:
 		s["title"] = title.strip_edges()
 	if notes.strip_edges() != "":
 		s["notes"] = notes.strip_edges()
+	# (a time typed for a run, a ride or a walk; a lift or climb logged before keeps the time it has, unseen)
 	var sec = duration_sec()
-	if sec <= 0 and discipline == "lift":
-		sec = auto_duration()
 	if sec > 0:
 		s["durationSec"] = sec
 	if editing != null:
@@ -344,47 +342,35 @@ func build(parent: Control) -> void:
 	# (2026-11-27 review: the date, the time and the quick picks floated on the bare planks) They are rows
 	# of the head's wooden board now (LogWidgets.topbar), as in the mock-up: the day in gold, the timer at
 	# its right, the picks under them.
+	# NO TIME FOR LIFTS AND CLIMBS (2026-11-30, the user: "I've asked multiple times to take all the time out of the
+	# app, no timing lifts, sessions, having it on recaps etc"): no time boxes, no quick picks, no timer. A run, a
+	# ride or a walk keeps its own total time (its pace and best splits are made from it).
 	var cardio = discipline != "lift" and discipline != "climb"
 	var top = Kit.hbox(6)
 	top.add_child(LogWidgets.date_field(date, _set_date))
-	var eh: LineEdit
-	var em: LineEdit
-	var es: LineEdit
+	_time_row = null
+	var eh: LineEdit = null
+	var em: LineEdit = null
+	var es: LineEdit = null
 	if cardio:
 		eh = LogWidgets.big_input(dh, "0", "dur.h", 54, 20)
 		em = LogWidgets.big_input(dm, "00", "dur.m", 54, 20)
 		es = LogWidgets.big_input(ds, "00", "dur.s", 54, 20)
-	else:
-		eh = LogWidgets.num_input(dh, "0", "dur.h", 34)
-		em = LogWidgets.num_input(dm, "00" if discipline == "lift" and editing == null else "45", "dur.m", 38)
-		es = LogWidgets.num_input(ds, "00", "dur.s", 38)
-	eh.tooltip_text = "Hours"
-	em.tooltip_text = "Minutes"
-	es.tooltip_text = "Seconds"
-	eh.text_changed.connect(func(t): _set_dur("h", t))
-	em.text_changed.connect(func(t): _set_dur("m", t))
-	es.text_changed.connect(func(t): _set_dur("s", t))
-	_time_row = null
-	if cardio:
+		eh.tooltip_text = "Hours"
+		em.tooltip_text = "Minutes"
+		es.tooltip_text = "Seconds"
+		eh.text_changed.connect(func(t): _set_dur("h", t))
+		em.text_changed.connect(func(t): _set_dur("m", t))
+		es.text_changed.connect(func(t): _set_dur("s", t))
 		_time_row = Kit.hbox(4)
 		_time_row.set_meta("time_row", true)
 		Kit.add(_time_row, [eh, LogWidgets.unit_chip("h"), Kit.gap(2), em, LogWidgets.unit_chip("min"), Kit.gap(2), es, LogWidgets.unit_chip("sec")])
-	else:
-		top.add_child(Kit.spacer())
-		var dur_row = Kit.hbox(2)
-		dur_row.tooltip_text = "Duration h : m : s"
-		dur_row.add_child(Kit.vcenter(Icons.rect("stopwatch", 20)))
-		dur_row.add_child(Kit.gap(2))
-		Kit.add(dur_row, [eh, Kit.vcenter(Kit.label(":", 14, Pal.CREAM, true)), em, Kit.vcenter(Kit.label(":", 14, Pal.CREAM, true)), es])
-		top.add_child(Kit.vcenter(dur_row))
 	var under = [top]
 	_pace_slot = null
 	# Quick duration picks for gym-style sessions (cardio durations are exact, so typed).
 	# One line only: picks that do not fit the width are left out.
+	# (no time picks: see NO TIME above)
 	_chip_row = null
-	if discipline == "lift" or discipline == "climb":
-		_chip_row = Kit.hbox(4)
-		under.append(_chip_row)
 	# A lift workout's exercises done (locked in), under the day and the time: filled once the lift part is built
 	# (it takes in the lifts sent over from the plan), hidden while there is nothing to count.
 	var progress_slot = null
@@ -525,76 +511,10 @@ func _invalid_hint() -> String:
 	return "Enter a distance"
 
 
-## A new lift workout of today with no time typed is timed by itself (auto_duration, from the first tick):
-## the row says so, and the quick picks wait behind "Set time" (2026-11-27: a row of five time keys the
-## player no longer needs on every workout).
-var _show_picks: bool = false
-
-func _times_itself() -> bool:
-	return discipline == "lift" and editing == null and date == App.today and duration_sec() <= 0 and not _show_picks
-
-
-func _time_note() -> String:
-	if lift != null and lift.started > 0.0:
-		var mins = int((Time.get_unix_time_from_system() - lift.started) / 60.0)
-		return "Timing: %s since your first tick" % ("under a minute" if mins < 1 else Fmt.fmt_duration_short(mins * 60))
-	return "Time counts from your first ticked set"
-
-
-func _pick_times() -> void:
-	Sfx.tick()
-	_show_picks = true
-	screen.rebuild()
-
-
+## (No time picks and no timer for a lift or a climb since 2026-11-30: NO TIME IN THE APP. A run's, a ride's or
+## a walk's time is typed in its own card.)
 func _fill_duration_chips() -> void:
-	if _chip_row == null or not is_instance_valid(_chip_row):
-		return
-	Kit.clear(_chip_row)
-	if _times_itself():
-		_chip_row.add_child(Kit.vcenter(Icons.rect("stopwatch", 16)))
-		# (on the head's wooden board: cream words)
-		var tl = Kit.clip(_time_note(), 12, Pal.CREAM, true)
-		tl.set_meta("time_note", true)
-		_chip_row.add_child(Kit.vcenter(tl))
-		var st = LogWidgets.mini_chip("Set time", false, _pick_times, Pal.disc(discipline), 8)
-		st.tooltip_text = "Type the time or pick one"
-		st.set_meta("set_time", true)
-		_chip_row.add_child(Kit.vcenter(st))
-		return
-	var last_min = 0
-	if last_same != null and last_same.get("durationSec") != null and int(last_same.durationSec) > 0:
-		last_min = TTUtil.jsround(float(last_same.durationSec) / 60.0)
-	var mins = []
-	if last_min > 0:
-		mins.append(last_min)
-	for m in DURATION_CHIPS:
-		if not mins.has(m):
-			mins.append(m)
-	var cur = duration_sec()
-	var cur_min = TTUtil.jsround(cur / 60.0) if cur > 0 else -1
-	var avail = 370.0
-	if is_instance_valid(screen) and screen.size.x > 100.0:
-		# (the row is inside the head's board: its frame and padding take about 30 px)
-		avail = screen.size.x - 32.0
-	var used = 0.0
-	for m in mins:
-		var label = Fmt.fmt_duration_short(m * 60)
-		if m == last_min:
-			label += " · last"
-		var w = LogWidgets.mini_chip_width(label, 8) + 4
-		if used + w > avail:
-			continue
-		used += w
-		var chip = LogWidgets.mini_chip(label, m == cur_min, _quick_duration.bind(m), Pal.disc(discipline), 8)
-		chip.tooltip_text = "Set the duration to %s" % Fmt.fmt_duration_short(m * 60)
-		_chip_row.add_child(chip)
-
-
-func _quick_duration(m: int) -> void:
-	Sfx.tick()
-	set_duration(m * 60)
-	screen.rebuild()
+	pass
 
 
 func set_duration(sec: int) -> void:
@@ -1344,18 +1264,6 @@ func save() -> void:
 func _save_planned() -> void:
 	_planned_ok = true
 	save()
-
-
-## The workout's time when none is typed: from the first ticked set until now, for a new workout of today
-## (between AUTO_MIN and AUTO_MAX; else 0).
-const AUTO_MIN = 5 * 60
-const AUTO_MAX = 5 * 3600
-
-func auto_duration() -> int:
-	if editing != null or discipline != "lift" or lift == null or lift.started <= 0.0 or date != App.today:
-		return 0
-	var sec = int(Time.get_unix_time_from_system() - lift.started)
-	return sec if sec >= AUTO_MIN and sec <= AUTO_MAX else 0
 
 
 func _ask_unticked(n: int) -> void:

@@ -233,16 +233,8 @@ static func text(saved: Dictionary, today: String) -> String:
 	var split = str(settings.get("split", "auto"))
 	var cycle = Missions.split_cycle(split)
 	var lift_line = "- Lifting: %s sessions a week (%d in the last 7 days)" % [per_week.call(f.count.get("lift", 0)), int(f.count7.get("lift", 0))]
-	var lift_secs = 0
-	var lift_timed = 0
-	for s in f.sessions:
-		if str(s.get("discipline", "")) == "lift" and str(s.date) >= str(f.from) and int(s.get("durationSec", 0)) > 0:
-			lift_secs += int(s.durationSec)
-			lift_timed += 1
-	# A time is only said when most sessions have one (it is rarely logged).
-	var untimed = lift_timed * 2 < int(f.count.get("lift", 0))
-	if lift_timed > 0 and not untimed:
-		lift_line += ", about %s each" % Fmt.fmt_duration_short(lift_secs / float(lift_timed))
+	# (no session lengths: NO TIME IN THE APP, 2026-11-30; a run keeps its own time and pace below)
+	var untimed = false
 	if not cycle.is_empty():
 		lift_line += ", as a %s rotation" % " / ".join(PackedStringArray(cycle))
 	L.append(lift_line + ".")
@@ -327,12 +319,7 @@ static func text(saved: Dictionary, today: String) -> String:
 		var routes = 0
 		var hangs = 0
 		var hang_sec = 0
-		var secs = 0
-		var timed = 0
 		for s in climbs:
-			if int(s.get("durationSec", 0)) > 0:
-				secs += int(s.durationSec)
-				timed += 1
 			for c in s.get("climbs", []):
 				var n = maxi(1, int(c.get("count", 1)))
 				var res = str(c.get("result", "attempt"))
@@ -354,10 +341,6 @@ static func text(saved: Dictionary, today: String) -> String:
 				hang_sec += n * int(h.get("sec", 0))
 		var tries = int(tally.flash) + int(tally.send) + int(tally.attempt)
 		var line = "- %d sessions, %s a week" % [climbs.size(), per_week.call(f.count.get("climb", 0))]
-		if timed > 0 and timed * 2 >= climbs.size():
-			line += ", about %s each" % Fmt.fmt_duration_short(secs / float(timed))
-		else:
-			untimed = true
 		L.append(line + ".")
 		if tries > 0:
 			L.append("- A session is about %s climbs tried: %s sent first go, %s sent after tries, %s not sent." % [_n(tries / float(climbs.size())), _n(int(tally.flash) / float(climbs.size())), _n(int(tally.send) / float(climbs.size())), _n(int(tally.attempt) / float(climbs.size()))])

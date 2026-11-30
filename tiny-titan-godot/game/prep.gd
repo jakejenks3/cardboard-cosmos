@@ -226,17 +226,6 @@ static func aim_of(last: Array, step_kg: float) -> Array:
 	return clean
 
 
-## How long a workout of `sets` working sets takes, in minutes (2026-11-30): MIN_WARM to warm up, then MIN_SET a set
-## with its rest, rounded to 5; 0 for none. Said as "about 45 min" on the Today card and the prep sheet.
-const MIN_WARM = 5.0
-const MIN_SET = 2.5
-
-static func minutes(sets: int) -> int:
-	if sets <= 0:
-		return 0
-	return maxi(5, int(round((MIN_WARM + MIN_SET * float(sets)) / 5.0)) * 5)
-
-
 ## The day plan's lifts from a prep, shaped like Missions.likely_lifts' (name, why, part, kind, last, ...),
 ## each with "prep": true, "aimSets" (the prepped sets) and "ss". `before`: the sessions before the day.
 static func plan_lifts(prep, before: Array, today: String, marks: Dictionary) -> Array:

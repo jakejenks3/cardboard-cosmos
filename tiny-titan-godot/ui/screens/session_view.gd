@@ -221,9 +221,7 @@ static func lift_tiles(session: Dictionary) -> Control:
 	if float(Xp.moved_kg(st)) > 0.0:
 		var moved = JourneyScreen.split_unit(Fmt.fmt_big_kg(float(Xp.moved_kg(st)), wu))
 		items.append([str(moved[0]), "%s moved" % str(moved[1]) if str(moved[1]) != "" else "Moved"])
-	var dur = int(TTUtil.get_or(session, "durationSec", 0))
-	if dur > 0:
-		items.append([TTUtil.num_str(TTUtil.jsround(dur / 60.0)), "Minutes"])
+	# (no minutes tile: NO TIME IN THE APP, 2026-11-30)
 	var g = Kit.grid(items.size(), 6)
 	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	g.set_meta("session_tiles", items.size())
@@ -261,10 +259,7 @@ static func open(session: Dictionary) -> void:
 		tl.add_child(Kit.vcenter(Kit.tag("%d PR" % prs if prs > 1 else "PR", Pal.ACCENT, true, 10)))
 	when.add_child(tl)
 	var sub = Dates.relative_day(session.date, App.today)
-	var dur = int(TTUtil.get_or(session, "durationSec", 0))
-	if d == "lift" and dur > 0:
-		sub += " · " + Fmt.fmt_duration_short(dur)
-	elif d != "lift":
+	if d != "lift":
 		var said = Summary.summarize_session(session, App.settings())
 		if said != "":
 			sub = said
@@ -336,7 +331,7 @@ static func open(session: Dictionary) -> void:
 		xv.add_child(Kit.label("WHERE THE XP CAME FROM", 9, Pal.MUTED, true))
 		for p in xp_parts:
 			# The rules count in kg and km; the player may think in pounds and miles.
-			var label = Units.xp_label(session, Icons.strip_emoji(str(p.label)), App.settings())
+			var label = Parts.xp_label_no_time(Units.xp_label(session, Icons.strip_emoji(str(p.label)), App.settings()))
 			var xr = Kit.hbox(8)
 			xr.add_child(Kit.clip(label, 12, Pal.TEXT))
 			xr.add_child(Kit.label("+" + Xp.fmt_int(p.xp), 12, Pal.ACCENT, true))

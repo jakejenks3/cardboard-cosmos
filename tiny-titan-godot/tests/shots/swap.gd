@@ -92,9 +92,8 @@ func run(m: Node, t: SceneTree) -> void:
 		{"name": PULL, "sets": [{"reps": 10, "weightKg": 45.0}], "ss": 0}])
 	await _home()
 	check(_plan_names() == [BENCH, OHP, PULL] and _all("today_swap").size() == 3, "every lift not done has a Swap key (%d)" % _all("today_swap").size())
-	# (2026-11-30) The day's size: 4 sets prepped, about 15 minutes with rests.
-	var mins = _one("today_minutes")
-	check(mins != null and int(mins.get_meta("today_minutes")) == Prep.minutes(4) and str(mins.text).contains("~%d min" % Prep.minutes(4)), "TODAY'S WORKOUT says about how long it takes (%s)" % (str(mins.text) if mins != null else "none"))
+	# (NO TIME IN THE APP, 2026-11-30: no minutes on the Today card)
+	check(_one("today_minutes") == null and not ShotHelper.all_text(main).contains(" min"), "TODAY'S WORKOUT says nothing about time")
 	# A workout under way in the Log tab: its ticked sets show on the row.
 	App.draft_store("lift", {"day": App.today, "wu": "lb", "date": App.today, "dh": "", "dm": "", "ds": "", "title": "", "notes": "",
 		"exercises": [{"name": BENCH, "sets": [{"reps": "8", "w": "132.5", "done": true}, {"reps": "8", "w": "132.5"}]}], "climbs": [], "hangs": [], "scale": 1.0, "started": 0})
@@ -250,11 +249,7 @@ func run(m: Node, t: SceneTree) -> void:
 			await ShotHelper.wait(tree, 0.8)
 		check(PrepView._lifts.size() == 2 and str(PrepView._lifts[0].name) == ppick and str(PrepView._lifts[0].get("from", "")) == BENCH, "the prep's first lift is %s now, in the bench's place" % ppick)
 		check(Prep.lifts_of(Prep.of(App.settings(), tomorrow))[0].name == BENCH, "nothing saved until Save prep")
-		var psize = _one("prep_size", null, _sheet())
-		var n_prep = 0
-		for x in PrepView._lifts:
-			n_prep += (x.sets as Array).filter(func(one): return int(one.get("reps", 0)) > 0).size()
-		check(psize != null and int(psize.get_meta("prep_size")) == Prep.minutes(n_prep) and ShotHelper.all_text(psize).contains("%d sets" % n_prep), "the prep says its size: 2 lifts, %d sets, about %d min" % [n_prep, Prep.minutes(n_prep)])
+		check(_one("prep_size", null, _sheet()) == null, "the prep says nothing about time")
 		await ShotHelper.snap(tree, "swap_9_prep_swapped")
 		var psave = _one("prep_save", null, _sheet())
 		if psave != null:

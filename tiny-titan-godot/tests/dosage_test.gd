@@ -68,7 +68,7 @@ func _init() -> void:
 	ok(t.contains("- Lifting: 3.5 sessions a week (4 in the last 7 days), as a pull / push / legs rotation.") and t.contains("- Climbing: 1 a week (1 in the last 7 days).") and t.contains("- Days with any training: 5.5 of 7 (5 in the last 7 days)."), "the week at a glance", t)
 	ok(t.contains("- Bench Press - Barbell [chest]: 4 days; latest Nov 12: 3×5 @ 80 kg; first Nov 2: 3×5 @ 80 kg; heaviest 80 kg × 5."), "a lift's line", t)
 	ok(t.contains("PHYSICAL THERAPY AND STRETCHES") and t.contains("- Hamstring Stretch: 2 days, 1 a week; latest Nov 10: ") and t.contains("- Neck 4 Way: 2 days"), "stretches apart, as holds", t)
-	ok(t.contains("- 2 sessions, 1 a week, about 1h 30m each.") and t.contains("- Boulders by grade (sent / tried): V5 0/8, V4 2/2, V3 4/4.") and not t.contains("Roped routes by grade") and t.contains("Hardest boulder sent: V4."), "climbing: sessions, grades, the hardest send", t)
+	ok(t.contains("- 2 sessions, 1 a week.") and not t.contains("about 1h 30m each") and t.contains("- Boulders by grade (sent / tried): V5 0/8, V4 2/2, V3 4/4.") and not t.contains("Roped routes by grade") and t.contains("Hardest boulder sent: V4."), "climbing: sessions, grades, the hardest send", t)
 	ok(t.contains(" in 25:00 (5:00 /km), 40 m climbed."), "the run with its pace", t)
 	ok(t.contains("- Nov 6: Weighted vest walk, ") and t.contains(" km carrying 10 kg."), "the vest walk", t)
 	ok(t.contains("- Body weight 81 kg on Nov 13; 82 kg on Nov 1 (-1 kg over 12 days, 2 weigh-ins).") and t.contains("- Body fat 18.5% on Nov 13; 19% on Nov 1"), "the body: weight and fat, first and latest", t)

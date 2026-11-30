@@ -231,7 +231,7 @@ func _breakdown() -> String:
 		return ""
 	var bits = PackedStringArray()
 	for p in _xp_ev.parts:
-		bits.append("%s +%s" % [Units.text(Icons.strip_emoji(p.label), App.settings()), Xp.fmt_int(p.xp)])
+		bits.append("%s +%s" % [Parts.xp_label_no_time(Units.text(Icons.strip_emoji(p.label), App.settings())), Xp.fmt_int(p.xp)])
 	if int(_xp_ev.prBonus) > 0:
 		bits.append("PR bonus +%s" % Xp.fmt_int(_xp_ev.prBonus))
 	if float(_xp_ev.get("bonusPct", 0)) > 0.0:
@@ -1227,8 +1227,7 @@ func _receipt_card(ev: Dictionary) -> Control:
 	var bits = ["%d sets" % int(ev.sets)]
 	if float(ev.volKg) > 0.0:
 		bits.append("%s moved" % Fmt.fmt_weight(float(ev.volKg), App.weight_unit()))
-	if int(ev.durationSec) > 0:
-		bits.append(Fmt.fmt_duration_short(int(ev.durationSec)))
+
 	# (2026-11-27 Workshop review: beside the tag these were cut off, "2,315 kg mo…") The numbers have a line of
 	# their own under it, as wide as the card.
 	card.add(Kit.clip(" · ".join(PackedStringArray(bits)), 13, Pal.TEXT, true))

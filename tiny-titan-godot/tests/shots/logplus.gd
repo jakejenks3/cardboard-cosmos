@@ -192,9 +192,10 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	await ShotHelper.wait(tree, 1.5)
 	var saved = null
 	for s in App.sessions():
-		if str(s.discipline) == "lift" and str(s.date) == App.today and int(s.get("durationSec", 0)) >= 39 * 60:
+		if str(s.discipline) == "lift" and str(s.date) == App.today and not s.has("durationSec"):
 			saved = s
-	check(App.sessions().size() == before + 1 and saved != null, "the workout is saved with the time from the first tick (%s)" % (Fmt.fmt_duration_short(int(saved.durationSec)) if saved != null else "none"))
+	# (NO TIME IN THE APP, 2026-11-30: it used to be timed from the first tick)
+	check(App.sessions().size() == before + 1 and saved != null, "the workout is saved, with no time")
 	if saved != null:
 		var bench = null
 		var press = null

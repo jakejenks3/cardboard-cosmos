@@ -17,6 +17,14 @@ is the Windows handoff.
   everything. Logging a workout must be fast, and clicking "+ Set" or "Add" several
   times must never move the screen under the cursor.
 
+- NO TIME IN THE APP (the user, 2026-11-30, after a "~15 min" estimate was added: "I've asked multiple times to take
+  all the time out of the app, no timing lifts, sessions, having it on recaps etc"). Never build or bring back: a
+  workout timer, time boxes or quick time picks on a lift or climb, a session's minutes on its row, sheet or tiles, time
+  on the results reel, minute estimates, hours trained in Journey or a recap, session lengths in the training summary.
+  Kept on purpose: a run's, ride's or walk's own total time (pace and best splits come from it; asked for on 2026-11-26).
+  The rules still pay 2 XP a minute for a session that HAS a time (parity-locked); the XP list says "The session" for
+  that line (`Parts.xp_label_no_time`). Times already logged stay in the save, unseen.
+
 ## What exists (all working as of the handoff)
 
 - `game/`    Rules engine: XP, levels, PRs, 24-boss campaign, 187 trophies, 124 items,
@@ -1359,7 +1367,7 @@ is the Windows handoff.
 - Workout updates (2026-11-30, the user: "Think of and implement a few updates for workout section including prep,
   logging, hero tab"; a Realm card for stats a workout raised was started and dropped on the user's word, "No realm stat
   more"):
-  - How long the day takes: `Prep.minutes(sets)` = 5 to warm up + 2.5 a set with its rest, to 5 minutes. The Today card's
+  - (REMOVED the same day, see NO TIME IN THE APP at the top) How long the day takes: `Prep.minutes(sets)` = 5 to warm up + 2.5 a set with its rest, to 5 minutes. The Today card's
     TODAY'S WORKOUT head says "0 of 4 done · ~45 min" ("~25 min left" once a lift is done; meta `today_minutes`, sets from
     `TodayView.sets_planned`: the prepped sets, an extra lift's dose, else last time's count). The prep sheet ends in
     "4 lifts · 14 sets · about 40 min with rests" (meta `prep_size`).
@@ -2326,7 +2334,7 @@ is the Windows handoff.
     unticked in lifts that were being ticked (`LogSessionForm._ask_unticked`, metas `unticked_sheet`,
     `unticked_key` all | only). The badge slot beside a set is in a clipping Control that asks for no width:
     a set row can no longer widen the page.
-  - Workout length: with no time typed, a new lift workout of today gets the time from its first tick to now
+  - (REMOVED 2026-11-30: NO TIME IN THE APP) Workout length: with no time typed, a new lift workout of today gets the time from its first tick to now
     (`LogSessionForm.auto_duration`, 5 min to 5 h), in `draft()`, so the XP preview has it too.
   - The aim on a card (`_aim_of`, meta `aim_line`) with a Fill key (`fill_aim`, meta `fill_aim`): `App.aim_for(name,
     both)` = the day's plan's aim when the lift (or a way of a planned lift) is planned, else one step past its
@@ -2399,7 +2407,7 @@ is the Windows handoff.
     best as a gold word (`best_tag`), the sets (`last_line`), a line, AIM (`aim_line`) and Fill (`fill_aim`).
   - A ticked set's row sits on a green wash (`_set_bg`, meta `set_row_done`; no margins, so a tick never changes
     the row's size).
-  - The time: a new lift workout of today with no time typed says "Time counts from your first ticked set" /
+  - (REMOVED 2026-11-30: NO TIME IN THE APP) The time: a new lift workout of today with no time typed says "Time counts from your first ticked set" /
     "Timing: 12 min since your first tick" (`LogSessionForm._times_itself`, `_time_note`, meta `time_note`) and
     keeps the quick picks behind "Set time" (meta `set_time`, `_show_picks`). The minutes box's placeholder is
     "00" there (it said 45).

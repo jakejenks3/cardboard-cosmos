@@ -85,7 +85,8 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	check(main._screen._find_fkey(main._screen, "ex0.name") == null, "and no name box while it is not renamed")
 	var ref = _one("ref_block")
 	check(ref != null and _one("last_line", null, ref) != null and _one("aim_line", null, ref) != null and _one("fill_aim", null, ref) != null, "last time and the aim share one box, with Fill")
-	check(_one("time_note") != null and _one("set_time") != null, "a new workout of today says it times itself, with a Set time key")
+	# (NO TIME IN THE APP, 2026-11-30: no timer, no time keys, no time boxes on a lift workout)
+	check(_one("time_note") == null and _one("set_time") == null and main._screen._find_fkey(main._screen, "dur.m") == null, "no timer and no time boxes on a lift workout")
 	var plan = _one("plan_card")
 	if plan != null:
 		var heads = _all("plan_done_head", plan)
@@ -107,12 +108,8 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	check(green != null and _all("set_row_done").filter(func(n): return bool(n.get_meta("set_row_done"))).size() == 1, "a ticked set's row turns green")
 	var t00b = _one("set_tick", "0:0")
 	check(t00b != null and t00b.get_global_rect().get_center().distance_to(at) < 3.0, "and the tick stays where it was")
-	check(_one("time_note") != null and str(_one("time_note").text).contains("since your first tick"), "the time line now counts from the first tick (%s)" % (str(_one("time_note").text) if _one("time_note") != null else "none"))
+	check(_one("time_note") == null, "a tick starts no clock")
 	await ShotHelper.snap(tree, "tidy_2_ticked")
-
-	# Set time shows the picks
-	await _press(_one("set_time"))
-	check(_one("set_time") == null and _one("time_note") == null, "Set time brings back the time picks")
 
 	# the title renames
 	await _press(_one("name_title", "Bench Press - Barbell"))

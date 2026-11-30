@@ -171,19 +171,8 @@ static func _lifts_head(c: Card, plan: Dictionary, lifts: Array, shared: String)
 	# (the lifts the day asks for: an optional one is not counted)
 	var asked = lifts.filter(func(l): return not Missions.is_optional(l))
 	var n_done = asked.filter(func(l): return _done_name(l, plan) != "").size()
-	# (2026-11-30) and about how long what is left will take (Prep.minutes): "0 of 4 done · ~45 min"
-	var sets_left = 0
-	for l in asked:
-		if _done_name(l, plan) == "":
-			sets_left += sets_planned(l)
-	var mins = Prep.minutes(sets_left)
-	var count_words = "%d of %d done" % [n_done, asked.size()]
-	if mins > 0:
-		count_words += " · ~%d min%s" % [mins, " left" if n_done > 0 else ""]
-	var count = Kit.label(count_words, 11, Pal.GOOD if n_done > 0 else Pal.MUTED, true)
-	count.set_meta("today_minutes", mins)
-	count.mouse_filter = Control.MOUSE_FILTER_PASS
-	count.tooltip_text = "%d sets to go: about %d minutes with rests" % [sets_left, mins] if mins > 0 else "Every lift of the day is done"
+	# (no time: the user does not want workout time anywhere, 2026-11-30; a "~45 min" estimate was here for a day)
+	var count = Kit.label("%d of %d done" % [n_done, asked.size()], 11, Pal.GOOD if n_done > 0 else Pal.MUTED, true)
 	if prepped:
 		c.add(Kit.sub_head("YOUR PREP FOR TODAY", Pal.LIFT, count, "The lifts, ways and sets you prepped for today"))
 	else:
@@ -299,24 +288,6 @@ static func _under_way(l: Dictionary, main: Dictionary, ways: Array) -> Dictiona
 		if ticked > 0:
 			return {"ticked": ticked, "total": sets.size()}
 	return {}
-
-
-## The working sets a planned lift asks for: its prepped sets, an extra lift's dose, else as many as last time
-## (Prep.START_SETS for a lift never done).
-static func sets_planned(l: Dictionary) -> int:
-	if l.get("aimSets") is Array:
-		var n = LiftTrend.real_sets(l.aimSets).size()
-		return n if n > 0 else (l.aimSets as Array).size()
-	var dose = l.get("dose")
-	if dose is Dictionary and int(dose.get("sets", 0)) > 0:
-		return int(dose.sets)
-	var opts = l.get("options", [])
-	var main = opts[0] if (opts is Array and not opts.is_empty()) else {}
-	if bool(main.get("new", false)):
-		return Prep.START_SETS
-	var last = main.get("last", l.get("last", {}).get("sets", []) if l.get("last") is Dictionary else [])
-	var n2 = LiftTrend.real_sets(last).size() if last is Array else 0
-	return n2 if n2 > 0 else Prep.START_SETS
 
 
 ## A row's ways: the lift as the day does it first, then its other ways (Missions.options_for), each once.

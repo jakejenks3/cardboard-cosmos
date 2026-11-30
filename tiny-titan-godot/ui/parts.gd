@@ -520,10 +520,17 @@ static func session_numbers(session: Dictionary) -> String:
 		parts.append(Fmt.fmt_big_kg(float(Xp.moved_kg(st)), App.weight_unit()))
 	if int(st.bwReps) != 0:
 		parts.append("%s BW reps" % TTUtil.num_str(st.bwReps))
-	var dur = int(TTUtil.get_or(session, "durationSec", 0))
-	if dur > 0:
-		parts.append(Fmt.fmt_duration_short(dur))
+	# (no time on a workout's row: NO TIME IN THE APP, 2026-11-30)
 	return " · ".join(PackedStringArray(parts))
+
+
+## An XP line of the rules that is the session's length ("45 min"): said without the time (NO TIME IN THE APP);
+## any other line as it is.
+static func xp_label_no_time(label: String) -> String:
+	var l = label.strip_edges()
+	if l.ends_with(" min") and l.trim_suffix(" min").is_valid_int():
+		return "The session"
+	return label
 
 
 ## "PULL", "PUSH", "LEGS"... for a lift session when the player has a training split; else "".

@@ -214,18 +214,6 @@ static func _fill() -> void:
 	if _lifts.is_empty():
 		sh.box.add_child(Kit.para("No lifts yet. Add the ones you'll do below.", 13, Pal.MUTED))
 	sh.box.add_child(_add_card())
-	# (2026-11-30) The size of the day as prepped: its lifts, its sets, about how long (Prep.minutes).
-	if not _lifts.is_empty():
-		var n_sets = 0
-		for x in _lifts:
-			n_sets += (x.sets as Array).filter(func(one): return int(one.get("reps", 0)) > 0).size()
-		var size_line = Kit.hbox(6)
-		size_line.add_child(Kit.vcenter(Icons.rect("clock", 16)))
-		var sl = Kit.clip("%d lift%s · %d set%s · about %d min with rests" % [_lifts.size(), "" if _lifts.size() == 1 else "s", n_sets, "" if n_sets == 1 else "s", Prep.minutes(n_sets)], 12, Pal.TEXT, true)
-		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		size_line.add_child(Kit.vcenter(sl))
-		size_line.set_meta("prep_size", Prep.minutes(n_sets))
-		sh.box.add_child(size_line)
 	var keys = Kit.hbox(8)
 	var save = Kit.button("Save prep", "primary", _save, "lg", "check")
 	save.size_flags_horizontal = Control.SIZE_EXPAND_FILL

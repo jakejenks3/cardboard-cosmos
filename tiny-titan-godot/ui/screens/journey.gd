@@ -445,8 +445,8 @@ func _build_stats() -> void:
 	add_child(dc)
 
 	# --- totals as big-number tiles ---------------------------------------------
-	var hours = float(t.durationSec) / 3600.0
-	var time_text = ("%dH" % int(floor(hours))) if hours >= 1.0 else ("%dM" % TTUtil.jsround(float(t.durationSec) / 60.0))
+	# (no hours trained: NO TIME IN THE APP, 2026-11-30; the weight lifted in all instead)
+	var lifted = split_unit(Fmt.fmt_big_kg(float(t.get("liftVolumeKg", 0.0)), App.weight_unit()))
 	var xp_text = Charts.fmt_k(float(s.xp.hero)) if int(s.xp.hero) >= 10000 else Xp.fmt_int(s.xp.hero)
 	var totals = [
 		["log", Xp.fmt_int(t.sessions), "Sessions", Pal.TEXT, ""],
@@ -454,7 +454,7 @@ func _build_stats() -> void:
 		["star", xp_text, "XP", Pal.ACCENT, Xp.fmt_int(s.xp.hero) + " XP in all"],
 		["flame", "%dW" % int(s.streak.best), "Best streak", Pal.ACCENT2, "Longest streak of weeks hitting your goal"],
 		["trophy", str(s.achievements.size()), "Trophies", Pal.TEXT, ""],
-		["clock", time_text, "Trained", Pal.TEXT, Fmt.fmt_duration_short(t.durationSec) + " of training"],
+		["lift", str(lifted[0]), ("%s lifted" % str(lifted[1])) if str(lifted[1]) != "" else "Lifted", Pal.TEXT, Fmt.fmt_big_kg(float(t.get("liftVolumeKg", 0.0)), App.weight_unit()) + " lifted in all"],
 	]
 	var sc = fit_scale(totals.map(func(x): return x[1]), 100, 3)
 	var tiles = []
@@ -486,7 +486,7 @@ func _build_stats() -> void:
 	# (Not the distance ridden: cycling is kept in the Miscellaneous area. Not the
 	# damage dealt to bosses while the campaign is off the screens: FunFacts is a
 	# ported rule, so the fact is left out here.)
-	var facts = FunFacts.fun_facts(s).filter(func(f): return not str(f.detail).contains("ridden") and (Campaign.ON_SCREEN or not str(f.detail).contains("bosses")))
+	var facts = FunFacts.fun_facts(s).filter(func(f): return not str(f.detail).contains("ridden") and not str(f.detail).contains(" hours") and (Campaign.ON_SCREEN or not str(f.detail).contains("bosses")))
 	if not facts.is_empty():
 		# (a window of its own, 2026-11-27: the tiles sat loose on the planks under a bare heading)
 		var psec = Kit.section("perspective", "IN PERSPECTIVE", "globe", Pal.BORDER, null, Callable(), 8, 10)
@@ -639,8 +639,7 @@ func _misc_card(kind: String, mt: Dictionary, du: String) -> Card:
 	var chips = []
 	if float(mt.heaviestKg) > 0.0:
 		chips.append(value_chip("Heaviest %s" % str(m.loadName).to_lower(), Fmt.fmt_weight(float(mt.heaviestKg), App.weight_unit()), Pal.MISC))
-	if int(mt.durationSec) > 0:
-		chips.append(value_chip("Time", Fmt.fmt_duration_short(float(mt.durationSec)), Pal.MISC))
+
 	if float(mt.elevationM) >= 0.5:
 		chips.append(value_chip("Climbed", Fmt.fmt_elevation(float(mt.elevationM), du), Pal.MISC))
 	chips.append(value_chip("XP earned", Xp.fmt_int(int(mt.xp)), Pal.MISC, "Hero XP from this activity"))
