@@ -26,6 +26,7 @@ sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish
   fresh start with the old progress archived (CLAUDE.md "THE SECOND SEASON"). Ask the user how the first region
   or two feel on the phone; tune REF_STAT if region 3 or 4 is a wall or a walk.
 - [x] 2026-11-30: workout minutes on the Today card and the prep sheet, UNDER WAY on Today rows, the full swap list in the Log tab's More sheet.
+- [x] 2026-11-30: the daily deck: named challenge shapes (Tonnage Quest, Encore, Last Stand, Summit, Prove It, Rep Bank) beside a record. Ask the user how they feel in the gym; more shapes are one row each in Challenges.
 
 ## Ideas the user has seen and not yet picked (for giving the app to other people)
 First run that asks what they do and their focus (today it defaults to the owner's "upper body first"); a warning

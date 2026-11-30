@@ -1369,6 +1369,32 @@ is the Windows handoff.
   - The Log tab's More sheet ends its "swap for another way" list with "Another lift: same muscle or search" (meta
     `swap_more`): `SwapView.open_pick` with the workout's lifts, the pick goes to `LogLiftEditor.swap_exercise`.
   - Walkthrough: swap (year data, also --fingers); prep_test (`minutes`).
+- THE DAILY DECK (2026-11-30, the user: "Can you work on improving suggestions for increases in weight and reps... the
+  reps and weight schemes to beat seem bland and boring. Nothing fun or exciting about them, I want the app to feel alive
+  and like it's paging you to do new, fun, different challenges each day"; no internet needed, all from the log).
+  - `Challenges.options` for a weighted lift is ONE record (`_weighted_records`: heavier, a rep record, a best for N;
+    one of them by the date) and TWO challenges of another shape (`_formats`, `FORMATS`, drawn by the date and the lift
+    from the ones its history allows, so the days and the lifts differ; over two weeks every one comes up):
+    `volume` Tonnage Quest (the day's kg x reps over the best day's, +5%, `kg` = the total), `encore` Encore (last
+    time's working sets, `WORKING` 0.95 of its top, plus one, at its weight and fewest reps; `n` = the sets),
+    `last_stand` Last Stand (the FINAL set at last time's top weight, its final set's reps + 2), `summit` Summit (three
+    sets climbing, the last at last time's top set), `prove_it` Prove It (the heaviest set ever, twice), `rep_bank`
+    Rep Bank (the day's reps over the best day's, +10% and at least 3; only for a lift done for `BANK_REPS` 10 a set
+    or more). Every option is `_dress`ed: `name` (`NAMES`: New Peak, Plus One, Best For N, Max Set, Band Up, Hold
+    Fast...), `vibe` (`VIBES`, a line of what it is), `heat` 1-3 (`HEAT`), a tip (`TIPS`). `hit` checks each from the
+    day's sets, so the mission ticks by itself; `same_option` also compares `n`; `DAY_TYPES` (day_reps, volume,
+    rep_bank) mark no goal set.
+  - A goal of several sets: `Prep.apply_goal` (Encore: all of the last `n` sets at its weight and reps; Summit: the last
+    three climbing, a step or a tenth lighter each and two reps more a step down; Prove It: the last two) and
+    `LogLiftEditor._use_try` (the sets still to do, as many as it needs). `Prep.clean_goal` keeps `name`, `vibe`, `n`.
+  - Screens: `ChallengeView.look` gives each shape its icon and colour (Tonnage orange, Encore periwinkle, Last Stand
+    deep red with a flame, Summit cyan with a trophy, Prove It coral with a target, Rep Bank lemon with a bolt);
+    `HEADS` puts the name on the tile's strip (NEW PEAK, PLUS ONE, TONNAGE, ENCORE, LAST STAND, SUMMIT, PROVE IT,
+    REP BANK), `_tile_words` the target (the weight big; "4×7", "×9+", "3 sets climbing", "twice in a day"), `WORDS`
+    the prep's and Log tab's keys. `TodayView._goal_parts` / `goal_words` for the gold goal block. The mission's words
+    and the morning message name them: "Challenge, Bench Press: Summit (Climb 3 sets up to 135 lb × 6) or ...".
+  - Tests: `tests/challenges_test.gd` (the deck, every shape's target and hit, variety over 14 days, prep goals),
+    missions_test; walkthroughs challenges, goals (also --fingers).
 - Overnight 2026-11-28/29: helper workflows ran into the 5-hour limit and took the weekly allowance from 51% to 97% while
   building little. Do not start agent fan-outs for this user unless they ask for one in so many words.
 - A `*_local*` file is never in a build (2026-11-28: the owner's one-off book repair, app/fixes_local.gd, had been

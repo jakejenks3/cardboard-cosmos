@@ -31,9 +31,12 @@ extends RefCounted
 ## becomes the goal (`_ordered`), and after a tap that changed today's prep taps are ignored for QUIET_MS while
 ## the card is drawn again under the finger.
 
-const WORDS = {"heavier": "Heavier", "reps": "Rep PR", "ladder": "Best", "set_reps": "Set PR", "day_reps": "Day PR", "band": "Band up", "hold": "Longer"}
+## (2026-11-30, the daily deck: Challenges.NAMES; a key's short word, then its target)
+const WORDS = {"heavier": "Peak", "reps": "+1", "ladder": "Best", "set_reps": "Max", "day_reps": "Bank", "band": "Band up", "hold": "Hold",
+	"volume": "Tonnage", "encore": "Encore", "last_stand": "Last stand", "summit": "Summit", "prove_it": "Prove it", "rep_bank": "Bank"}
 ## The word on a record's tile, by its type ("BEST FOR N" for a ladder).
-const HEADS = {"heavier": "HEAVIER", "reps": "REP RECORD", "set_reps": "ONE SET", "day_reps": "IN A DAY", "band": "BAND UP", "hold": "LONGER"}
+const HEADS = {"heavier": "NEW PEAK", "reps": "PLUS ONE", "set_reps": "MAX SET", "day_reps": "REP BANK", "band": "BAND UP", "hold": "HOLD FAST",
+	"volume": "TONNAGE", "encore": "ENCORE", "last_stand": "LAST STAND", "summit": "SUMMIT", "prove_it": "PROVE IT", "rep_bank": "REP BANK"}
 ## How wide the numbers of a tile may get, by how many tiles share the row (they never widen it).
 const TILE_TEXT = {1: 240.0, 2: 150.0, 3: 92.0}
 ## The widest a way key's words get before they end in "…" (the row is about 360 px inside).
@@ -45,6 +48,7 @@ static var _quiet_until = 0
 
 ## (2026-11-27 review, the mock-up: red HEAVIER, purple REP RECORD, blue BEST FOR N; gold is kept for rewards.
 ## The Log tab's TRY keys and the prep sheet take the same colours from here.)
+## [icon, colour] of a kind of challenge: each shape its own (2026-11-30, the daily deck: vivid and told apart).
 static func look(type: String) -> Array:
 	match type:
 		"heavier", "band":
@@ -53,6 +57,18 @@ static func look(type: String) -> Array:
 			return ["crown", Pal.SECOND]
 		"hold":
 			return ["stopwatch", Pal.SECOND]
+		"volume":
+			return ["lift", Pal.ACCENT2]
+		"encore":
+			return ["repeat", Pal.PULL]
+		"last_stand":
+			return ["flame", Pal.DANGER_DARK]
+		"summit":
+			return ["trophy", Pal.REALM]
+		"prove_it":
+			return ["target", Pal.PUSH]
+		"rep_bank", "day_reps":
+			return ["bolt", Pal.LEGS]
 	return ["plus", Pal.BOUNTY]
 
 
@@ -160,12 +176,15 @@ static func strip(m: Dictionary, gi: int = 0) -> Control:
 			tiles.add_child(_tile(o, hit.has(str(o.type)), shown.size(), picked, m, gi))
 		v.add_child(tiles)
 		if not done:
-			var foot_words = "Tap one to make it your goal: your last set goes for it."
+			# (2026-11-30, the daily deck) Before a pick: what a tap does. The goal picked: its name, what it is and a tip.
+			var foot_words = "Tap one to make it today's goal: your sets go for it."
 			if not goal.is_empty():
-				foot_words = "Your last set goes for it."
+				foot_words = "Your sets go for it."
 				for o in shown:
-					if Challenges.same_option(o, goal) and str(o.get("tip", "")) != "":
-						foot_words += " Try: " + str(o.tip)
+					if Challenges.same_option(o, goal):
+						foot_words = "%s: %s" % [str(o.get("name", o.get("title", ""))), str(o.get("vibe", "Your sets go for it."))]
+						if str(o.get("tip", "")) != "":
+							foot_words += " Try: " + str(o.tip)
 			var foot = Kit.para(foot_words, 11, Pal.MUTED)
 			foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			foot.set_meta("challenge_foot", "goal" if not goal.is_empty() else "pick")
@@ -358,16 +377,17 @@ static func _tile(o: Dictionary, is_hit: bool, n: int, picked: bool = false, m: 
 	var fit = func(): k.custom_minimum_size = t.get_combined_minimum_size()
 	fit.call()
 	t.minimum_size_changed.connect(fit)
-	var title = str(o.get("title", "A record"))
+	var title = str(o.get("name", o.get("title", "A record")))
+	var vibe = str(o.get("vibe", ""))
 	if m.is_empty() or bool(m.get("claimed", false)):
 		k.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		k.tooltip_text = "%s: %s" % [title, str(o.get("words", ""))]
+		k.tooltip_text = "%s: %s. %s" % [title, str(o.get("words", "")), vibe]
 	else:
 		k.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		if picked:
-			k.tooltip_text = "Your goal today: %s, %s. Tap again to take it off." % [title.to_lower(), str(o.get("words", ""))]
+			k.tooltip_text = "Your goal today: %s, %s. Tap again to take it off." % [title, str(o.get("words", ""))]
 		else:
-			k.tooltip_text = "%s: %s. Tap to make it today's goal: it goes into today's prep as your last set, the ones before work up to it." % [title, str(o.get("words", ""))]
+			k.tooltip_text = "%s: %s. %s Tap to make it today's goal: it goes into today's prep." % [title, str(o.get("words", "")), vibe]
 		# (the tile sinks while it is held, as a key's face does)
 		k.button_down.connect(func():
 			t.offset_top = PixBox.S
@@ -418,8 +438,23 @@ static func _tile_words(o: Dictionary) -> Dictionary:
 			return {"big": str(reps), "unit": "reps", "times": "", "sub": "%s · most %s" % [at, was]}
 		"set_reps":
 			return {"big": str(reps), "unit": "reps", "times": "", "sub": "in a set · most %s" % was}
-		"day_reps":
+		"day_reps", "rep_bank":
 			return {"big": str(reps), "unit": "reps", "times": "", "sub": "in a day · most %s" % was}
+		"volume":
+			var vn = _num_unit(float(o.get("kg", 0.0)))
+			return {"big": vn[0], "unit": vn[1], "times": "", "sub": "in all · most %s" % was}
+		"encore":
+			var en = _num_unit(float(o.get("kg", 0.0)))
+			return {"big": en[0], "unit": en[1], "times": "%d×%d" % [int(o.get("n", 2)), reps], "sub": "one set more"}
+		"last_stand":
+			var ln = _num_unit(float(o.get("kg", 0.0)))
+			return {"big": ln[0], "unit": ln[1], "times": "×%d+" % reps, "sub": "last set · was %s" % was}
+		"summit":
+			var sn = _num_unit(float(o.get("kg", 0.0)))
+			return {"big": sn[0], "unit": sn[1], "times": "×%d" % reps, "sub": "3 sets climbing"}
+		"prove_it":
+			var pn = _num_unit(float(o.get("kg", 0.0)))
+			return {"big": pn[0], "unit": pn[1], "times": "×%d" % reps, "sub": "twice in a day"}
 		"band":
 			return {"big": str(reps), "unit": "reps", "times": "", "sub": Bands.words(band)}
 		"hold":

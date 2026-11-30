@@ -1218,10 +1218,20 @@ static func goal_words(g: Dictionary, wu: String) -> String:
 	match type:
 		"set_reps":
 			return "%d reps in a set" % reps
-		"day_reps":
+		"day_reps", "rep_bank":
 			return "%d reps in all" % reps
 		"hold":
 			return "Hold %d s" % int(g.get("sec", 0))
+		"volume":
+			return "%s in all" % Fmt.fmt_weight(kg, wu, 0)
+		"encore":
+			return "%d sets of %d at %s" % [int(g.get("n", 2)), reps, Fmt.fmt_weight(kg, wu)]
+		"last_stand":
+			return "last set %d+ at %s" % [reps, Fmt.fmt_weight(kg, wu)]
+		"summit":
+			return "3 sets climbing to %s × %d" % [Fmt.fmt_weight(kg, wu), reps]
+		"prove_it":
+			return "%s × %d, twice" % [Fmt.fmt_weight(kg, wu), reps]
 	if band != "":
 		return "%d reps with the %s" % [reps, Bands.words(band)]
 	if kg > 0.0:
@@ -1240,10 +1250,21 @@ static func _goal_parts(g: Dictionary, wu: String) -> Dictionary:
 	match str(g.get("type", "")):
 		"set_reps":
 			return {"big": "%d reps" % reps, "small": "GOAL · ONE SET"}
-		"day_reps":
+		"day_reps", "rep_bank":
 			return {"big": "%d reps" % reps, "small": "GOAL · IN A DAY"}
 		"hold":
 			return {"big": "%d s" % int(g.get("sec", 0)), "small": "GOAL · HOLD"}
+		# (2026-11-30, the daily deck: the weight big, the shape small)
+		"volume":
+			return {"big": Fmt.fmt_weight(kg, wu, 0), "small": "GOAL · IN ALL"}
+		"encore":
+			return {"big": Fmt.fmt_weight(kg, wu), "small": "GOAL · %d×%d" % [int(g.get("n", 2)), reps]}
+		"last_stand":
+			return {"big": Fmt.fmt_weight(kg, wu), "small": "GOAL · LAST SET %d+" % reps}
+		"summit":
+			return {"big": Fmt.fmt_weight(kg, wu), "small": "GOAL · CLIMB TO ×%d" % reps}
+		"prove_it":
+			return {"big": Fmt.fmt_weight(kg, wu), "small": "GOAL · ×%d TWICE" % reps}
 	# (2026-11-29 polish: it said "1×8" over "GOAL @ 55 lb"; now it reads like the record's tile that was tapped,
 	# the weight big and the reps small)
 	var reps_word = "%d REP%s" % [reps, "" if reps == 1 else "S"]

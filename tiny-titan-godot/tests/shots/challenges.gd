@@ -113,7 +113,9 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	check(not bench.is_empty(), "bench press is one of them")
 	if not bench.is_empty():
 		var types = bench[0].options.map(func(o): return str(o.type))
-		check(types.has("heavier") and types.has("reps"), "its picks: heavier than ever and a rep record at a weight done before (%s)" % str(types))
+		# (2026-11-30, the daily deck: a record, then two challenges of another shape)
+		check(types.size() == 3 and ["heavier", "reps", "ladder"].has(types[0]) and Challenges.FORMATS.has(types[1]) and Challenges.FORMATS.has(types[2]),
+			"its deck: a record, then two challenges of another shape (%s)" % str(types))
 		print("BENCH options: ", bench[0].options.map(func(o): return "%s %s (%s)" % [o.title, o.words, o.sub]))
 		var bs = _one("challenge", str(bench[0].id), sec)
 		if bs != null:

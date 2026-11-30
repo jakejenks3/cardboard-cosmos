@@ -397,7 +397,7 @@ static func goal_of(x) -> Dictionary:
 ## What of a Challenges option is kept as a goal (not the tip or the chip's words).
 static func clean_goal(o: Dictionary) -> Dictionary:
 	var out = {}
-	for k in ["type", "kind", "title", "words", "sub", "kg", "reps", "band", "sec"]:
+	for k in ["type", "kind", "title", "name", "vibe", "words", "sub", "kg", "reps", "band", "sec", "n"]:
 		if o.has(k):
 			out[k] = o[k]
 	return out
@@ -414,10 +414,33 @@ static func apply_goal(sets: Array, o: Dictionary, step_kg: float = 2.5) -> Arra
 		var c = (one as Dictionary).duplicate()
 		c.erase("goal")
 		out.append(c)
-	if str(o.get("type", "")) == "day_reps":
+	var type = str(o.get("type", ""))
+	if Challenges.DAY_TYPES.has(type):
 		return out
 	if out.is_empty():
 		out.append({"reps": START_REPS, "weightKg": 0.0})
+	# (2026-11-30, the daily deck: a challenge of several sets sets them all up)
+	var kg = float(o.get("kg", 0.0))
+	var reps = int(o.get("reps", 0))
+	var need = {"encore": maxi(2, int(o.get("n", 2))), "summit": 3, "prove_it": 2}.get(type, 0)
+	if need > 0 and kg > 0.0:
+		while out.size() < need:
+			out.append((out[out.size() - 1] as Dictionary).duplicate())
+		for k in range(out.size() - need, out.size()):
+			var c: Dictionary = out[k]
+			c.erase("band")
+			c.erase("holdSec")
+			var from_top = out.size() - 1 - k
+			if type == "summit":
+				# light, medium, the top: each a step or a tenth lighter, two reps more a step down
+				var down = maxf(step_kg, kg * 0.1)
+				c["weightKg"] = maxf(step_kg, kg - down * float(from_top))
+				c["reps"] = reps + 2 * from_top
+			else:
+				c["weightKg"] = kg
+				c["reps"] = reps
+		out[out.size() - 1]["goal"] = true
+		return out
 	var last: Dictionary = out[out.size() - 1]
 	match str(o.get("type", "")):
 		"hold":

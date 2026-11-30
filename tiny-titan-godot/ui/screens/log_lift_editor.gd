@@ -2303,9 +2303,47 @@ func _use_try(i: int, o: Dictionary) -> void:
 		e.sets.append(fresh)
 		j = e.sets.size() - 1
 	var s = e.sets[j]
+	# (2026-11-30, the daily deck) A challenge of several sets (Encore, Summit, Prove It) sets up the sets still to
+	# do for it: enough of them at its weight (Summit: climbing to it), the last the goal set.
+	var need = {"encore": maxi(2, int(o.get("n", 2))), "summit": 3, "prove_it": 2}.get(str(o.type), 0)
+	if need > 0 and float(o.get("kg", 0.0)) > 0.0:
+		var todo = []
+		for k in range(e.sets.size()):
+			if not bool(e.sets[k].get("done", false)):
+				todo.append(k)
+		while todo.size() < need:
+			var more = e.sets[e.sets.size() - 1].duplicate()
+			more.erase("done")
+			more.erase("goal")
+			e.sets.append(more)
+			todo.append(e.sets.size() - 1)
+		var kg = float(o.kg)
+		for q in range(todo.size()):
+			var ss = e.sets[todo[q]]
+			ss.erase("goal")
+			if q < todo.size() - need:
+				continue
+			var from_top = todo.size() - 1 - q
+			var w = kg
+			var r = int(o.reps)
+			if str(o.type) == "summit":
+				var step_kg = Fmt.unit_to_kg(_step_for(e), wu)
+				var down = maxf(step_kg, kg * 0.1)
+				w = maxf(step_kg, kg - down * float(from_top))
+				r = int(o.reps) + 2 * from_top
+			ss.erase("band")
+			ss.erase("hold")
+			ss.reps = str(r)
+			ss.weight = LogWidgets.trim_num(Fmt.kg_to_unit(w, wu))
+		e.sets[todo[todo.size() - 1]]["goal"] = true
+		Sfx.pop()
+		_touched(i)
+		App.toast("Your goal: %s. The sets still to do are set up for it." % str(o.words), "info", "target")
+		_changed(true)
+		return
 	# The goal's own key: that set is the one set up for it now (a second go after a set that fell short keeps
 	# its mark on the ticked one; the sets still to do give theirs up).
-	if str(o.type) != "day_reps":
+	if not Challenges.DAY_TYPES.has(str(o.type)):
 		for k in range(e.sets.size()):
 			if k != j and not bool(e.sets[k].get("done", false)):
 				e.sets[k].erase("goal")
@@ -2313,7 +2351,7 @@ func _use_try(i: int, o: Dictionary) -> void:
 	match str(o.type):
 		"hold":
 			s["hold"] = str(int(o.sec))
-		"day_reps":
+		"day_reps", "rep_bank", "volume":
 			pass
 		_:
 			s.reps = str(int(o.reps))

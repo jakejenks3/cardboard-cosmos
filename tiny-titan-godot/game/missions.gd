@@ -1586,7 +1586,7 @@ static func daily(today: String, data: Dictionary, state: Dictionary, claims: Ar
 			if not did and beat_any(sessions, ways, move_of(str(l.name)), today, same_of(str(l.name), plan), str(main.name)):
 				did = true
 				hit_types.append("other")
-			desc = "Pick one: " + "; ".join(PackedStringArray(opts.map(func(o): return "%s, %s" % [str(o.title).to_lower(), str(o.words)]))) + "."
+			desc = "Pick one: " + "; ".join(PackedStringArray(opts.map(func(o): return "%s (%s)" % [str(o.get("name", o.title)), str(o.words)]))) + "."
 			if not goal.is_empty():
 				desc = "Your goal: %s, %s. Or any of: " % [str(goal.get("title", "")).to_lower(), str(goal.get("words", ""))] + "; ".join(PackedStringArray(opts.slice(1).map(func(o): return "%s, %s" % [str(o.title).to_lower(), str(o.words)]))) + "."
 			if int(main.get("sides", 1)) > 1:
@@ -2186,10 +2186,11 @@ static func morning_text(plan: Dictionary, daily_missions: Array, wu: String, du
 		lines.append("Optional today: %s." % "; ".join(PackedStringArray(optional_names)))
 	if plan.new != null:
 		lines.append("Try: %s" % new_words(plan.new))
-	# The day's challenges: a record to go for on each, pick one (Challenges).
+	# The day's challenges, by their names (2026-11-30, the daily deck: "paging you to do new, fun, different
+	# challenges each day"): "Bench Press: Summit (climb 3 sets up to 135 lb × 6) or Encore (...)".
 	for m in daily_missions:
 		if bool(m.get("challenge", false)) and not (m.get("options", []) as Array).is_empty():
-			lines.append("Challenge, %s: %s" % [short_name(str(m.lift)), " or ".join(PackedStringArray(m.options.map(func(o): return "%s %s" % [str(o.title).to_lower(), str(o.words)])))])
+			lines.append("Challenge, %s: %s" % [short_name(str(m.lift)), " or ".join(PackedStringArray(m.options.map(func(o): return "%s (%s)" % [str(o.get("name", o.get("title", ""))), str(o.words)])))])
 	if not plan.pt.is_empty():
 		var names = []
 		for r in plan.pt:

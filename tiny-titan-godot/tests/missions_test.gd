@@ -92,7 +92,9 @@ func _init() -> void:
 	ok(day.all(func(m): return str(m.unit) != "min"), "no mission is about minutes")
 	var beat = day.filter(func(m): return str(m.id).contains(":beat:"))[0]
 	# (2026-11-27: a lift's mission is a challenge: records to pick from, Challenges)
-	ok(beat.has("aim") and str(beat.title).ends_with(" challenge") and str(beat.desc).begins_with("Pick one: heavier than ever") and (beat.options as Array).size() >= 2 and not beat.done, "a lift's challenge: records to pick from", beat.desc)
+	# (2026-11-30, the daily deck: a record and two challenges of another shape, each by its name)
+	ok(beat.has("aim") and str(beat.title).ends_with(" challenge") and str(beat.desc).begins_with("Pick one: ") and (beat.options as Array).size() >= 2 and not beat.done
+		and (beat.options as Array).all(func(o): return str(beat.desc).contains(str(o.name))), "a lift's challenge: a deck to pick from, by name", beat.desc)
 	ok(find(day, ":read") == null and find(day, ":climb") == null, "no reading mission without any reading, no climb on a Friday")
 
 	# Today's workout: more reps on the pulldown, a new back movement, the PT.
