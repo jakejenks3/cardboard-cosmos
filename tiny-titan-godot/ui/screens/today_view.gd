@@ -48,6 +48,9 @@ extends RefCounted
 
 ## The challenge missions the last card drew in its rows (their ids): home.gd's MISSIONS leaves those out.
 static var shown_challenges = {}
+## The exercises of the lift workout being logged (the kept draft, App.draft_load), read once per card: a row of a
+## lift with sets ticked there says so (`_under_way`).
+static var _draft_ex: Array = []
 ## The ways of each lift row in the order first shown today (`_stable_ways`): [{"ref": the movement the ways
 ## are named against, "names": the ways}]. Kept while the game runs; a new day starts again.
 static var _ways_day = ""
@@ -57,6 +60,8 @@ static var _ways_groups = []
 static func card() -> Control:
 	var plan = App.plan()
 	var wu = App.weight_unit()
+	var dr = App.draft_load("lift")
+	_draft_ex = dr.exercises if (dr is Dictionary and dr.get("exercises") is Array) else []
 	# A rest day (a rest from lifting: only ever the player's call) says so in
 	# the band, where the day's kind would be.
 	var off = bool(plan.get("off", false))
@@ -166,7 +171,19 @@ static func _lifts_head(c: Card, plan: Dictionary, lifts: Array, shared: String)
 	# (the lifts the day asks for: an optional one is not counted)
 	var asked = lifts.filter(func(l): return not Missions.is_optional(l))
 	var n_done = asked.filter(func(l): return _done_name(l, plan) != "").size()
-	var count = Kit.label("%d of %d done" % [n_done, asked.size()], 11, Pal.GOOD if n_done > 0 else Pal.MUTED, true)
+	# (2026-11-30) and about how long what is left will take (Prep.minutes): "0 of 4 done · ~45 min"
+	var sets_left = 0
+	for l in asked:
+		if _done_name(l, plan) == "":
+			sets_left += sets_planned(l)
+	var mins = Prep.minutes(sets_left)
+	var count_words = "%d of %d done" % [n_done, asked.size()]
+	if mins > 0:
+		count_words += " · ~%d min%s" % [mins, " left" if n_done > 0 else ""]
+	var count = Kit.label(count_words, 11, Pal.GOOD if n_done > 0 else Pal.MUTED, true)
+	count.set_meta("today_minutes", mins)
+	count.mouse_filter = Control.MOUSE_FILTER_PASS
+	count.tooltip_text = "%d sets to go: about %d minutes with rests" % [sets_left, mins] if mins > 0 else "Every lift of the day is done"
 	if prepped:
 		c.add(Kit.sub_head("YOUR PREP FOR TODAY", Pal.LIFT, count, "The lifts, ways and sets you prepped for today"))
 	else:
@@ -257,6 +274,49 @@ static func _first_day_row() -> Control:
 	Fx.shine(b, 2.6, 0.5, 0.45)
 	r.add(b)
 	return r
+
+
+## A planned lift in the workout being logged: {"ticked", "total"} of its exercise there (the lift itself, a way of
+## it, or the same movement) when a set of it is ticked; {} otherwise. Nothing is saved until Finish: this is
+## only what the kept draft says.
+static func _under_way(l: Dictionary, main: Dictionary, ways: Array) -> Dictionary:
+	if _draft_ex.is_empty():
+		return {}
+	var keys = {}
+	for n in ways + [str(l.get("name", "")), str(main.get("name", ""))]:
+		keys[Xp.normalize_exercise(str(n))] = true
+	var move = Xp.normalize_exercise(Missions.move_of(str(main.get("name", l.get("name", "")))))
+	for e in _draft_ex:
+		if not (e is Dictionary):
+			continue
+		var n = str(e.get("name", ""))
+		if not keys.has(Xp.normalize_exercise(n)) and Xp.normalize_exercise(Missions.move_of(n)) != move:
+			continue
+		var sets = e.get("sets", [])
+		if not (sets is Array) or sets.is_empty():
+			continue
+		var ticked = sets.filter(func(one): return one is Dictionary and bool(one.get("done", false))).size()
+		if ticked > 0:
+			return {"ticked": ticked, "total": sets.size()}
+	return {}
+
+
+## The working sets a planned lift asks for: its prepped sets, an extra lift's dose, else as many as last time
+## (Prep.START_SETS for a lift never done).
+static func sets_planned(l: Dictionary) -> int:
+	if l.get("aimSets") is Array:
+		var n = LiftTrend.real_sets(l.aimSets).size()
+		return n if n > 0 else (l.aimSets as Array).size()
+	var dose = l.get("dose")
+	if dose is Dictionary and int(dose.get("sets", 0)) > 0:
+		return int(dose.sets)
+	var opts = l.get("options", [])
+	var main = opts[0] if (opts is Array and not opts.is_empty()) else {}
+	if bool(main.get("new", false)):
+		return Prep.START_SETS
+	var last = main.get("last", l.get("last", {}).get("sets", []) if l.get("last") is Dictionary else [])
+	var n2 = LiftTrend.real_sets(last).size() if last is Array else 0
+	return n2 if n2 > 0 else Prep.START_SETS
 
 
 ## A row's ways: the lift as the day does it first, then its other ways (Missions.options_for), each once.
@@ -870,6 +930,16 @@ static func _lift_row(l: Dictionary, wu: String, same: Dictionary = {}, shared_w
 		var wl = Kit.clip(why, 12, Pal.MUTED)
 		wl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		kick.add_child(Kit.vcenter(wl))
+	# (2026-11-30) A workout under way: the sets of this lift ticked in the Log tab so far, first on the line.
+	var uw = _under_way(l, main, slot.get("names", []))
+	if not uw.is_empty():
+		var ut = Kit.tag("UNDER WAY · %d/%d SETS" % [int(uw.ticked), int(uw.total)], Pal.ACCENT2, true, 11)
+		ut.set_meta("today_underway", int(uw.ticked))
+		ut.tooltip_text = "In the workout you are logging: %d of its %d sets ticked" % [int(uw.ticked), int(uw.total)]
+		ut.mouse_filter = Control.MOUSE_FILTER_PASS
+		var cell = Kit.vcenter(ut)
+		kick.add_child(cell)
+		kick.move_child(cell, 0)
 	if kick.get_child_count() > 0:
 		left.add_child(kick)
 	# LAST, and when.

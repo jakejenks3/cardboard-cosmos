@@ -1356,6 +1356,19 @@ is the Windows handoff.
   - The PREP SHEET has the same Swap key on every lift (meta `prep_swap`, at the end of its WAY line): `SwapView.open_pick(lift, from, taken, on_pick)` opens the same lists over it (no Skip: the prep has its cross); a pick is `PrepView._swap_to` (place, superset and `from` kept; saved with Save prep).
   - Tests: prep_test (swap, back, a second swap, skip, the only lift, put back, kept on save); walkthrough
     `tests/shots/swap.gd` (year data, also --fingers).
+- Workout updates (2026-11-30, the user: "Think of and implement a few updates for workout section including prep,
+  logging, hero tab"; a Realm card for stats a workout raised was started and dropped on the user's word, "No realm stat
+  more"):
+  - How long the day takes: `Prep.minutes(sets)` = 5 to warm up + 2.5 a set with its rest, to 5 minutes. The Today card's
+    TODAY'S WORKOUT head says "0 of 4 done · ~45 min" ("~25 min left" once a lift is done; meta `today_minutes`, sets from
+    `TodayView.sets_planned`: the prepped sets, an extra lift's dose, else last time's count). The prep sheet ends in
+    "4 lifts · 14 sets · about 40 min with rests" (meta `prep_size`).
+  - A workout under way: a Today row whose lift (or a way of it, or its movement) has sets ticked in the Log tab's kept
+    draft says "UNDER WAY · 2/3 SETS" first on its second line (`TodayView._under_way`, `_draft_ex` read once a card;
+    meta `today_underway`).
+  - The Log tab's More sheet ends its "swap for another way" list with "Another lift: same muscle or search" (meta
+    `swap_more`): `SwapView.open_pick` with the workout's lifts, the pick goes to `LogLiftEditor.swap_exercise`.
+  - Walkthrough: swap (year data, also --fingers); prep_test (`minutes`).
 - Overnight 2026-11-28/29: helper workflows ran into the 5-hour limit and took the weekly allowance from 51% to 97% while
   building little. Do not start agent fan-outs for this user unless they ask for one in so many words.
 - A `*_local*` file is never in a build (2026-11-28: the owner's one-off book repair, app/fixes_local.gd, had been

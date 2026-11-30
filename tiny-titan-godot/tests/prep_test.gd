@@ -160,5 +160,7 @@ func _init() -> void:
 	ok(Prep.lifts_of(Prep.of(wst6, TOMORROW)).any(func(x): return str(x.name) == str(plain.lifts[0].name)) and Prep.skipped_of(wst6, TOMORROW).is_empty(), "put back: on the list again, not skipped")
 	var keep = Prep.with_prep(wst5, TOMORROW, Prep.lifts_of(Prep.of(wst5, TOMORROW)), TODAY)
 	ok(keep[TOMORROW].get("skipped", []) == [str(plain.lifts[0].name)], "a prep saved again keeps what was skipped")
+	# How long a workout takes (2026-11-30): 5 to warm up and 2.5 a set with its rest, to 5 minutes.
+	ok(Prep.minutes(0) == 0 and Prep.minutes(1) == 10 and Prep.minutes(4) == 15 and Prep.minutes(14) == 40 and Prep.minutes(20) == 55, "minutes: a set is 2.5 with its rest, plus 5 to warm up", [Prep.minutes(1), Prep.minutes(4), Prep.minutes(14), Prep.minutes(20)])
 	print("PREP: %d/%d passed" % [passed, total])
 	quit(0 if passed == total else 1)

@@ -92,6 +92,22 @@ func run(m: Node, t: SceneTree) -> void:
 		{"name": PULL, "sets": [{"reps": 10, "weightKg": 45.0}], "ss": 0}])
 	await _home()
 	check(_plan_names() == [BENCH, OHP, PULL] and _all("today_swap").size() == 3, "every lift not done has a Swap key (%d)" % _all("today_swap").size())
+	# (2026-11-30) The day's size: 4 sets prepped, about 15 minutes with rests.
+	var mins = _one("today_minutes")
+	check(mins != null and int(mins.get_meta("today_minutes")) == Prep.minutes(4) and str(mins.text).contains("~%d min" % Prep.minutes(4)), "TODAY'S WORKOUT says about how long it takes (%s)" % (str(mins.text) if mins != null else "none"))
+	# A workout under way in the Log tab: its ticked sets show on the row.
+	App.draft_store("lift", {"day": App.today, "wu": "lb", "date": App.today, "dh": "", "dm": "", "ds": "", "title": "", "notes": "",
+		"exercises": [{"name": BENCH, "sets": [{"reps": "8", "w": "132.5", "done": true}, {"reps": "8", "w": "132.5"}]}], "climbs": [], "hangs": [], "scale": 1.0, "started": 0})
+	await _home()
+	var uw = _one("today_underway")
+	check(uw != null and int(uw.get_meta("today_underway")) == 1 and ShotHelper.all_text(uw).contains("1/2"), "a lift with sets ticked in the workout being logged says UNDER WAY · 1/2 SETS")
+	if uw != null:
+		ShotHelper.reveal(uw)
+		await ShotHelper.frames(tree, 3)
+		await ShotHelper.snap(tree, "swap_0_under_way")
+	App.draft_store("lift", null)
+	await _home()
+	check(_one("today_underway") == null, "and nothing once no workout is under way")
 	var key0 = _one("today_swap", BENCH)
 	if key0 != null:
 		ShotHelper.reveal(key0)
@@ -234,6 +250,11 @@ func run(m: Node, t: SceneTree) -> void:
 			await ShotHelper.wait(tree, 0.8)
 		check(PrepView._lifts.size() == 2 and str(PrepView._lifts[0].name) == ppick and str(PrepView._lifts[0].get("from", "")) == BENCH, "the prep's first lift is %s now, in the bench's place" % ppick)
 		check(Prep.lifts_of(Prep.of(App.settings(), tomorrow))[0].name == BENCH, "nothing saved until Save prep")
+		var psize = _one("prep_size", null, _sheet())
+		var n_prep = 0
+		for x in PrepView._lifts:
+			n_prep += (x.sets as Array).filter(func(one): return int(one.get("reps", 0)) > 0).size()
+		check(psize != null and int(psize.get_meta("prep_size")) == Prep.minutes(n_prep) and ShotHelper.all_text(psize).contains("%d sets" % n_prep), "the prep says its size: 2 lifts, %d sets, about %d min" % [n_prep, Prep.minutes(n_prep)])
 		await ShotHelper.snap(tree, "swap_9_prep_swapped")
 		var psave = _one("prep_save", null, _sheet())
 		if psave != null:
@@ -245,4 +266,44 @@ func run(m: Node, t: SceneTree) -> void:
 		check(str(saved_first.name) == ppick and str(saved_first.get("from", "")) == BENCH, "saved: tomorrow's prep has it, remembering the bench")
 	App.set_prep(tomorrow, [])
 	App.set_prep(App.today, [])
+
+	# (2026-11-30) The Log tab's More sheet: beside the movement's other ways, a key to the whole swap list.
+	App.pending_workout = [OHP]
+	App.open_log("lift")
+	await ShotHelper.wait(tree, 1.0)
+	var more = _one("more_key", 0)
+	if more != null:
+		ShotHelper.reveal(more)
+		await ShotHelper.frames(tree, 3)
+		await ShotHelper.click(tree, more)
+		await ShotHelper.wait(tree, 0.6)
+	var msheet = _sheet()
+	var mkey = _one("swap_more", null, msheet) if msheet != null else null
+	check(mkey != null, "the More sheet has \"Another lift: same muscle or search\"")
+	if mkey != null:
+		ShotHelper.reveal(mkey)
+		await ShotHelper.frames(tree, 3)
+		await ShotHelper.snap(tree, "swap_10_more_sheet")
+		await ShotHelper.click(tree, mkey)
+		await ShotHelper.wait(tree, 0.7)
+		var lsheet = _sheet()
+		var lnames = _all("swap_to", lsheet).map(func(n): return str(n.get_meta("swap_to")))
+		var lpick = ""
+		for n in lnames:
+			if str(LiftNames.split(n).move) != "Overhead Press":
+				lpick = n
+				break
+		check(lsheet != null and lsheet.has_meta("swap_lift_sheet") and lpick != "", "it opens the swap lists: another lift of the same muscle (%s)" % lpick)
+		var lk = _one("swap_key", lpick, lsheet)
+		if lk != null:
+			ShotHelper.reveal(lk)
+			await ShotHelper.frames(tree, 3)
+			await ShotHelper.click(tree, lk)
+			await ShotHelper.wait(tree, 0.9)
+		var dr = App.draft_load("lift")
+		check(dr != null and str(dr.exercises[0].name) == lpick, "the workout's lift is swapped for it, in its place (%s)" % (str(dr.exercises[0].name) if dr != null else "no draft"))
+		await ShotHelper.snap(tree, "swap_11_log_swapped")
+	App.draft_store("lift", null)
+	App.go("home")
+	await ShotHelper.wait(tree, 0.5)
 	print("SWAP %s" % ("ok" if fails == 0 else "%d FAILED" % fails))

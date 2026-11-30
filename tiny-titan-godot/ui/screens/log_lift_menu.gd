@@ -163,6 +163,13 @@ static func open(ed, i: int) -> void:
 			var sub = "New to you" if bool(w.new) else "Last " + LiftHistory.describe_sets(w.last, func(kg): return Fmt.fmt_weight(float(kg), ed.wu))
 			row.add(Kit.clip(sub, 11, Pal.SECOND if bool(w.new) else Pal.MUTED))
 			s.box.add_child(row)
+		# (2026-11-30) Not this movement at all: the Today card's swap lists (SwapView), the same muscle or any lift.
+		var more = Kit.button("Another lift: same muscle or search", "secondary", func():
+			s.close()
+			SwapView.open_pick(nm, "", names, func(to): ed.swap_exercise(i, to)), "md", "repeat")
+		more.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		more.set_meta("swap_more", nm)
+		s.box.add_child(more)
 
 	s.open()
 
