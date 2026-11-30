@@ -1403,6 +1403,15 @@ is the Windows handoff.
     and the morning message name them: "Challenge, Bench Press: Summit (Climb 3 sets up to 135 lb × 6) or ...".
   - Tests: `tests/challenges_test.gd` (the deck, every shape's target and hit, variety over 14 days, prep goals),
     missions_test; walkthroughs challenges, goals (also --fingers).
+- EDIT A PAST DAY FROM A LIFT'S PAGE (2026-11-30, the user: "my prior dumbbell shrug says 105lbs instead of 52.5x2 and so
+  it looks like I went down 50 pounds today... Allow me to click on past numbers for previous lifts and edit... it shows
+  me I've done it once before and shows the weight but I can't go back and edit it, just remove or move").
+  `LiftViews.edit_day(session_id)` closes every sheet and opens that day's workout in the Log tab for editing. Keys: under
+  the Compare card, "Edit Nov 23" (the day compared with, left) and "Edit today" (right) (`_edit_keys`, meta
+  `lift_edit_day` = the session id; not for a day in the phone note); in the Logbook, "Edit" on every day (meta
+  `log_edit`; the row itself still opens the day's sheet). A dumbbell lift (`Pairs.n` 2) whose day compared with is 1.7
+  times today's top weight or more says it was probably typed as both dumbbells together, with half its weight to type
+  (`_doubled_hint`, meta `lift_doubled`). Walkthrough `tests/shots/editday.gd` (year data, also --fingers).
 - Overnight 2026-11-28/29: helper workflows ran into the 5-hour limit and took the weekly allowance from 51% to 97% while
   building little. Do not start agent fan-outs for this user unless they ask for one in so many words.
 - A `*_local*` file is never in a build (2026-11-28: the owner's one-off book repair, app/fixes_local.gd, had been
@@ -2942,6 +2951,7 @@ challenges (the day's lift challenges: the Hero section, the Log tab's TRY keys,
 rungs (a lift done by double progression: the Beat it step chart, the reel's Beat last time card, beat tags in the history; `new` data, also --fingers),
 tidy (the exercise card's title, last / aim box and green done sets, the plan's done rows, Journey -> Log by week with a filter, a workout's sheet; year data, also --fingers),
 fx (a fight's effects filmed frame by frame into sheets, the result as it plays, every effect on a catalogue page; year data),
+editday (a past day of a lift edited from its page: the doubled-dumbbell hint, Edit keys, the Logbook's; year data, also --fingers),
 newcomer (a first day with no workouts: the Today card's "Start with one workout" and its Log key; `fresh` data, also --fingers),
 swap (a lift of today swapped on the Today card: same lift other equipment, same muscle, typed; back; logged and ticked; skipped and put back; the prep sheet's Swap; year data, also --fingers),
 realdoc (the real Google Doc, see below). Demo data: fresh, new, week, year.

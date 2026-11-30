@@ -182,6 +182,14 @@ static func compare(holder: Control, ctx: Dictionary) -> void:
 		ch.add_child(LogWidgets.mini_chip("Best day", against == "best", LiftViews._against.bind("best", ctx), Pal.ACCENT))
 		holder.add_child(ch)
 	holder.add_child(_versus(cur, other, against == "best", mode, wu, past))
+	# (2026-11-30) A day typed as both dumbbells together, before weights were per dumbbell, says so; and either day
+	# can be opened for editing from here.
+	var dbl = _doubled_hint(cur, other, str(ctx.get("lift", "")), wu)
+	if dbl != null:
+		holder.add_child(dbl)
+	var ek = _edit_keys(cur, other)
+	if ek != null:
+		holder.add_child(ek)
 	var cmp = LiftTrend.compare(cur.sets, [other] if other != null else [])
 	var recs = LiftTrend.records(cur.sets, before)
 	holder.add_child(_verdict(cmp, recs, other, against, wu, str(cur.date) if past else ""))
@@ -218,6 +226,69 @@ static func _against(which: String, ctx: Dictionary) -> void:
 	Sfx.tick()
 	ctx["against"] = which
 	show_view("compare", ctx)
+
+
+## EDIT A PAST DAY (2026-11-30, the user: "Allow me to click on past numbers for previous lifts and edit. I want to be
+## able to click on the lift from looking at my logged stuff from today, it shows me I've done it once before and
+## shows the weight but I can't go back and edit it, just remove or move"): the workout of that day in the Log tab,
+## every sheet closed first. Its keys: `_edit_keys` under the Compare card, "Edit" on each Logbook day.
+static func edit_day(session_id) -> void:
+	var s = App.session_by_id(session_id)
+	if s == null:
+		return
+	Sfx.tap()
+	if Kit.overlay_root != null:
+		for c in Kit.overlay_root.get_children():
+			if c is Sheet:
+				c.close()
+	App.open_log(str(s.get("discipline", "lift")), s.id)
+
+
+## "Edit Nov 23" under the day compared with (left) and "Edit today" under this one (right), when they are logged
+## sessions (a day in the phone note is not); meta `lift_edit_day` = the session id. Null when neither is.
+static func _edit_keys(cur: Dictionary, other) -> Variant:
+	var row = Kit.hbox(6)
+	var n = 0
+	for h in [other, cur]:
+		if h == null or not (h is Dictionary) or bool(h.get("note", false)) or h.get("id") == null or App.session_by_id(h.id) == null:
+			row.add_child(Kit.spacer())
+			continue
+		var d = str(h.date)
+		var words = "Edit today" if d == App.today else "Edit %s" % Dates.format_date(d, {"month": "short", "day": "numeric"})
+		var k = Kit.button(words, "secondary", LiftViews.edit_day.bind(h.id), "sm", "edit")
+		k.tooltip_text = "Open that day's workout to change its sets"
+		k.set_meta("lift_edit_day", str(h.id))
+		row.add_child(k)
+		if h == other:
+			row.add_child(Kit.spacer())
+		n += 1
+	if n == 0:
+		row.free()
+		return null
+	return row
+
+
+## A dumbbell lift (its weights per dumbbell) whose day compared with was about twice as heavy at the top: most
+## likely typed as both dumbbells together, before 2026-11-28. Says so, with the key to fix it; null otherwise.
+static func _doubled_hint(cur: Dictionary, other, lift_name: String, wu: String) -> Variant:
+	if other == null or not (other is Dictionary) or bool(other.get("note", false)) or lift_name == "" or Pairs.n(App.settings(), lift_name) != 2:
+		return null
+	var top_now = 0.0
+	for one in LiftTrend.real_sets(cur.get("sets", [])):
+		top_now = maxf(top_now, float(one.get("weightKg", 0.0)))
+	var top_then = 0.0
+	for one in LiftTrend.real_sets(other.get("sets", [])):
+		top_then = maxf(top_then, float(one.get("weightKg", 0.0)))
+	if top_now <= 0.0 or top_then < top_now * 1.7:
+		return null
+	var d = Dates.format_date(str(other.date), {"month": "short", "day": "numeric"})
+	var r = Kit.row(Callable(), Pal.ACCENT2, Pal.ACCENT2, 8, 4, 0.12)
+	r.set_meta("lift_doubled", str(other.get("id", "")))
+	var p = Kit.para("%s says %s, about twice this day's %s. Weights are per dumbbell now: was it typed as both dumbbells together? Edit it to one dumbbell's weight (%s)." % [
+		d, Fmt.fmt_weight(top_then, wu), Fmt.fmt_weight(top_now, wu), Fmt.fmt_weight(top_then / 2.0, wu)], 12, Pal.TEXT)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.add(p)
+	return r
 
 
 ## Both sessions side by side, their top sets big, "VS" between them.
@@ -1329,5 +1400,11 @@ static func _log_row(h: Dictionary, older: Array, top: float, mode: String, wu: 
 		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		right.add_child(nl)
 	row.add_child(right)
+	# (2026-11-30) The day's workout, straight to editing (the row itself opens the day's sheet).
+	if not note and h.get("id") != null:
+		var ek = Kit.button("Edit", "secondary", LiftViews.edit_day.bind(h.id), "sm", "edit")
+		ek.tooltip_text = "Open this day's workout to change its sets"
+		ek.set_meta("log_edit", str(h.id))
+		row.add_child(Kit.vcenter(ek))
 	c.add(row)
 	return c

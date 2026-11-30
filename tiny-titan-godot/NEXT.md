@@ -28,6 +28,8 @@ sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish
 - [x] 2026-11-30: (workout minutes added and taken out again the same day: NO TIME IN THE APP) UNDER WAY on Today rows, the full swap list in the Log tab's More sheet.
 - [x] 2026-11-30: the daily deck: named challenge shapes (Tonnage Quest, Encore, Last Stand, Summit, Prove It, Rep Bank) beside a record. Ask the user how they feel in the gym; more shapes are one row each in Challenges.
 
+- [x] 2026-11-30: edit a past day from a lift's page (Edit keys, the doubled-dumbbell hint).
+
 ## Ideas the user has seen and not yet picked (for giving the app to other people)
 First run that asks what they do and their focus (today it defaults to the owner's "upper body first"); a warning
 that Safari and the Home Screen app keep separate data; a short "how it works" page; hide the PC / Google-script
