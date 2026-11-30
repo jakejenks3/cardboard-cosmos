@@ -1,0 +1,40 @@
+# Next up (handoff written 2026-11-29)
+
+Read CLAUDE.md first: it holds every feature, rule and change so far. This file is only the to-do list the last
+session left.
+
+## Polish (DONE 2026-11-29, second round: see CLAUDE.md "Polish, second round"; the user asked for "QOL or visual improvements for the workout/today/mission/challenge
+sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish (2026-11-29)")
+1. [x] Missions: one "Collect all" key when two or more missions are done, and a claimed "from yesterday" mission
+   stays as a DONE row for the rest of the day instead of vanishing (rows must not move under the finger).
+2. [x] The perfect-day chest (TodayView._perfect_row): say what is left in words ("Left: your run, PT"), and open as a
+   full-screen moment (LootPop-like) instead of a small row at the very bottom of the card.
+3. [x] Results reel after a workout: a "MISSION DONE" card for the day's challenge with its Claim key.
+4. [x] Today card: a small checklist of the day's lifts under "TODAY'S WORKOUT" (one cell each: done tick or not) when
+   there are 3 or more lifts, so the day reads at a glance without scrolling.
+5. [x] A newcomer's first day: the Today card says "Start with one workout" with a Log key instead of "No pattern yet".
+6. [x] Missions on the Hero tab in plain groups: FROM YESTERDAY ("gone at midnight"), TODAY, THIS WEEK (weekly ones can
+   only be claimed on the Adventure tab today).
+7. [x] "Swap one" as a real key with the trade shown before it is made.
+8. [x] The goal block on a Today row reads like the tile tapped ("55 lb" big, "GOAL · 8 REPS" small; it says "1×8").
+9. [x] Coming up tiles: say how big each day is ("4 lifts + run", "PREPPED").
+
+## Also done 2026-11-29 (asked after the list)
+- [x] Swap or skip a lift of today on the Today card (SwapView; see CLAUDE.md "SWAP OR SKIP A LIFT OF TODAY").
+- [x] Swap on every lift of the prep sheet too.
+- [x] The Realm's second season: stats from best lifts for the body weight, stats decide fights, a longer road, a
+  fresh start with the old progress archived (CLAUDE.md "THE SECOND SEASON"). Ask the user how the first region
+  or two feel on the phone; tune REF_STAT if region 3 or 4 is a wall or a walk.
+- [x] 2026-11-30: (workout minutes added and taken out again the same day: NO TIME IN THE APP) UNDER WAY on Today rows, the full swap list in the Log tab's More sheet.
+- [x] 2026-11-30: the daily deck: named challenge shapes (Tonnage Quest, Encore, Last Stand, Summit, Prove It, Rep Bank) beside a record. Ask the user how they feel in the gym; more shapes are one row each in Challenges.
+
+## Ideas the user has seen and not yet picked (for giving the app to other people)
+First run that asks what they do and their focus (today it defaults to the owner's "upper body first"); a warning
+that Safari and the Home Screen app keep separate data; a short "how it works" page; hide the PC / Google-script
+settings on the phone; units from the phone's region; strength standards that are not men-only.
+
+## Working rules learned the hard way (also in memory)
+- NO TIME anywhere: no workout timers, durations, minute estimates, time in recaps or stats (asked several times; a run's own time for pace is kept).
+- No helper-agent fan-outs unless the user asks: they burned the weekly allowance overnight on 2026-11-28/29.
+- When the user is gaming on the PC: nothing that runs the game, not even headless tests. Check idle time first.
+- Publish to the phone and push the branch without asking (standing permission), after testing.

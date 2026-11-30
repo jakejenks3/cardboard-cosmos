@@ -1,0 +1,627 @@
+class_name PhotoCompare
+extends RefCounted
+## Journey -> Body's THEN & NOW (2026-11-29, the user picked all of these from a list: "overlays and stuff to help
+## see difference"). One window:
+##   - the angle (Front / Side / Back);
+##   - QUICK PICKS: First vs latest, 4 weeks, 12 weeks, Same weight (game/photo_pick.gd), meta `photo_quick`;
+##   - three VIEWS (meta `photo_view`): SIDE BY SIDE; OVERLAY, the two photos in one frame, the newer one faded in
+##     by tap keys THEN / 25 / 50 / 75 / NOW (meta `photo_fade`) and a HOLD TO FLIP key (meta `photo_flip_hold`,
+##     button_down / button_up: no drag, a phone's scroll swallows drags); FLIP-BOOK, the angle through every date
+##     (Play / Pause, previous, next; meta `photo_flip`);
+##   - each date with previous / next keys (meta `photo_step` = "then:-1"...) and a tap on the date for the list;
+##   - the caption: days apart, both weights and the change, body fat when both have it (meta `photo_caption`);
+##   - LINE UP (meta `photo_lineup`): a sheet that moves and zooms one photo over a ghost of the other with nudge
+##     keys (ui/widgets/repeat_key.gd; meta `photo_nudge` = dir), saved in settings.photoAlign (PhotoStore), so
+##     every view and the saved picture draw both photos lined up (ui/widgets/photo_frame.gd);
+##   - SAVE PICTURE (meta `photo_save`): the pair with dates and weights, rendered off screen to a PNG (as a recap
+##     poster: RecapSheet), shared on the phone.
+## The angle, the dates and the view are kept while the game runs (static), so leaving the tab keeps them.
+
+const VIEWS = [["side", "Side by side"], ["overlay", "Overlay"], ["flip", "Flip-book"]]
+const FADES = [[0.0, "THEN"], [0.25, "25"], [0.5, "50"], [0.75, "75"], [1.0, "NOW"]]
+## Seconds a photo of the flip-book is shown.
+const FLIP_SEC = 0.7
+
+static var angle: String = "front"
+static var then_id = null
+static var now_id = null
+static var view: String = "side"
+static var fade: float = 0.5
+static var flip_at: int = -1
+static var playing: bool = false
+
+
+## The window, or null when no check-in has a photo.
+static func section(entries: Array, wu: String, rebuild: Callable) -> Control:
+	var any = entries.any(func(e): return PhotoPick.count(e) > 0)
+	if not any:
+		return null
+	PhotoStore.prune_once()
+	var card = Kit.section("photos", "THEN & NOW", "camera", Pal.GOOD, null, Callable(), 10, 10)
+	var angles = Kit.hbox(6)
+	for a in TT.PHOTO_ANGLES:
+		var ch = Kit.chip(TT.PHOTO_ANGLE_NAMES[a], a == angle, _set_angle.bind(a, rebuild), Pal.ACCENT2)
+		ch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		angles.add_child(ch)
+	card.add(angles)
+	var list = PhotoPick.with_angle(entries, angle)
+	if list.is_empty():
+		card.add(JourneyScreen.caption("No %s photos yet" % TT.PHOTO_ANGLE_NAMES[angle].to_lower(), 13))
+		return card
+	var pair = PhotoPick.resolve(list, then_id, now_id)
+	var then_e = pair.then
+	var now_e = pair.now
+	then_id = str(then_e.id)
+	now_id = str(now_e.id)
+	# Quick picks (only those that apply).
+	var opts = PhotoPick.quick_options(list)
+	if not opts.is_empty():
+		var qf = Kit.flow(6)
+		var on_id = PhotoPick.quick_id(list, then_id, now_id)
+		for o in opts:
+			var q = LogWidgets.mini_chip(str(o.label), str(o.id) == on_id, _quick.bind(str(o.then), str(o.now), rebuild), Pal.GOOD, 8)
+			q.set_meta("photo_quick", str(o.id))
+			qf.add_child(q)
+		card.add(qf)
+	# The views.
+	var keys = []
+	for v in VIEWS:
+		var k = Kit.choice(str(v[1]), view == str(v[0]), _set_view.bind(str(v[0]), rebuild), Pal.GOOD, 12)
+		k.set_meta("photo_view", str(v[0]))
+		keys.append(k)
+	card.add(Kit.choice_track(keys))
+	if list.size() < 2 and view != "side":
+		view = "side"
+	match view:
+		"overlay":
+			card.add(_overlay(then_e, now_e))
+			card.add(_dates(list, then_e, now_e, wu, rebuild))
+		"flip":
+			card.add(_flip(list, wu))
+		_:
+			card.add(_side(list, then_e, now_e, wu, rebuild))
+	if view != "flip":
+		if then_id != now_id:
+			card.add(_caption(then_e, now_e, wu))
+		else:
+			card.add(JourneyScreen.caption("Add another photo check-in to compare", 12))
+	# Line up and save.
+	if then_id != now_id and view != "flip":
+		var row = Kit.hbox(8)
+		var lu = Kit.button("Line up", "secondary", open_lineup.bind(then_e, now_e, wu, rebuild), "sm", "target")
+		lu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lu.set_meta("photo_lineup", true)
+		row.add_child(lu)
+		var sv = Kit.button("Save picture", "good", _on_save.bind(then_e, now_e, wu), "sm", "camera")
+		sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sv.set_meta("photo_save", true)
+		row.add_child(sv)
+		card.add(row)
+		var lw = PhotoPick.align_words(PhotoStore.align_of(PhotoPick.photo_of(now_e, angle)))
+		if lw != "As it comes" or not PhotoPick.is_plain(PhotoStore.align_of(PhotoPick.photo_of(then_e, angle))):
+			card.add(Kit.clip("Lined up: the photos are drawn moved and zoomed to match", 11, Pal.MUTED))
+	return card
+
+
+static func _set_angle(a: String, rebuild: Callable) -> void:
+	angle = a
+	then_id = null
+	now_id = null
+	flip_at = -1
+	rebuild.call()
+
+
+static func _set_view(v: String, rebuild: Callable) -> void:
+	view = v
+	playing = false
+	rebuild.call()
+
+
+static func _quick(t: String, n: String, rebuild: Callable) -> void:
+	Sfx.tick()
+	then_id = t
+	now_id = n
+	rebuild.call()
+
+
+static func _step(list: Array, which: String, dir: int, rebuild: Callable) -> void:
+	Sfx.tick()
+	if which == "then":
+		then_id = PhotoPick.step(list, then_id, dir)
+	else:
+		now_id = PhotoPick.step(list, now_id, dir)
+	rebuild.call()
+
+
+## A photo of the pair in its frame, drawn with its line-up.
+static func _frame(e: Dictionary, tap: bool = true) -> PhotoFrame:
+	var pid = PhotoPick.photo_of(e, angle)
+	var f = PhotoFrame.make(pid, open_viewer.bind(pid) if tap else Callable())
+	f.align = PhotoStore.align_of(pid)
+	return f
+
+
+## Side by side: the two photos, THEN and NOW, each with its date keys.
+static func _side(list: Array, then_e: Dictionary, now_e: Dictionary, wu: String, rebuild: Callable) -> Control:
+	var grid = Kit.grid(2, 8)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var pair = [then_e, now_e]
+	for i in range(2):
+		var e = pair[i]
+		var which = "then" if i == 0 else "now"
+		var cell = Kit.vbox(6)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var frame = PanelContainer.new()
+		frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var ring = Pal.ACCENT if i == 1 else Pal.BORDER
+		frame.add_theme_stylebox_override("panel", PixBox.make(Pal.OUTLINE, {"ring": ring, "lip": 1, "lip_color": Pal.OUTLINE.lightened(0.08), "pad_h": 4, "pad_v": 4}))
+		frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		frame.add_child(_frame(e))
+		cell.add_child(frame)
+		var tag_row = Kit.hbox(6)
+		tag_row.add_child(Kit.vcenter(Kit.tag("THEN" if i == 0 else "NOW", Pal.BORDER if i == 0 else Pal.ACCENT, i == 1, 12)))
+		if PhotoPick.weight_of(e) > 0.0:
+			tag_row.add_child(Kit.spacer())
+			tag_row.add_child(Kit.vcenter(Kit.label(Fmt.fmt_weight(PhotoPick.weight_of(e), wu), 13, Pal.TEXT, true)))
+		cell.add_child(tag_row)
+		cell.add_child(_date_keys(list, which, e, rebuild))
+		grid.add_child(cell)
+	return grid
+
+
+## A date with a key either side: previous / next check-in with this angle; a tap on the date lists them all.
+static func _date_keys(list: Array, which: String, e: Dictionary, rebuild: Callable) -> Control:
+	var row = Kit.hbox(4)
+	var i = PhotoPick.index_of(list, e.id)
+	var prev = Kit.icon_button("chevron_left", _step.bind(list, which, -1, rebuild), "An earlier photo", 34)
+	prev.disabled = i <= 0
+	prev.set_meta("photo_step", "%s:-1" % which)
+	row.add_child(prev)
+	var d = LogWidgets.mini_chip(Dates.format_date(str(e.date), {"month": "short", "day": "numeric", "year": "2-digit"}), false, _pick_date.bind(list, which, rebuild), null, 6)
+	d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	d.clip_text = true
+	d.set_meta("photo_date", which)
+	row.add_child(d)
+	var nxt = Kit.icon_button("chevron_right", _step.bind(list, which, 1, rebuild), "A later photo", 34)
+	nxt.disabled = i >= list.size() - 1
+	nxt.set_meta("photo_step", "%s:1" % which)
+	row.add_child(nxt)
+	return row
+
+
+## Both dates under the overlay, THEN and NOW, each with its keys.
+static func _dates(list: Array, then_e: Dictionary, now_e: Dictionary, wu: String, rebuild: Callable) -> Control:
+	var grid = Kit.grid(2, 8)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var pair = [then_e, now_e]
+	for i in range(2):
+		var cell = Kit.vbox(4)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var tag_row = Kit.hbox(6)
+		tag_row.add_child(Kit.vcenter(Kit.tag("THEN" if i == 0 else "NOW", Pal.BORDER if i == 0 else Pal.ACCENT, i == 1, 12)))
+		if PhotoPick.weight_of(pair[i]) > 0.0:
+			tag_row.add_child(Kit.spacer())
+			tag_row.add_child(Kit.vcenter(Kit.label(Fmt.fmt_weight(PhotoPick.weight_of(pair[i]), wu), 13, Pal.TEXT, true)))
+		cell.add_child(tag_row)
+		cell.add_child(_date_keys(list, "then" if i == 0 else "now", pair[i], rebuild))
+		grid.add_child(cell)
+	return grid
+
+
+## Overlay: one frame, THEN under, NOW over it as much as the fade says; a key held flips to the other. A fade
+## key refills this box in place: the same keys in the same places, so nothing moves under the finger.
+static func _overlay(then_e: Dictionary, now_e: Dictionary) -> Control:
+	var box = Kit.vbox(8)
+	_fill_overlay(box, then_e, now_e)
+	return box
+
+
+static func _fill_overlay(box: Control, then_e: Dictionary, now_e: Dictionary) -> void:
+	Kit.clear(box)
+	var wrap = CenterContainer.new()
+	var f = _frame(then_e, false)
+	f.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	f.keep_ratio = false
+	f.custom_minimum_size = Vector2(270, 360)
+	var nid = PhotoPick.photo_of(now_e, angle)
+	f.set_over(nid, fade)
+	f.over_align = PhotoStore.align_of(nid)
+	f.set_meta("photo_overlay", true)
+	wrap.add_child(f)
+	box.add_child(wrap)
+	var keys = []
+	for fd in FADES:
+		var k = Kit.choice(str(fd[1]), absf(fade - float(fd[0])) < 0.01, _set_fade.bind(float(fd[0]), box, then_e, now_e), Pal.ACCENT, 12)
+		k.set_meta("photo_fade", int(round(float(fd[0]) * 100.0)))
+		keys.append(k)
+	box.add_child(Kit.choice_track(keys))
+	var hold = Kit.button("Hold to flip", "secondary", Callable(), "sm", "repeat")
+	hold.set_meta("photo_flip_hold", true)
+	hold.button_down.connect(func(): f.set_over_alpha(0.0 if fade >= 0.5 else 1.0))
+	hold.button_up.connect(func(): f.set_over_alpha(fade))
+	box.add_child(hold)
+	box.add_child(Kit.para("THEN is under, NOW on top. Pick how much of NOW shows, or hold the key to flip between them.", 11, Pal.MUTED))
+
+
+static func _set_fade(v: float, box: Control, then_e: Dictionary, now_e: Dictionary) -> void:
+	Sfx.tick()
+	fade = v
+	if is_instance_valid(box):
+		_fill_overlay(box, then_e, now_e)
+
+
+## The flip-book: the angle through every date, oldest first.
+static func _flip(list: Array, wu: String) -> Control:
+	var box = Kit.vbox(8)
+	if flip_at < 0 or flip_at >= list.size():
+		flip_at = 0
+	var player = FlipPlayer.new()
+	player.list = list
+	player.wu = wu
+	player.angle = angle
+	box.add_child(player)
+	player.build()
+	return box
+
+
+## The caption under a pair: days apart, the weights and the change, body fat when both have it.
+static func _caption(then_e: Dictionary, now_e: Dictionary, wu: String) -> Control:
+	var c = PhotoPick.caption(then_e, now_e, wu)
+	var chips = Kit.flow(6)
+	chips.alignment = FlowContainer.ALIGNMENT_CENTER
+	chips.set_meta("photo_caption", str(c.apart))
+	chips.add_child(Kit.icon_chip("calendar", str(c.apart), Pal.ACCENT))
+	if c.change_kg != null:
+		var d = float(c.change_kg)
+		chips.add_child(Kit.tag(str(c.change), Pal.GOOD if d < 0.0 else Pal.SECOND, d < 0.0, 12))
+	if c.fat_change != null:
+		var fd = float(c.fat_change)
+		chips.add_child(Kit.tag(str(c.fat_words), Pal.GOOD if fd < 0.0 else Pal.RUN, fd < 0.0, 12))
+	return chips
+
+
+# ---------------------------------------------------------------------------
+# The date list, the viewer
+# ---------------------------------------------------------------------------
+
+static func _pick_date(list: Array, which: String, rebuild: Callable) -> void:
+	Sfx.tap()
+	var sh = Kit.sheet("%s photo" % ("Then" if which == "then" else "Now"))
+	sh.set_meta("photo_dates", which)
+	var wu = App.weight_unit()
+	var cur = then_id if which == "then" else now_id
+	for k in range(list.size() - 1, -1, -1):
+		var e = list[k]
+		var r = Kit.row(func():
+			if which == "then":
+				then_id = str(e.id)
+			else:
+				now_id = str(e.id)
+			sh.close()
+			rebuild.call(), Pal.ACCENT if str(e.id) == str(cur) else Pal.BORDER, null, 6, 4)
+		var h = Kit.hbox(8)
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var pf = PhotoFrame.make(PhotoPick.photo_of(e, angle), Callable(), PhotoStore.ROW_SIDE)
+		pf.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		pf.keep_ratio = false
+		pf.custom_minimum_size = Vector2(30, 40)
+		h.add_child(pf)
+		var w = Kit.clip(PhotoPick.entry_words(e, wu), 13, null, str(e.id) == str(cur))
+		w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(Kit.vcenter(w))
+		r.add(h)
+		sh.box.add_child(r)
+	sh.open()
+
+
+## One photo, whole, with its date and weight, and keys to the photos of the same angle before and after it.
+static func open_viewer(pid) -> void:
+	if pid == null:
+		return
+	var own = PhotoStore.owner_of(pid)
+	var sh = Kit.sheet("Progress photo")
+	sh.set_meta("photo_viewer", str(pid))
+	_fill_viewer(sh, str(pid), own)
+	sh.open()
+
+
+static func _fill_viewer(sh, pid: String, own: Dictionary) -> void:
+	Kit.clear(sh.box)
+	var big = PhotoFrame.make(pid)
+	big.contain = true
+	big.keep_ratio = false
+	big.custom_minimum_size = Vector2(40, 520)
+	sh.box.add_child(big)
+	if own.is_empty():
+		return
+	var a = str(own.angle)
+	var list = PhotoPick.with_angle(App.body(), a)
+	var i = PhotoPick.index_of(list, own.entry.id)
+	var row = Kit.hbox(6)
+	var prev = Kit.icon_button("chevron_left", func():
+		if i > 0:
+			var e = list[i - 1]
+			_fill_viewer(sh, str(PhotoPick.photo_of(e, a)), {"entry": e, "angle": a}), "An earlier photo", 40)
+	prev.disabled = i <= 0
+	row.add_child(prev)
+	var w = Kit.clip("%s · %s" % [TT.PHOTO_ANGLE_NAMES[a], PhotoPick.entry_words(own.entry, App.weight_unit())], 13, null, true)
+	w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	w.set_meta("photo_viewer_caption", true)
+	row.add_child(Kit.vcenter(w))
+	var nxt = Kit.icon_button("chevron_right", func():
+		if i >= 0 and i < list.size() - 1:
+			var e = list[i + 1]
+			_fill_viewer(sh, str(PhotoPick.photo_of(e, a)), {"entry": e, "angle": a}), "A later photo", 40)
+	nxt.disabled = i < 0 or i >= list.size() - 1
+	row.add_child(nxt)
+	sh.box.add_child(row)
+
+
+# ---------------------------------------------------------------------------
+# Line up
+# ---------------------------------------------------------------------------
+
+## The sheet: the NOW photo (or THEN) over a ghost of the other, moved and zoomed with nudge keys, saved.
+static func open_lineup(then_e: Dictionary, now_e: Dictionary, wu: String, rebuild: Callable) -> void:
+	Sfx.tap()
+	var sh = Kit.sheet("Line up the photos")
+	sh.set_meta("photo_lineup_sheet", true)
+	var st = {"which": "now", "t": {}, "then": then_e, "now": now_e}
+	st.t = PhotoStore.align_of(PhotoPick.photo_of(now_e, angle))
+	_fill_lineup(sh, st, rebuild)
+	sh.open()
+
+
+static func _fill_lineup(sh, st: Dictionary, rebuild: Callable) -> void:
+	Kit.clear(sh.box)
+	var moving = st.now if st.which == "now" else st.then
+	var other = st.then if st.which == "now" else st.now
+	var mid = PhotoPick.photo_of(moving, angle)
+	var oid = PhotoPick.photo_of(other, angle)
+	sh.box.add_child(Kit.para("Move the %s photo until the body sits on the faint one: the same height, the same place. Every compare and the saved picture use it." % ("NOW" if st.which == "now" else "THEN"), 12, Pal.MUTED))
+	var keys = []
+	for w in [["then", "Move THEN"], ["now", "Move NOW"]]:
+		var k = Kit.choice(str(w[1]), st.which == str(w[0]), func():
+			st.which = str(w[0])
+			var mv = st.now if st.which == "now" else st.then
+			st.t = PhotoStore.align_of(PhotoPick.photo_of(mv, angle))
+			_fill_lineup(sh, st, rebuild), Pal.ACCENT2, 12)
+		keys.append(k)
+	sh.box.add_child(Kit.choice_track(keys))
+	var wrap = CenterContainer.new()
+	var f = PhotoFrame.make(mid)
+	f.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	f.keep_ratio = false
+	f.custom_minimum_size = Vector2(240, 320)
+	f.align = st.t
+	f.set_over(oid, 0.45)
+	f.over_align = PhotoStore.align_of(oid)
+	f.guides = true
+	f.set_meta("photo_lineup_frame", true)
+	wrap.add_child(f)
+	sh.box.add_child(wrap)
+	var words = Kit.clip(PhotoPick.align_words(st.t), 12, Pal.TEXT, true)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.set_meta("photo_align_words", true)
+	sh.box.add_child(words)
+	var nudge = func(dir: String):
+		st.t = PhotoPick.nudge(st.t, dir)
+		f.set_align(st.t)
+		words.text = PhotoPick.align_words(st.t)
+	var pad = Kit.hbox(6)
+	pad.alignment = BoxContainer.ALIGNMENT_CENTER
+	for d in [["arrow_left", "left", "Move left"], ["arrow_up", "up", "Move up"], ["arrow_down", "down", "Move down"], ["arrow_right", "right", "Move right"], ["minus", "out", "Smaller"], ["plus", "in", "Bigger"]]:
+		var k = RepeatKey.make(str(d[0]), "", nudge.bind(str(d[1])), str(d[2]))
+		k.set_meta("photo_nudge", str(d[1]))
+		pad.add_child(k)
+	sh.box.add_child(pad)
+	sh.box.add_child(Kit.clip("Hold a key to keep it moving", 11, Pal.MUTED))
+	var row = Kit.hbox(8)
+	var reset = Kit.button("Reset", "ghost", func():
+		st.t = PhotoPick.nudge(st.t, "reset")
+		f.set_align(st.t)
+		words.text = PhotoPick.align_words(st.t), "sm")
+	reset.set_meta("photo_nudge", "reset")
+	row.add_child(reset)
+	var save = Kit.button("Save", "good", func():
+		var ch = {}
+		ch[str(mid)] = st.t
+		PhotoStore.set_aligns(ch)
+		Sfx.pop()
+		sh.close()
+		rebuild.call(), "sm", "check")
+	save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save.set_meta("photo_lineup_save", true)
+	row.add_child(save)
+	sh.box.add_child(row)
+
+
+# ---------------------------------------------------------------------------
+# The picture to keep
+# ---------------------------------------------------------------------------
+
+## The before / after picture: the two photos lined up, their dates and weights, the change.
+static func picture(then_e: Dictionary, now_e: Dictionary, wu: String) -> Control:
+	var p = PanelContainer.new()
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	p.add_theme_stylebox_override("panel", PixBox.window(14, 14, null, 0))
+	p.set_meta("tt_paper", true)
+	var v = Kit.vbox(8)
+	p.add_child(v)
+	var cap = PhotoPick.caption(then_e, now_e, wu)
+	var head = Kit.label("%s · %s" % [TT.PHOTO_ANGLE_NAMES[angle], str(cap.apart)], 16, Pal.TEXT, true)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(head)
+	var row = Kit.hbox(10)
+	var pair = [then_e, now_e]
+	for i in range(2):
+		var cell = Kit.vbox(4)
+		var f = _frame(pair[i], false)
+		f.keep_ratio = false
+		f.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		f.custom_minimum_size = Vector2(240, 320)
+		cell.add_child(f)
+		var d = Kit.label("%s  %s" % ["THEN" if i == 0 else "NOW", Dates.format_date(str(pair[i].date), {"month": "short", "day": "numeric", "year": "numeric"})], 13, Pal.TEXT, true)
+		cell.add_child(d)
+		if PhotoPick.weight_of(pair[i]) > 0.0:
+			cell.add_child(Kit.label(Fmt.fmt_weight(PhotoPick.weight_of(pair[i]), wu), 13, Pal.MUTED, true))
+		row.add_child(cell)
+	v.add_child(row)
+	var bits = []
+	if str(cap.change) != "":
+		bits.append(str(cap.change))
+	if str(cap.fat_words) != "":
+		bits.append(str(cap.fat_words))
+	if not bits.is_empty():
+		var ch = Kit.label(" · ".join(PackedStringArray(bits)), 15, Pal.TEXT, true)
+		ch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(ch)
+	var foot = Kit.label("Tiny Titan", 11, Pal.MUTED)
+	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	v.add_child(foot)
+	return p
+
+
+## Render the picture off screen to a PNG; its path, or "" when it could not be made.
+static func save_picture(then_e: Dictionary, now_e: Dictionary, wu: String) -> String:
+	var host = Kit.overlay_root
+	if host == null or not host.is_inside_tree():
+		return ""
+	var tree = host.get_tree()
+	var vp = SubViewport.new()
+	vp.transparent_bg = false
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.size = Vector2i(560, 520)
+	var root = Control.new()
+	root.theme = Kit.theme()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var bg = ColorRect.new()
+	bg.color = Pal.BG
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(bg)
+	var p = picture(then_e, now_e, wu)
+	p.position = Vector2(16, 16)
+	root.add_child(p)
+	vp.add_child(root)
+	host.add_child(vp)
+	await tree.process_frame
+	await tree.process_frame
+	var need = p.get_combined_minimum_size()
+	p.size = need
+	vp.size = Vector2i(int(need.x) + 32, int(need.y) + 32)
+	await tree.process_frame
+	await tree.process_frame
+	await RenderingServer.frame_post_draw
+	var img = vp.get_texture().get_image()
+	vp.queue_free()
+	if img == null or img.is_empty():
+		return ""
+	var dir = App.recap_dir()
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path = dir.path_join("before-after-%s-%s-%s.png" % [angle, str(then_e.date), str(now_e.date)])
+	if img.save_png(path) != OK:
+		return ""
+	return path
+
+
+static func _on_save(then_e: Dictionary, now_e: Dictionary, wu: String) -> void:
+	var path = await save_picture(then_e, now_e, wu)
+	if path == "":
+		Sfx.error()
+		App.toast("Could not save the picture.", "bad", "warning")
+		return
+	Sfx.shutter()
+	last_saved = path
+	if WebFiles.available():
+		# The phone: to the share sheet (Save Image, Messages...). The photos never leave the device otherwise.
+		WebFiles.save(path.get_file(), "image/png", FileAccess.get_file_as_bytes(path), "Save or share the picture")
+		return
+	App.toast("Saved to %s" % path.get_base_dir().get_file().path_join(path.get_file()), "good", "camera")
+	if not App.is_test_data():
+		OS.shell_show_in_file_manager(ProjectSettings.globalize_path(path))
+
+
+## The last picture saved (a walkthrough checks it).
+static var last_saved: String = ""
+
+
+## The flip-book's player: the photo, its date and weight, Play / Pause and previous / next. Its own clock
+## stops with it (it is freed with the view).
+class FlipPlayer extends VBoxContainer:
+	var list: Array = []
+	var wu: String = "kg"
+	var angle: String = "front"
+	var _frame: PhotoFrame = null
+	var _words: Label = null
+	var _play: Button = null
+	var _t: float = 0.0
+
+	func build() -> void:
+		add_theme_constant_override("separation", 8)
+		set_meta("photo_flip", true)
+		var wrap = CenterContainer.new()
+		_frame = PhotoFrame.make(null, Callable(), PhotoStore.FLIP_SIDE)
+		_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_frame.keep_ratio = false
+		_frame.custom_minimum_size = Vector2(270, 360)
+		wrap.add_child(_frame)
+		add_child(wrap)
+		_words = Kit.clip("", 13, null, true)
+		_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_words.set_meta("photo_flip_words", true)
+		add_child(_words)
+		var row = Kit.hbox(8)
+		var prev = Kit.icon_button("chevron_left", func(): _go(-1, true), "An earlier photo", 40)
+		row.add_child(prev)
+		_play = Kit.button("Play", "good", _toggle, "sm", "sun")
+		_play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_play.set_meta("photo_flip_play", true)
+		row.add_child(_play)
+		var nxt = Kit.icon_button("chevron_right", func(): _go(1, true), "A later photo", 40)
+		row.add_child(nxt)
+		add_child(row)
+		add_child(Kit.para("Every %s photo from the first to the latest. Line them up first for the clearest view." % TT.PHOTO_ANGLE_NAMES[angle].to_lower(), 11, Pal.MUTED))
+		_show()
+		set_process(PhotoCompare.playing)
+
+	func _show() -> void:
+		if list.is_empty():
+			return
+		var i = clampi(PhotoCompare.flip_at, 0, list.size() - 1)
+		var e = list[i]
+		var pid = PhotoPick.photo_of(e, angle)
+		_frame.set_photo(pid)
+		_frame.set_align(PhotoStore.align_of(pid))
+		_words.text = "%d of %d · %s" % [i + 1, list.size(), PhotoPick.entry_words(e, wu, false)]
+		_play.text = "Pause" if PhotoCompare.playing else "Play"
+
+	func _go(d: int, by_hand: bool) -> void:
+		if list.is_empty():
+			return
+		if by_hand:
+			Sfx.tick()
+			PhotoCompare.playing = false
+			set_process(false)
+		var n = list.size()
+		PhotoCompare.flip_at = (clampi(PhotoCompare.flip_at, 0, n - 1) + d + n) % n
+		_show()
+
+	func _toggle() -> void:
+		Sfx.tick()
+		PhotoCompare.playing = not PhotoCompare.playing
+		_t = 0.0
+		set_process(PhotoCompare.playing)
+		_show()
+
+	func _process(delta: float) -> void:
+		if not PhotoCompare.playing or not is_visible_in_tree():
+			return
+		_t += delta
+		if _t >= PhotoCompare.FLIP_SEC:
+			_t = 0.0
+			_go(1, false)
+
+	func _exit_tree() -> void:
+		set_process(false)
