@@ -209,6 +209,57 @@ func both_sides(lift_name: String) -> bool:
 ## Say that a lift's reps are both sides added up, or that they are not. No
 ## XP and no record changes; the day's plan and the missions are made again,
 ## since their aims go by it.
+## The player's gyms and setups for cable and machine lifts (Stations): stored ones and those in the log, in an
+## order that does not move. Cached until the save changes.
+var _st_key: String = ""
+var _st_list: Array = []
+
+func stations() -> Array:
+	var key = str(saved.get("updatedAt", ""))
+	if key != _st_key:
+		_st_key = key
+		_st_list = Stations.listed(saved.settings, sessions())
+	return _st_list
+
+
+## Put a station on the list (or take it off: only one never used goes; one in the log is still found there).
+## Nothing is worked out again.
+func set_station(station: String, on: bool = true) -> void:
+	var now = Stations.with_station(saved.settings, station, on)
+	if now == Array(saved.settings.get(Stations.KEY, [])):
+		return
+	saved.settings[Stations.KEY] = now
+	saved.updatedAt = now_ms()
+	_write()
+	changed.emit()
+
+
+## The player's gyms (Gyms: a name, the station its cables and machines are written with, what it has) and the gym of
+## a day. Picking a day's gym makes the day's plan again (only the ways that are there).
+func gyms() -> Array:
+	return Gyms.list(saved.settings)
+
+
+func day_gym(date: String):
+	return Gyms.of_day(saved.settings, date)
+
+
+func set_day_gym(date: String, id: String) -> void:
+	update_settings({Gyms.DAY_KEY: Gyms.with_day(saved.settings, date, id, today)})
+
+
+func save_gym(gym: Dictionary) -> void:
+	update_settings({Gyms.KEY: Gyms.with_gym(saved.settings, gym)})
+
+
+func remove_gym(id: String) -> void:
+	var days = Gyms.with_day(saved.settings, "", "", today)
+	for d in days.keys():
+		if str(days[d]) == id:
+			days.erase(d)
+	update_settings({Gyms.KEY: Gyms.with_gym(saved.settings, null, id), Gyms.DAY_KEY: days})
+
+
 func set_both_sides(lift_name: String, on: bool) -> void:
 	if Sides.key(lift_name) == "" or Sides.both(saved.settings, lift_name) == on:
 		return
@@ -312,6 +363,27 @@ func rename_lift(old_name: String, new_name: String) -> Dictionary:
 		for k in names.keys():
 			if Xp.normalize_exercise(str(names[k])) == old_key:
 				names[k] = want
+	# (2026-11-30) Its goals with a date (LiftGoals) and the days prepped with it (Prep: a lift, the lift it stands in
+	# for, a lift skipped) go with it too.
+	for g in saved.get("goals", []):
+		if g is Dictionary and Xp.normalize_exercise(str(g.get("lift", ""))) == old_key:
+			g["lift"] = want
+	var preps = saved.settings.get(Prep.KEY)
+	if preps is Dictionary:
+		for d in preps.keys():
+			var p = preps[d]
+			if not (p is Dictionary):
+				continue
+			for l in p.get("lifts", []):
+				if l is Dictionary:
+					for f in ["name", "from"]:
+						if Xp.normalize_exercise(str(l.get(f, ""))) == old_key:
+							l[f] = want
+			var sk = p.get("skipped")
+			if sk is Array:
+				for k in range(sk.size()):
+					if Xp.normalize_exercise(str(sk[k])) == old_key:
+						sk[k] = want
 	_commit()
 	return {"ok": true, "sessions": n, "joined": joined, "name": want}
 

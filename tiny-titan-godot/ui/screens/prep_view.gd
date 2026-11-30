@@ -202,6 +202,10 @@ static func _fill() -> void:
 	if _label != "":
 		head.add_child(Kit.vcenter(Kit.tag(_label, Pal.LIFT, true, 12)))
 	sh.box.add_child(head)
+	# Where the day is trained (Gyms, 2026-11-30): its lifts and their ways are what that gym has.
+	var gp = GymsView.picker(_date, PrepView._on_gym)
+	if gp != null:
+		sh.box.add_child(gp)
 	var labels = _group_labels()
 	for i in range(_lifts.size()):
 		if i > 0 and _linked(i - 1):
@@ -591,6 +595,38 @@ static func _fill_new_note(names: Array, taken: Array) -> void:
 
 ## The ways to do a lift: itself, the player's other variations of it, other places and gear, the family's
 ## stand-ins (Missions.options_for), then the library's other variations of the movement.
+## A gym picked for the day (GymsView.picker): every lift that is not there as it is becomes its way at that gym (a
+## cable or machine written as that gym's; one the gym does not have, the first of its ways that is there and done
+## before, else the first there).
+static func _on_gym(id: String) -> void:
+	var gym = App.day_gym(_date) if id != "" else null
+	# (the ways each card offers are worked out again for the gym)
+	for x in _lifts:
+		x.erase("_ways")
+	if gym != null:
+		var moved = 0
+		for i in range(_lifts.size()):
+			var nm = str(_lifts[i].name)
+			var to = Gyms.here(nm, gym)
+			if to == "":
+				to = Gyms.plain_here(nm, gym)
+			if to == "":
+				var ways = _ways(nm).slice(1)
+				for w in ways:
+					if _hist.has(Xp.normalize_exercise(str(w))):
+						to = str(w)
+						break
+				if to == "" and not ways.is_empty():
+					to = str(ways[0])
+			if to != "" and Xp.normalize_exercise(to) != Xp.normalize_exercise(nm):
+				_set_way(i, to)
+				_lifts[i].erase("_ways")
+				moved += 1
+		if moved > 0:
+			App.toast("At %s: %d lift%s changed to what is there" % [str(gym.name), moved, "" if moved == 1 else "s"], "good", "check")
+	_changed()
+
+
 static func _ways(lift_name: String) -> Array:
 	var out = [lift_name]
 	var seen = {Xp.normalize_exercise(lift_name): true}
@@ -608,6 +644,22 @@ static func _ways(lift_name: String) -> Array:
 			if not seen.has(k2) and out.size() < MAX_WAYS:
 				seen[k2] = true
 				out.append(nm)
+	# With a gym for the day (Gyms): the ways there, each written as done at that gym (the lift itself stays first).
+	var gym = App.day_gym(_date)
+	if gym != null:
+		var fit = [lift_name]
+		var keys = [Xp.normalize_exercise(lift_name)]
+		var pool = out.slice(1)
+		if Gyms.here(lift_name, gym) == "":
+			pool.push_front(Gyms.plain_here(lift_name, gym))
+		for w in pool:
+			if str(w) == "":
+				continue
+			var w2 = Gyms.here(str(w), gym)
+			if w2 != "" and not keys.has(Xp.normalize_exercise(w2)):
+				keys.append(Xp.normalize_exercise(w2))
+				fit.append(w2)
+		out = fit
 	return out
 
 

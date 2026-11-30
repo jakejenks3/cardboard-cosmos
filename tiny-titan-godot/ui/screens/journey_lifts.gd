@@ -892,7 +892,35 @@ static func _variation_chips(vf: Control, sheet: Sheet, e: Dictionary, rows: Arr
 	var done = choices.filter(func(d): return d.st != null)
 	if not done.is_empty():
 		vf.add_child(Kit.label("YOUR VARIATIONS" if done.size() > 1 else "YOUR VARIATION", 10, Pal.MUTED, true))
+	# Done at two gyms or more (Stations, 2026-11-30): the variations by gym, under a caption each (meta
+	# `variation_gym`), in the AT keys' order, the ones that say no gym last.
+	var gym_of = {}
 	for d in done:
+		gym_of[str(d.name)] = Stations.of_name(str(d.name))
+	var gyms = []
+	for d in done:
+		if not gyms.has(gym_of[str(d.name)]):
+			gyms.append(gym_of[str(d.name)])
+	if gyms.size() > 1:
+		var order = Stations.listed({}, App.sessions())
+		gyms.sort_custom(func(a, b):
+			var ia = order.find(a) if a != "" else 999
+			var ib = order.find(b) if b != "" else 999
+			return (ia if ia >= 0 else 500) < (ib if ib >= 0 else 500))
+		var sorted = []
+		for g in gyms:
+			for d in done:
+				if gym_of[str(d.name)] == g:
+					sorted.append(d)
+		done = sorted
+	var gym_shown = null
+	for d in done:
+		if gyms.size() > 1 and gym_of[str(d.name)] != gym_shown:
+			gym_shown = gym_of[str(d.name)]
+			var gw = ("AT " + str(gym_shown).to_upper() + ("" if Stations.full_name(str(gym_shown)) == str(gym_shown) else " · " + Stations.full_name(str(gym_shown)))) if gym_shown != "" else "NO GYM SAID"
+			var gl = Kit.label(gw, 11, Pal.LIFT if gym_shown != "" else Pal.MUTED, true)
+			gl.set_meta("variation_gym", str(gym_shown))
+			vf.add_child(Kit.pad(gl, 2, 4, 0, 0))
 		var here = d.name == pick.name
 		var r = Kit.row(Callable() if here else JourneyLifts._switch.bind(sheet, e, rows, str(d.variation)), Pal.LIFT if here else Pal.LINE, Pal.LIFT if here else null, 6, 1, 0.14 if here else 0.0)
 		r.set_meta("variation_row", str(d.variation))

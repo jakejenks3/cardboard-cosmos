@@ -1274,6 +1274,14 @@ static func day_plan(sessions: Array, today: String, marks: Dictionary = {}, set
 				"new": false, "last": l.last.sets, "lastDate": str(l.last.date)}]
 		else:
 			l["options"] = options_for(l, hist, avoid, marks)
+	# The day's gym (Gyms, 2026-11-30): only the ways that are there, a cable or machine written as that gym's; the lift
+	# becomes the first of them done before (a prepped lift stays the player's pick).
+	var gym = Gyms.of_day(settings, today)
+	if gym != null:
+		for l in extra + lifts:
+			if not bool(l.pt):
+				Gyms.fit_lift(l, gym, hist, bool(l.get("prep", false)))
+		new = Gyms.fit_new(new, gym)
 	# A lift whose reps are both sides added up (Sides): its sets say so, here
 	# and in every way to do it, so whatever makes an aim of them goes by one side.
 	for l in extra + lifts:
@@ -1307,7 +1315,7 @@ static func day_plan(sessions: Array, today: String, marks: Dictionary = {}, set
 		"cycle": cycle, "kind": kind, "after": dk.after, "afterDate": dk.afterDate, "picked": dk.picked, "moves": avoid, "marks": marks,
 		"focus": focus, "off": off, "call": call, "set_aside": set_aside,
 		"rest": {"due": off, "call": call},
-		"run": run_goal, "runToday": run_today, "prepped": prepped,
+		"run": run_goal, "runToday": run_today, "prepped": prepped, "gym": gym,
 		"doseToday": Dose.day_dose(extra + lifts, before, today, marks, settings, kind, group) if (focus != "" and not off) else []}
 
 
@@ -1594,7 +1602,7 @@ static func daily(today: String, data: Dictionary, state: Dictionary, claims: Ar
 			desc += " Try: " + str(opts[0].tip)
 		if not alts.is_empty():
 			desc += (" Or another way (%s): beat its last time." % ", ".join(PackedStringArray(alts))) if not opts.is_empty() else (" Or: %s." % ", ".join(PackedStringArray(alts)))
-		out.append(_mission("t:%s:beat:%s" % [today, Xp.normalize_exercise(str(l.name))], "daily", today, "%s challenge" % str(main.move), desc, "sword", "lift",
+		out.append(_mission("t:%s:beat:%s" % [today, Xp.normalize_exercise(str(l.get("planned_as", l.name)))], "daily", today, "%s challenge" % str(main.move), desc, "sword", "lift",
 			1, 1 if did else 0, "", 250, claims,
 			{"lift": str(main.name), "why": str(l.why), "aim": aim.sets, "ways": ways, "planned": str(l.name), "options": opts, "hit": hit_types, "challenge": true,
 			"goal": goal}))

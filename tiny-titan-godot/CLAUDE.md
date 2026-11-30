@@ -1412,6 +1412,58 @@ is the Windows handoff.
   `log_edit`; the row itself still opens the day's sheet). A dumbbell lift (`Pairs.n` 2) whose day compared with is 1.7
   times today's top weight or more says it was probably typed as both dumbbells together, with half its weight to type
   (`_doubled_hint`, meta `lift_doubled`). Walkthrough `tests/shots/editday.gd` (year data, also --fingers).
+- GYMS FOR CABLE AND MACHINE LIFTS (2026-11-30, the user: "I'm currently switching between a few gyms... For dumbbells
+  everything is the same of course. But for machine and cable exercises there are always variations... give me the
+  option to select between common machine and cable brands only when inputting those during a workout"; their gyms:
+  Home, LF (Life Fitness), Nautilus; "no plain cable, want all labeled"). `game/stations.gd` (`Stations`, pure).
+  - A gym is a PLACE word of the variation, as home / gym were (2026-11-21): `LiftNames.VOCAB` has the brands as kind
+    "place" with a fourth field "brand" (LF / "life fitness", Nautilus, Hammer Strength, Cybex, Matrix, Precor,
+    Technogym, Hoist, Freemotion, Keiser, Star Trac), written just before the equipment and keeping their capitals
+    after the first word (`_written`: "Bicep Curl - Bayesian Nautilus cable", "Lat Pulldown - Single arm LF");
+    `PLACE_WORDS` has the one-word ones. Each gym's variation has its own history, records, aim and challenges. Nothing
+    new is stored on a session.
+  - `Stations.of_name`, `applies` (cable or machine by the variation's words, else the movement's equipment; or a name
+    that says a gym), `at(lift, gym)` (the place words out, the gym's in, `LiftNames.canon`), `uses`, `listed(settings,
+    sessions)` (Home first, then by name, Gym last), `with_station`, `COMMON`, `full_name`. STORED: `settings.stations`
+    = gyms put on the list before they were used (`App.stations()` cached, `App.set_station`).
+  - The Log tab: a cable or machine exercise card has an AT line under its keys (`LogLiftEditor._station_line`, meta
+    `station_line` = the gym its name says; keys `station_key` = the gym, `station_on`; "+ Gym" meta `station_add`). A
+    tap is `set_station_of(i, gym)`: the exercise becomes that gym's variation; its last sets there come in when it was
+    done there and no set is ticked yet, else the sets stay; draft field `_station` keeps the card's title (`_named`).
+    "+ Gym" opens `open_stations` (sheet meta `stations_sheet`; YOUR GYMS with uses, a cross on one never used, meta
+    `station_drop`; ADD ONE, the common brands; rows meta `station_pick`). Not for dumbbells, barbells or bodyweight.
+  - A lift's page lists its variations BY GYM when they were done at two or more (`JourneyLifts._variation_chips`,
+    captions meta `variation_gym`: "AT LF · Life Fitness", "AT NAUTILUS", "NO GYM SAID" last).
+  - `App.rename_lift` now also moves a lift's goals with a date and the days prepped with it (lifts, `from`, `skipped`).
+  - The user's own lifts were put under their gyms on 2026-11-30 (on a scratch copy of the phone's synced save, every
+    total checked unchanged, then sent through the note's script; backup "2026-11-30 before gym names (phone copy rev
+    9)"): 15 lifts renamed (the old "Gym" ones to Nautilus, the LF ones written one way, one plain lift given its
+    equipment), the map kept outside the project. One machine lift was left without a gym (not asked about).
+  - Tests: `tests/stations_test.gd`; walkthrough `tests/shots/stations.gd` (year data, also --fingers).
+  - NAMED GYMS AND THE GYM OF A DAY (the same day: the user trains at home (a home cable) and at two gyms, one with
+    Nautilus and one with LF cables and machines: "Make that an option when doing a day prep or when going to log stuff
+    for a day. Then the all should automatically pool options that are available there, like their machines or cables
+    along with each place also having dumbbells and barbells"). The user's own gym names are kept out of the repo. `game/gyms.gd` (`Gyms`, pure). STORED:
+    `settings.gyms` = [{id, name, station (the place word its cables and machines are written with), gear: "cable" /
+    "machine"}]; `settings.dayGyms` = {date: gym id} (`KEPT_DAYS` 30). Free weights, bodyweight and bands are at every
+    gym. `Gyms.here(lift, gym)`: itself when it needs no cable or machine, written with the gym's station when the gym
+    has its kind, "" when not (a machine at home); `plain_here`: the movement on the gym's cable when the gym lacks its
+    machine ("Lat Pulldown - Home"); `kind_of`, `gear_words`, `fit_lift`, `fit_new`, `with_day`, `with_gym`, `new_id`.
+    `Stations.listed` also lists the gyms' stations, and the AT keys are named by gym (the gym's name, not "LF").
+  - The DAY'S PLAN with a gym (`Missions.day_plan` -> `Gyms.fit_lift` on every lift, `fit_new` on "try something new";
+    `plan.gym`): the ways are the ones there; the lift becomes itself at that gym (even the first time there: no last
+    sets), else the movement on its cable, else the first way there done before; `l.planned_as` = the name planned
+    without the gym, and the day's challenge keeps its id by it. A prepped lift stays the player's pick (only its ways
+    are fitted). So the Today card, Start workout, the Log tab's plan card, missions and Coming up follow the gym.
+  - Screens: `ui/screens/gyms_view.gd` (`GymsView.picker(date, on_pick)`: "GYM [Home][..][..] Edit" and a line of what
+    the gym has; metas `gym_picker` = date, `gym_key` = id, `gym_on`, `gym_edit`, `gym_words`; the lit one tapped again
+    = no gym. `GymsView.open()`: the gyms sheet, meta `gyms_sheet`, rows `gym_row`, form `gym_name_box`, `gym_brand`,
+    `gym_gear`, `gym_save`, `gym_remove`). The prep sheet has the row under its intro (`PrepView._on_gym`: every lift
+    not there becomes its way there; `_ways` offers only what is there). The Log tab's lift form has it in a card at the
+    top (meta `log_gym`; `LogLiftEditor._on_gym_picked`: exercises with no set ticked switch, `_to_name`), and a lift
+    added there is that gym's (`add_exercise`). With no gyms neither row is shown.
+  - Set up on the user's save the same day: Home (cable) and their two gyms (Nautilus, and LF, both cables and
+    machines). Tests: `tests/gyms_test.gd`; walkthrough `tests/shots/gyms.gd` (made-up gyms; year data, also --fingers).
 - Overnight 2026-11-28/29: helper workflows ran into the 5-hour limit and took the weekly allowance from 51% to 97% while
   building little. Do not start agent fan-outs for this user unless they ask for one in so many words.
 - A `*_local*` file is never in a build (2026-11-28: the owner's one-off book repair, app/fixes_local.gd, had been
@@ -2876,6 +2928,8 @@ godot --headless --path . --script res://tests/body_load_test.gd
 godot --headless --path . --script res://tests/steps_test.gd
 godot --headless --path . --script res://tests/optional_test.gd
 godot --headless --path . --script res://tests/photo_pick_test.gd
+godot --headless --path . --script res://tests/stations_test.gd
+godot --headless --path . --script res://tests/gyms_test.gd
 godot --headless --path . --script res://tests/rpg_shell_test.gd
 godot --headless --path . --script res://tests/rpg_stats_test.gd
 godot --headless --path . --script res://tests/rpg_boosts_test.gd
@@ -2953,6 +3007,8 @@ tidy (the exercise card's title, last / aim box and green done sets, the plan's 
 fx (a fight's effects filmed frame by frame into sheets, the result as it plays, every effect on a catalogue page; year data),
 editday (a past day of a lift edited from its page: the doubled-dumbbell hint, Edit keys, the Logbook's; year data, also --fingers),
 newcomer (a first day with no workouts: the Today card's "Start with one workout" and its Log key; `fresh` data, also --fingers),
+stations (a cable or machine lift at different gyms: the Log tab's AT line, + Gym, saved by gym, the lift page by gym; year data, also --fingers),
+gyms (named gyms: the Log tab's GYM row switching a workout's cables, the prep sheet's row, the gyms sheet; year data, also --fingers),
 swap (a lift of today swapped on the Today card: same lift other equipment, same muscle, typed; back; logged and ticked; skipped and put back; the prep sheet's Swap; year data, also --fingers),
 realdoc (the real Google Doc, see below). Demo data: fresh, new, week, year.
 

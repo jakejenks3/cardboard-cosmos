@@ -29,6 +29,11 @@ sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish
 - [x] 2026-11-30: the daily deck: named challenge shapes (Tonnage Quest, Encore, Last Stand, Summit, Prove It, Rep Bank) beside a record. Ask the user how they feel in the gym; more shapes are one row each in Challenges.
 
 - [x] 2026-11-30: edit a past day from a lift's page (Edit keys, the doubled-dumbbell hint).
+- [x] 2026-11-30: gyms for cable and machine lifts (Home, LF, Nautilus and common brands): the Log tab's AT line, a
+  lift's page by gym, the user's lifts renamed by gym; named gyms (home and their two gyms) picked for a day in its prep or
+  the Log tab, the day's plan offering only what is there. Open: one machine lift has no gym yet; the Today card shows
+  no gym key of its own (its Prep key leads to one); whether Home also has a bar and plates was assumed (free weights
+  are at every gym).
 
 ## Ideas the user has seen and not yet picked (for giving the app to other people)
 First run that asks what they do and their focus (today it defaults to the owner's "upper body first"); a warning

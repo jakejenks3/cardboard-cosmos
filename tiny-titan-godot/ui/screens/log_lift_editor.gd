@@ -285,6 +285,16 @@ func build(parent: Control) -> void:
 				blank["planned"] = true
 			exercises.append(blank)
 
+	# Where the workout is (Gyms, 2026-11-30): a key a gym; its cables and machines become the lifts' way, and the
+	# day's plan below offers only what is there.
+	if _files_names:
+		var gp = GymsView.picker(_day(), _on_gym_picked)
+		if gp != null:
+			var gc = Kit.card(4, Callable(), 8)
+			gc.set_meta("log_gym", true)
+			gc.add(gp)
+			parent.add_child(gc)
+
 	# The day's plan as keys (LogPlanCard): first of all while the workout is
 	# empty, else under the exercises, where the next lift is added.
 	var plan_card = LogPlanCard.build(self)
@@ -538,6 +548,11 @@ func _exercise_card(i: int) -> Card:
 		pw.set_meta("pair_hint", pon)
 		pr.add_child(Kit.vcenter(pw))
 		c.add(Kit.pad(pr, 6, 0, 4, 0))
+	# Where a cable or machine lift is done (Stations, 2026-11-30): a key a gym, the one its name says lit; a tap makes
+	# the exercise that gym's variation, with its own last time and aim. Only for cable and machine lifts, on a line of
+	# its own that is there whatever is picked, so nothing moves when a key is tapped.
+	if _station_shown(e):
+		c.add(Kit.pad(_station_line(i), 6, 0, 4, 0))
 	# The PT key changed in this workout: what saving it will do, in words.
 	var pt_words = _pt_words(e)
 	if pt_words != "":
@@ -1181,6 +1196,12 @@ func _changed(rebuild_all: bool) -> void:
 
 
 func add_exercise(ex_name: String, from_search: bool = false) -> void:
+	# (at the day's gym, a cable or machine lift is that gym's: Gyms.here)
+	var gym = App.day_gym(_day())
+	if gym != null:
+		var here = Gyms.here(ex_name.strip_edges(), gym)
+		if here != "":
+			ex_name = here
 	var key = Xp.normalize_exercise(ex_name)
 	if key == "":
 		return
@@ -1967,6 +1988,188 @@ class SupersetRail extends CenterContainer:
 
 ## Swap an exercise for another way of doing it: in its place, with as many sets, filled in from that lift's
 ## last time (none: its first set empty, then copies). The superset and "planned" stay.
+## Is the AT line shown: a cable or machine lift, or one whose name says a gym (by the name it will be saved under).
+func _station_shown(e: Dictionary) -> bool:
+	var nm = str(e.get("name", "")).strip_edges()
+	if nm == "" or bool(e.get("timed", false)) or bool(e.get("band", false)):
+		return false
+	return Stations.applies(_save_name(e))
+
+
+## "AT  Home  LF  Nautilus  + Gym": the player's gyms (App.stations), the exercise's own lit (meta `station_line` = it,
+## keys `station_key` = the gym, `station_on`; `station_add` opens the list of brands). A key's words and tooltip never
+## change and name the movement, so the screen keeps the key under the finger after the card is rebuilt.
+func _station_line(i: int) -> Control:
+	var e = exercises[i]
+	var sn = _save_name(e)
+	var here = Stations.of_name(sn)
+	var mv = str(LiftNames.split(sn).move)
+	var row = Kit.flow(6)
+	row.set_meta("station_line", here)
+	var cap = Kit.label("AT", 12, Pal.MUTED, true)
+	cap.custom_minimum_size = Vector2(0, 38 if Kit.fingers else 28)
+	cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(cap)
+	var list = App.stations().duplicate()
+	if here != "" and not list.has(here):
+		list.push_front(here)
+	for st in list:
+		var on = str(st) == here
+		var said = _station_word(str(st))
+		var k = LogWidgets.mini_chip(said, on, set_station_of.bind(i, str(st)), Pal.LIFT, 8)
+		k.tooltip_text = "%s at %s" % [mv, said if said != str(st) else Stations.full_name(str(st))]
+		k.set_meta("station_key", str(st))
+		k.set_meta("station_on", on)
+		row.add_child(k)
+	var plus = LogWidgets.mini_chip("+ Gym", false, open_stations.bind(i), Pal.LIFT, 8)
+	plus.tooltip_text = "Another gym or machine brand for %s" % mv
+	plus.set_meta("station_add", true)
+	row.add_child(plus)
+	return row
+
+
+## The exercise at another gym (Stations.at): that gym's variation of the lift ("Chest Fly - Nautilus cable" at LF
+## is "Chest Fly - LF cable"). Its last sets there come in when it was done there before and no set is ticked yet;
+## otherwise the sets stay as they are and only the name changes. A tap counts as touching it (no longer "planned").
+func set_station_of(i: int, station: String) -> void:
+	if i < 0 or i >= exercises.size():
+		return
+	var e = exercises[i]
+	var sn = _save_name(e)
+	var to = Stations.at(sn, station)
+	if to == "" or Stations.of_name(sn) == station:
+		return
+	var filled = _to_name(i, to)
+	Sfx.pop()
+	var mv = Missions.short_name(str(LiftNames.split(to).move))
+	App.toast("%s at %s: %s" % [mv, _station_word(station), "last time there filled in" if filled else ("new there" if _last.get(Xp.normalize_exercise(to)) == null else "sets kept")], "good", "repeat")
+	_changed(true)
+
+
+## Exercise `i` as `to` (the same lift at another gym): its last sets there come in when it was done there and no set
+## is ticked yet (true is returned), else the sets stay and only the name changes. Not rebuilt.
+func _to_name(i: int, to: String) -> bool:
+	var e = exercises[i]
+	var lp = _last.get(Xp.normalize_exercise(to))
+	var ticked = e.sets.any(func(s): return bool(s.get("done", false)))
+	var one = e
+	if lp != null and not ticked:
+		var n = maxi(1, e.sets.size())
+		one = draft_from_sets(to, lp.sets, wu)
+		while one.sets.size() < n:
+			one.sets.append(one.sets[one.sets.size() - 1].duplicate())
+		while one.sets.size() > n:
+			one.sets.remove_at(one.sets.size() - 1)
+		for k in ["ss", "both", "pt", Pairs.KEY, "effort"]:
+			if e.get(k) != null:
+				one[k] = e[k]
+	else:
+		one = e.duplicate(true)
+		one.erase("goal")
+		for s in one.sets:
+			s.erase("goal")
+	one.name = to
+	one["_station"] = true
+	one.erase("_rename")
+	# (the player's own pick: no longer "as the plan filled it in", so following today's prep never puts the planned
+	# gym back, and Finish does not ask about it)
+	one.erase("planned")
+	exercises[i] = one
+	return lp != null and not ticked
+
+
+## The workout's day (its form's date).
+func _day() -> String:
+	var f = _form()
+	return str(f.date) if f != null and f.get("date") != null else App.today
+
+
+## A gym picked for the workout's day (GymsView.picker): every exercise with no set ticked yet becomes its way at that
+## gym when it is a cable or machine of another one (one the gym does not have stays as it is).
+func _on_gym_picked(id: String) -> void:
+	var gym = App.day_gym(_day()) if id != "" else null
+	var moved = 0
+	if gym != null:
+		for i in range(exercises.size()):
+			var e = exercises[i]
+			if e.sets.any(func(s): return bool(s.get("done", false))):
+				continue
+			var sn = _save_name(e)
+			if sn == "":
+				continue
+			var to = Gyms.here(sn, gym)
+			if to == "":
+				# (a machine the gym does not have: the movement on its cable, when it is a cable movement)
+				to = Gyms.plain_here(sn, gym)
+			if to == "" or Xp.normalize_exercise(to) == Xp.normalize_exercise(sn):
+				continue
+			_to_name(i, to)
+			moved += 1
+		if moved > 0:
+			App.toast("At %s: %d lift%s switched to what is there" % [str(gym.name), moved, "" if moved == 1 else "s"], "good", "check")
+	_changed(true)
+
+
+## A station said as the player's gym that has it ("LF" -> the name of the gym with LF machines), else as it is.
+func _station_word(station: String) -> String:
+	for g in App.gyms():
+		if str(g.station) == station:
+			return str(g.name)
+	return station
+
+
+## The brands to pick from: the player's gyms (one never used can be taken off the list) and the common ones not on it.
+## A tap puts the gym on the list and the exercise there (sheet meta `stations_sheet`; rows `station_pick` = the gym,
+## `station_drop`).
+func open_stations(i: int) -> void:
+	if i < 0 or i >= exercises.size():
+		return
+	Sfx.tap()
+	var sn = _save_name(exercises[i])
+	var s = Kit.sheet("Where is it?")
+	s.set_meta("stations_sheet", i)
+	s.box.add_child(Kit.muted_para("A cable or machine feels different at every gym, so each gym keeps its own last time, records and aim for %s." % str(LiftNames.split(sn).move), 12))
+	var mine = App.stations()
+	var used = Stations.uses(App.sessions())
+	var add_row = func(st: String, words: String, is_mine: bool):
+		var r = Kit.row(func():
+			s.close()
+			App.set_station(st, true)
+			set_station_of(i, st), null, Pal.LIFT if is_mine else null, 10, 8, 0.10 if is_mine else 0.0)
+		r.set_meta("station_pick", st)
+		var h = Kit.hbox(8)
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var nl = Kit.label(st, 15, Pal.TEXT, true)
+		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(nl)
+		var wl = Kit.clip(words, 12, Pal.MUTED)
+		wl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		wl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(wl)
+		if is_mine and not used.has(st):
+			var x = LogWidgets.quiet_icon("close", func():
+				s.close()
+				App.set_station(st, false), "Take %s off your list" % st, 28)
+			x.set_meta("station_drop", st)
+			h.add_child(x)
+		r.add(h)
+		s.box.add_child(r)
+	if not mine.is_empty():
+		s.box.add_child(Kit.sub_head("YOUR GYMS", Pal.LIFT))
+		for st in mine:
+			var n = int(used.get(st, 0))
+			add_row.call(str(st), "%s · %s" % [Stations.full_name(str(st)), ("%d workout%s" % [n, "" if n == 1 else "s"]) if n > 0 else "not used yet"], true)
+	var more = []
+	for c in Stations.COMMON:
+		if not mine.has(str(c[0])):
+			more.append(c)
+	if not more.is_empty():
+		s.box.add_child(Kit.sub_head("ADD ONE", Pal.ACCENT2))
+		for c in more:
+			add_row.call(str(c[0]), str(c[1]) if str(c[1]) != str(c[0]) else "", false)
+	s.open()
+
+
 func swap_exercise(i: int, new_name: String) -> void:
 	if i < 0 or i >= exercises.size() or new_name.strip_edges() == "":
 		return
@@ -2021,7 +2224,8 @@ func _named(i: int) -> bool:
 	var nm = str(e.name).strip_edges()
 	if nm == "" or bool(e.get("_rename", false)) or not _files_names:
 		return false
-	if _have.has(Xp.normalize_exercise(nm)):
+	if _have.has(Xp.normalize_exercise(nm)) or bool(e.get("_station", false)):
+		# (a lift moved to another gym by the AT keys is named as the game wrote it, even the first time there)
 		return true
 	var r = filed_as(nm)
 	return r != null and str(r.name) == nm and str(r.kind) == "exact" and not bool(r.get("pt", false))

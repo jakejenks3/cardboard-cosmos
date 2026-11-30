@@ -97,6 +97,21 @@ const VOCAB = [
 	[["home", "gym"], "Home", "place", ""],
 	[["home"], "Home", "place", ""],
 	[["gym"], "Gym", "place", ""],
+	# Gym brands, said as written ("Chest Fly - Nautilus cable", "Lateral Raise - LF cable"): a cable or machine
+	# feels different on each, so each is a variation of its own (Stations, 2026-11-30). The fourth field "brand"
+	# keeps the capital letters where a word after the first is written small.
+	[["life", "fitness"], "LF", "place", "brand"],
+	[["lf"], "LF", "place", "brand"],
+	[["nautilus"], "Nautilus", "place", "brand"],
+	[["hammer", "strength"], "Hammer Strength", "place", "brand"],
+	[["cybex"], "Cybex", "place", "brand"],
+	[["matrix"], "Matrix", "place", "brand"],
+	[["precor"], "Precor", "place", "brand"],
+	[["technogym"], "Technogym", "place", "brand"],
+	[["hoist"], "Hoist", "place", "brand"],
+	[["freemotion"], "Freemotion", "place", "brand"],
+	[["keiser"], "Keiser", "place", "brand"],
+	[["star", "trac"], "Star Trac", "place", "brand"],
 	[["smith", "machine"], "Smith machine", "equip", "machine"],
 	[["smith"], "Smith machine", "equip", "machine"],
 	[["trapbar"], "Trap bar", "equip", "barbell"],
@@ -132,7 +147,7 @@ const VOCAB = [
 ## Equipment words a new movement's name gives up to its variation ("cable
 ## woodchopper" is Woodchopper - Cable). Other words stay in the name.
 ## Words that say where a lift was done: they go to the variation.
-const PLACE_WORDS = ["home", "gym"]
+const PLACE_WORDS = ["home", "gym", "lf", "nautilus", "cybex", "matrix", "precor", "technogym", "hoist", "freemotion", "keiser"]
 const NAME_GEAR = ["barbell", "dumbbell", "kettlebell", "cable", "machine", "band", "landmine", "smith", "ez", "trapbar", "bodyweight"]
 ## Attachments that are only ever used on a cable: with one, "Cable" is not said.
 const CABLE_PARTS = ["Rope", "Straight bar", "V bar"]
@@ -282,7 +297,10 @@ static func _written(picked: Array, unknown: Array, move) -> String:
 	var pos = []
 	var colors = []
 	var gear = []
+	var keep_case = {}
 	for vi in order:
+		if str(VOCAB[vi][3]) == "brand":
+			keep_case[str(VOCAB[vi][1])] = true
 		var kind = str(VOCAB[vi][2])
 		var said = str(VOCAB[vi][1])
 		if kind == "pos":
@@ -297,6 +315,8 @@ static func _written(picked: Array, unknown: Array, move) -> String:
 		var p: String = str(parts[k])
 		if k == 0:
 			p = p.substr(0, 1).to_upper() + p.substr(1)
+		elif keep_case.has(p):
+			pass
 		elif p.length() > 1 and p.substr(0, 2) != p.substr(0, 2).to_upper():
 			p = p.substr(0, 1).to_lower() + p.substr(1)
 		out.append(p)
