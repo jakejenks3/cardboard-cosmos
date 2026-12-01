@@ -156,6 +156,7 @@ static func open(ed, i: int) -> void:
 		for w in ways:
 			var row = Kit.row(func():
 				s.close()
+				App.note_swap(nm, str(w.name))
 				ed.swap_exercise(i, str(w.name)), Pal.SECOND if bool(w.new) else Pal.LIFT, null, 8, 2)
 			row.set_meta("swap_way", str(w.name))
 			var wsp = LiftNames.split(str(w.name))

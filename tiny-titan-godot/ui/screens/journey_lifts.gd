@@ -78,6 +78,18 @@ static func build(parent: Control, st: Dictionary, rebuild: Callable) -> void:
 		parts.add_child(LogWidgets.mini_chip(p.name, st.part == p.id, JourneyLifts._pick.bind(st, "part", p.id, rebuild), part_color(p.id)))
 	finder.add(parts)
 
+	# (2026-11-30) What can be done at one of your gyms (GymKit): a key a gym, the lit one tapped again for all.
+	var gyms = App.gyms()
+	if not gyms.is_empty():
+		var gr = Kit.flow(5)
+		gr.add_child(Kit.vcenter(Kit.label("AT", 12, Pal.MUTED, true)))
+		for g in gyms:
+			var gk = LogWidgets.mini_chip(str(g.name), str(st.get("gym", "")) == str(g.id), JourneyLifts._pick.bind(st, "gym", str(g.id), rebuild), Pal.LIFT)
+			gk.tooltip_text = "Only what %s has" % str(g.name)
+			gk.set_meta("library_gym", str(g.id))
+			gr.add_child(gk)
+		finder.add(gr)
+
 	var equips = Kit.flow(5)
 	for q in LiftLibrary.EQUIPMENT:
 		equips.add_child(LogWidgets.mini_chip(q.name, st.equip == q.id, JourneyLifts._pick.bind(st, "equip", q.id, rebuild), Pal.TEXT))
@@ -108,7 +120,7 @@ static func _set_st(v, st: Dictionary, key: String, rebuild: Callable) -> void:
 ## Chips toggle: tapping the active one clears the filter.
 static func _pick(st: Dictionary, key: String, id: String, rebuild: Callable) -> void:
 	Sfx.tick()
-	st[key] = "" if st[key] == id else id
+	st[key] = "" if str(st.get(key, "")) == id else id
 	rebuild.call()
 
 
@@ -124,6 +136,10 @@ static func _fill(list: Control, rows: Array, st: Dictionary) -> void:
 		list.remove_child(c)
 		c.queue_free()
 	var found = LiftLibrary.query(rows, st)
+	# (only what the gym picked has: some way of the movement it has everything for)
+	var gym = Gyms.by_id(App.settings(), str(st.get("gym", ""))) if str(st.get("gym", "")) != "" else null
+	if gym != null:
+		found = found.filter(func(e): return can_do(e, gym))
 	# How many were found: on the FIND A LIFT sign's note (it follows the search as it is typed).
 	var count = list.get_meta("lift_count") if list.has_meta("lift_count") else null
 	if count is Label and is_instance_valid(count):
@@ -152,6 +168,18 @@ static func _fill(list: Control, rows: Array, st: Dictionary) -> void:
 	for e in found:
 		whole.add(_row(e, rows))
 	list.add_child(whole)
+
+
+## Can a movement (a library row) be done at the gym: any of its ways (the ones done, the library's) is there.
+static func can_do(e: Dictionary, gym: Dictionary) -> bool:
+	var vars = [""] + Array(e.get("vars", [])) + Array(e.get("done", []))
+	if str(e.get("usual", "")) != "":
+		vars.append(str(e.usual))
+	for v in vars:
+		var vs = str(v.get("variation", "")) if v is Dictionary else str(v)
+		if Gyms.here(LiftNames.join(str(e.name), vs), gym) != "":
+			return true
+	return false
 
 
 ## One lift: an icon slot in its body-part colour, name and equipment, your best on the right.

@@ -55,6 +55,7 @@ static var _draft_ex: Array = []
 ## are named against, "names": the ways}]. Kept while the game runs; a new day starts again.
 static var _ways_day = ""
 static var _ways_groups = []
+static var _ways_gym: String = ""
 
 
 static func card() -> Control:
@@ -80,6 +81,11 @@ static func card() -> Control:
 	# What today is, one tap to change it: the split's kinds and Rest.
 	if not plan.cycle.is_empty() or off or plan.lifts.any(func(l): return not bool(l.pt)):
 		c.add(_day_row(plan))
+	# (2026-11-30) Where today is trained: a key a gym (GymsView); the card is drawn again with what that gym has.
+	var gp = GymsView.picker(App.today, Callable())
+	if gp != null:
+		gp.set_meta("today_gym", true)
+		c.add(gp)
 	if off:
 		c.add(_rest_row(plan))
 	var nothing = plan.lifts.is_empty() and plan.others.is_empty() and plan.pt.is_empty() and plan.new == null
@@ -313,8 +319,12 @@ static func _ways_of(l: Dictionary) -> Array:
 ## way picked offers other ways than the one before it: none of the keys already there goes away, so none
 ## moves), then any new one at the end.
 static func _stable_ways(lists: Array) -> Array:
-	if _ways_day != App.today:
+	# (a gym picked for the day starts the keys again: the ways of before were not all there, GymKit)
+	var g = App.day_gym(App.today)
+	var gid = str(g.id) if g != null else ""
+	if _ways_day != App.today or _ways_gym != gid:
 		_ways_day = App.today
+		_ways_gym = gid
 		_ways_groups = []
 	var keys = lists.map(func(names): return (names as Array).map(func(n): return Xp.normalize_exercise(str(n))))
 	var at = []
@@ -723,6 +733,10 @@ static func aim_words(l: Dictionary, main: Dictionary, wu: String, got: int = 0)
 			return {"cap": cap, "said": "6 to 12 reps, hard", "col": Pal.SECOND}
 		return {"cap": cap, "said": LiftHistory.describe_sets(LiftTrend.next_target(main.last, _step_kg(wu)).sets, fmt_w), "col": Pal.ACCENT}
 	if bool(main.new):
+		var gs = main.get("guess")
+		if gs is Dictionary:
+			# (the first time at this gym: the same lift at the other one, scaled: Stations.guess)
+			return {"cap": "GUESS FROM %s" % LiftPage.station_word(str(gs.from)).to_upper(), "said": LiftHistory.describe_sets(gs.sets, fmt_w), "col": Pal.SECOND}
 		return {"cap": "FIRST TIME", "said": "Find your weight", "col": Pal.SECOND}
 	# (reps logged as both sides added up: the aim is that total too)
 	var t = LiftTrend.next_target(main.last, _step_kg(wu))

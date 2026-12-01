@@ -759,3 +759,12 @@ static func _toggle_more(ctx: Dictionary, box: Control) -> void:
 	Sfx.tap()
 	more_open = not more_open
 	_more(box, ctx)
+
+
+
+## A station said as the player's gym that has it ("LF" -> that gym's name), else as it is.
+static func station_word(station: String) -> String:
+	for g in App.gyms():
+		if str(g.station) == station:
+			return str(g.name)
+	return station

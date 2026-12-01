@@ -166,3 +166,70 @@ static func full_name(station: String) -> String:
 		if str(c[0]) == station:
 			return str(c[1])
 	return station
+
+
+
+## How heavy one station's cables and machines feel against another's (2026-11-30, the user picked "cross-gym
+## equivalents"): over every lift done at both (the same lift written with each station), the median of its best
+## estimated one-rep max at `to` over that at `from`. {r (1.0 when nothing was done at both; kept within 0.5 to 2),
+## n (lifts compared)}. `hist`: LiftLibrary.stats.
+static func ratio(hist: Dictionary, from: String, to: String) -> Dictionary:
+	var rs = []
+	for k in hist:
+		var n = str(hist[k].name)
+		if of_name(n) != from:
+			continue
+		var h2 = hist.get(Xp.normalize_exercise(at(n, to)))
+		if h2 == null:
+			continue
+		var a = _strength(hist[k])
+		var b = _strength(h2)
+		if a > 0.0 and b > 0.0:
+			rs.append(b / a)
+	if rs.is_empty():
+		return {"r": 1.0, "n": 0}
+	rs.sort()
+	var mid = rs.size() / 2
+	var med = float(rs[mid]) if rs.size() % 2 == 1 else (float(rs[mid - 1]) + float(rs[mid])) / 2.0
+	return {"r": clampf(med, 0.5, 2.0), "n": rs.size()}
+
+
+static func _strength(h: Dictionary) -> float:
+	var best = 0.0
+	for x in h.get("history", []):
+		best = maxf(best, float(LiftTrend.day(x.get("sets", [])).e1rm))
+	return best
+
+
+## A first time at a station: the same lift's latest sets at the station it was done at last, the weights scaled by how
+## the two compare (`ratio`) and snapped to `step_kg`. {from (station), ratio, n, sets, name (the lift it came from)}, or
+## null (done here before, no station, or never done at another).
+static func guess(lift_name: String, hist: Dictionary, step_kg: float = 0.0):
+	var st = of_name(lift_name)
+	var key = Xp.normalize_exercise(lift_name)
+	if st == "" or hist.has(key):
+		return null
+	var best = null
+	var best_st = ""
+	for k in hist:
+		var n = str(hist[k].name)
+		var s2 = of_name(n)
+		if s2 == "" or s2 == st or Xp.normalize_exercise(at(n, st)) != key:
+			continue
+		if best == null or str(hist[k].last) > str(best.last):
+			best = hist[k]
+			best_st = s2
+	if best == null or (best.history as Array).is_empty():
+		return null
+	var rr = ratio(hist, best_st, st)
+	var sets = []
+	for one in LiftTrend.real_sets(best.history[0].sets):
+		var c = one.duplicate()
+		var w = float(c.get("weightKg", 0.0))
+		if w > 0.0:
+			w *= float(rr.r)
+			if step_kg > 0.0:
+				w = maxf(step_kg, snappedf(w, step_kg))
+			c["weightKg"] = w
+		sets.append(c)
+	return {"from": best_st, "ratio": float(rr.r), "n": int(rr.n), "sets": sets, "name": str(best.name)}

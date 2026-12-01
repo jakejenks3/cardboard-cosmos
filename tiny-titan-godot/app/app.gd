@@ -253,6 +253,50 @@ func save_gym(gym: Dictionary) -> void:
 
 
 ## The kit of a gym (GymKit: what it has, piece by piece) set by the player; [] is an empty gym, null not set up.
+## Swaps that learn (2026-11-30): what a lift was swapped for, counted. STORED: settings.swapLog = {the movement swapped
+## out (normalized, Missions.move_of): {the lift picked instead: times}}. Written at once, nothing worked out again.
+const SWAP_KEY = "swapLog"
+
+func note_swap(from: String, to: String) -> void:
+	var fk = Xp.normalize_exercise(Missions.move_of(from))
+	if fk == "" or to.strip_edges() == "" or Xp.normalize_exercise(from) == Xp.normalize_exercise(to):
+		return
+	var log = saved.settings.get(SWAP_KEY, {})
+	log = log.duplicate(true) if log is Dictionary else {}
+	var row = log.get(fk, {})
+	row = row if row is Dictionary else {}
+	row[to.strip_edges()] = int(row.get(to.strip_edges(), 0)) + 1
+	log[fk] = row
+	saved.settings[SWAP_KEY] = log
+	saved.updatedAt = now_ms()
+	_write()
+	_plan = null
+	_ahead = null
+
+
+## The lifts a lift is usually swapped for, the most first: [[name, times]].
+func usual_swaps(from: String) -> Array:
+	return Missions.usual_swaps(saved.settings, from)
+
+
+## A first time at a gym's cables or machines: a guess from the same lift at another (Stations.guess), or null.
+func first_guess(lift_name: String):
+	return Stations.guess(lift_name, _stats_now(), lift_step_kg(lift_name))
+
+
+## The heaviest dumbbells at a gym (kg; 0 = no limit).
+func set_gym_db_max(id: String, kg: float) -> void:
+	var g = Gyms.by_id(saved.settings, id)
+	if g == null:
+		return
+	var one = g.duplicate(true)
+	if kg > 0.0:
+		one["dbMax"] = kg
+	else:
+		one.erase("dbMax")
+	update_settings({Gyms.KEY: Gyms.with_gym(saved.settings, one)})
+
+
 func set_gym_kit(id: String, kit) -> void:
 	var g = Gyms.by_id(saved.settings, id)
 	if g == null:
@@ -1072,8 +1116,10 @@ func set_lift_step(lift_name: String, step: float) -> void:
 ## Copies of a lift's sets that carry what an aim needs to know of the lift (LiftTrend.next_target): its own
 ## weight jump when that is not the usual one (Steps), and the body weight a rep carries (BodyLoad). The same
 ## sets when there is nothing to say.
-func step_tagged(lift_name: String, sets: Array) -> Array:
-	return Steps.tag_for(sets, saved.settings, _stats_now(), lift_name, Missions._step_kg(weight_unit()), BodyLoad.per_rep(lift_name, today))
+func step_tagged(lift_name: String, sets: Array, date: String = "") -> Array:
+	var tagged = Steps.tag_for(sets, saved.settings, _stats_now(), lift_name, Missions._step_kg(weight_unit()), BodyLoad.per_rep(lift_name, today))
+	# (and the day's gym's heaviest dumbbells: Gyms.tag_cap)
+	return Gyms.tag_cap(tagged, day_gym(date if date != "" else today), lift_name)
 
 
 ## What to aim for on a lift today: {"cap", "sets", "kind"} or null. A lift of the day's plan (or a way of
@@ -1413,7 +1459,12 @@ func challenge_options(lift_name: String) -> Array:
 		return []
 	if not _ch_cache.has(k):
 		var wu = weight_unit()
-		_ch_cache[k] = Challenges.options(lift_name, Missions._history_before(sessions(), lift_name, today), today, lift_step_kg(lift_name), func(kg): return Fmt.fmt_weight(float(kg), wu))
+		var opts = Challenges.options(lift_name, Missions._history_before(sessions(), lift_name, today), today, lift_step_kg(lift_name), func(kg): return Fmt.fmt_weight(float(kg), wu))
+		# (none heavier than today's gym's heaviest dumbbells)
+		var g = day_gym(today)
+		if Gyms.db_max(g) > 0.0 and GymKit.needs(lift_name).has("dumbbells"):
+			opts = opts.filter(func(o): return float(o.get("kg", 0.0)) <= Gyms.db_max(g) + LiftTrend.SAME_KG)
+		_ch_cache[k] = opts
 	return _ch_cache[k]
 
 

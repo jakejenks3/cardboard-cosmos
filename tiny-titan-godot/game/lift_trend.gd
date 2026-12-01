@@ -585,7 +585,46 @@ const DOWN_TO = 10
 ##  "set": the set that changes (1-based, 0 = all), "reps": its reps, "addKg",
 ##  "addSec", "kg": the working weight, "sides": 1, or 2 when the reps are
 ##  both sides added up}. `step_kg`: the weight to add (2.5 kg, or 5 lb in kg).
+## The heaviest weight the sets may be aimed at (sets tagged by Gyms.tag_cap: the gym's heaviest dumbbells), or 0.
+static func max_of(sets: Array) -> float:
+	var cap = 0.0
+	for one in sets:
+		if one is Dictionary:
+			cap = maxf(cap, float(one.get("maxKg", 0.0)))
+	return cap
+
+
+## What to aim for next time (_next_target), never heavier than the gym has (max_of): at the heaviest pair there, a rep
+## more on the weakest working set instead (`capped`, `capKg`).
 static func next_target(sets: Array, step_kg_in: float) -> Dictionary:
+	var t = _next_target(sets, step_kg_in)
+	var cap = max_of(sets)
+	if cap <= 0.0 or not t.get("sets") is Array:
+		return t
+	var over = (t.sets as Array).any(func(one): return float(one.get("weightKg", 0)) > cap + SAME_KG)
+	if not over:
+		return t
+	var real = real_sets(sets)
+	var aim = []
+	for one in real:
+		var c = one.duplicate()
+		c["weightKg"] = minf(float(c.get("weightKg", 0)), cap)
+		aim.append(c)
+	var top = 0.0
+	for one in aim:
+		top = maxf(top, float(one.get("weightKg", 0)))
+	var least_i = -1
+	for i in range(aim.size()):
+		if absf(float(aim[i].get("weightKg", 0)) - top) <= SAME_KG and (least_i < 0 or int(aim[i].reps) < int(aim[least_i].reps)):
+			least_i = i
+	if least_i < 0:
+		return t
+	aim[least_i].reps = int(aim[least_i].reps) + 1
+	return {"kind": "reps", "sets": aim, "set": least_i + 1, "reps": int(aim[least_i].reps), "addKg": 0.0, "addSec": 0, "kg": top,
+		"sides": int(t.get("sides", 1)), "capped": true, "capKg": cap}
+
+
+static func _next_target(sets: Array, step_kg_in: float) -> Dictionary:
 	var real = real_sets(sets)
 	var out = {"kind": "none", "sets": [], "set": 0, "reps": 0, "addKg": 0.0, "addSec": 0, "kg": 0.0, "sides": 1}
 	if real.is_empty():

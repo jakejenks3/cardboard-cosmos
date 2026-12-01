@@ -71,5 +71,22 @@ func _init() -> void:
 	ok(Stations.with_station(st, "Matrix") == ["Cybex", "Bogus", "Matrix"] and Stations.with_station(st, "Cybex", false) == ["Bogus"], "with_station adds and takes off")
 	ok(Stations.full_name("LF") == "Life Fitness", "LF is Life Fitness")
 
+	# How two stations compare, and a first time at one.
+	var hist_sessions = [
+		{"id": "r1", "discipline": "lift", "date": "2026-11-20", "exercises": [
+			{"name": "Lateral Raise - Nautilus cable", "sets": [{"reps": 10, "weightKg": 10.0}]},
+			{"name": "Bicep Curl - Nautilus cable", "sets": [{"reps": 10, "weightKg": 20.0}]},
+			{"name": "Chest Fly - Nautilus cable", "sets": [{"reps": 10, "weightKg": 30.0}, {"reps": 8, "weightKg": 30.0}]}]},
+		{"id": "r2", "discipline": "lift", "date": "2026-11-22", "exercises": [
+			{"name": "Lateral Raise - LF cable", "sets": [{"reps": 10, "weightKg": 8.0}]},
+			{"name": "Bicep Curl - LF cable", "sets": [{"reps": 10, "weightKg": 16.0}]}]}]
+	var hist = LiftLibrary.stats(hist_sessions)
+	var rr = Stations.ratio(hist, "Nautilus", "LF")
+	ok(int(rr.n) == 2 and absf(float(rr.r) - 0.8) < 0.001, "LF feels 0.8 of Nautilus (two lifts done at both)", rr)
+	ok(int(Stations.ratio(hist, "Nautilus", "Cybex").n) == 0 and float(Stations.ratio(hist, "Nautilus", "Cybex").r) == 1.0, "never compared: 1.0")
+	var gs = Stations.guess("Chest Fly - LF cable", hist, 2.5)
+	ok(gs != null and str(gs.from) == "Nautilus" and gs.sets.size() == 2 and absf(float(gs.sets[0].weightKg) - 25.0) < 0.001 and int(gs.sets[1].reps) == 8, "the LF fly, never done: Nautilus's 30 kg × 0.8 = 24, snapped to 25", gs)
+	ok(Stations.guess("Lateral Raise - LF cable", hist, 2.5) == null and Stations.guess("Squat - Barbell", hist, 2.5) == null and Stations.guess("Rear Delt Fly - LF cable", hist, 2.5) == null, "no guess when done there, with no station, or never done elsewhere")
+
 	print("stations_test: %d / %d passed" % [passed, total])
 	quit(0 if passed == total else 1)

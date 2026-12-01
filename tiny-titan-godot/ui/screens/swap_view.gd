@@ -76,10 +76,23 @@ static func _open(lift_name: String, from: String, taken: Array, on_pick: Callab
 		back.set_meta("swap_back", _from)
 		box.add_child(back)
 	var shown = []
+	# The usual picks first (App.note_swap): what this lift was swapped for before, the most first, if the gym has it.
+	var usual = []
+	for u in App.usual_swaps(_lift):
+		var un = _here(str(u[0]))
+		if un != "" and usual.size() < 3 and not usual.has(un) and not _taken.has(un) and Xp.normalize_exercise(un) != Xp.normalize_exercise(_lift):
+			usual.append(un)
+	if not usual.is_empty():
+		var uh = Kit.sub_head("YOUR USUAL SWAPS", Pal.ACCENT)
+		uh.set_meta("swap_usual", usual.size())
+		box.add_child(uh)
+		for un in usual:
+			box.add_child(_row(str(un)))
+			shown.append(str(un))
 	var ways = []
 	for w in LogLiftMenu.swap_ways(_lift, _taken + ([_from] if _from != "" else []), App.sessions()):
 		var wn = _here(str(w.name))
-		if wn != "" and not ways.has(wn) and Xp.normalize_exercise(wn) != Xp.normalize_exercise(_lift):
+		if wn != "" and not ways.has(wn) and not shown.has(wn) and Xp.normalize_exercise(wn) != Xp.normalize_exercise(_lift):
 			ways.append(wn)
 	if not ways.is_empty():
 		box.add_child(Kit.sub_head("SAME LIFT, OTHER EQUIPMENT", Pal.LIFT))
@@ -210,6 +223,8 @@ static func _use_typed() -> void:
 
 static func _swap(to: String) -> void:
 	var was = _lift
+	# (counted: the next time this lift is swapped, the usual pick is first; App.note_swap)
+	App.note_swap(was, to)
 	if is_instance_valid(_sheet):
 		_sheet.close()
 	if _on_pick.is_valid():

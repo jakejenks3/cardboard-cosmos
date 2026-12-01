@@ -41,6 +41,10 @@ sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish
 - [x] 2026-11-30: what each gym has, piece by piece (GymKit, GymRoomView): a pixel room per gym filled by tapping
   tiles, YOUR GYMS on the Log tab, plans / preps / swaps at a set-up gym only offer what it has, a workout logged there
   adds what it needed. Home set up from its workouts; the two gyms are the user's to set up.
+- [x] 2026-11-30: the gym batch: GYM row on the Today card, heaviest dumbbells per gym (aims ask for reps there),
+  first-time weights guessed from the other gym, AT keys in the exercise library, swaps that learn, LAST WEEK review
+  card, photo tilt in the line-up. Waiting: the user's backup file with photos, to line up the old ones (only the
+  line-up numbers go back through the sync).
 
 ## Ideas the user has seen and not yet picked (for giving the app to other people)
 First run that asks what they do and their focus (today it defaults to the owner's "upper body first"); a warning

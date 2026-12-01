@@ -278,9 +278,9 @@ func build(parent: Control) -> void:
 				one["planned"] = true
 			exercises.append(one)
 		else:
-			# (never done: an empty set; from the plan it is "planned" like the
+			# (never done: an empty set, or a guess from another gym; from the plan it is "planned" like the
 			# others, so its key in "From today's plan" takes it back again)
-			var blank = _blank(pend)
+			var blank = _guessed(pend)
 			if bool(pair[1]):
 				blank["planned"] = true
 			exercises.append(blank)
@@ -564,6 +564,11 @@ func _exercise_card(i: int) -> Card:
 	# its own that is there whatever is picked, so nothing moves when a key is tapped.
 	if _station_shown(e):
 		c.add(Kit.pad(_station_line(i), 6, 0, 4, 0))
+	# (the first time at a gym: its weights are a guess from the same lift at the other gym, Stations.guess)
+	if str(e.get("guess", "")) != "":
+		var gl = Kit.clip("First time at %s: weights guessed from %s" % [_station_word(Stations.of_name(_save_name(e))), _station_word(str(e.guess))], 11, Pal.SECOND, true)
+		gl.set_meta("guess_line", str(e.guess))
+		c.add(Kit.pad(gl, 6, 0, 4, 0))
 	# The PT key changed in this workout: what saving it will do, in words.
 	var pt_words = _pt_words(e)
 	if pt_words != "":
@@ -1227,7 +1232,7 @@ func add_exercise(ex_name: String, from_search: bool = false) -> void:
 	elif lp != null:
 		exercises.append(draft_from_sets(str(lp.name), lp.sets, wu))
 	else:
-		exercises.append(_blank(ex_name))
+		exercises.append(_guessed(ex_name))
 	query = ""
 	var i = exercises.size() - 1
 	if lp == null:
@@ -2024,6 +2029,17 @@ func _open_history(i: int) -> void:
 	JourneyLifts.open_named(nm, opts)
 
 
+## A lift never done: an empty set, or, the first time at a gym's cables or machines, the same lift's last sets at the
+## other gym with the weights scaled (Stations.guess; the exercise's `guess` names where from, for its card's line).
+func _guessed(ex_name: String) -> Dictionary:
+	var gs = App.first_guess(ex_name.strip_edges())
+	if not (gs is Dictionary):
+		return _blank(ex_name)
+	var one = draft_from_sets(ex_name.strip_edges(), gs.sets, wu)
+	one["guess"] = str(gs.from)
+	return one
+
+
 ## Is the AT line shown: a cable or machine lift, or one whose name says a gym (by the name it will be saved under).
 func _station_shown(e: Dictionary) -> bool:
 	var nm = str(e.get("name", "")).strip_edges()
@@ -2078,17 +2094,25 @@ func set_station_of(i: int, station: String) -> void:
 	var filled = _to_name(i, to)
 	Sfx.pop()
 	var mv = Missions.short_name(str(LiftNames.split(to).move))
-	App.toast("%s at %s: %s" % [mv, _station_word(station), "last time there filled in" if filled else ("new there" if _last.get(Xp.normalize_exercise(to)) == null else "sets kept")], "good", "repeat")
+	var how = "last time there filled in" if filled else ("new there" if _last.get(Xp.normalize_exercise(to)) == null else "sets kept")
+	if filled and str(exercises[i].get("guess", "")) != "":
+		how = "first time, weights guessed from %s" % _station_word(str(exercises[i].guess))
+	App.toast("%s at %s: %s" % [mv, _station_word(station), how], "good", "repeat")
 	_changed(true)
 
 
 ## Exercise `i` as `to` (the same lift at another gym): its last sets there come in when it was done there and no set
-## is ticked yet (true is returned), else the sets stay and only the name changes. Not rebuilt.
+## is ticked yet (true is returned); never done there, a guess from the other gym (`guess` on the exercise); else the
+## sets stay and only the name changes. Not rebuilt.
 func _to_name(i: int, to: String) -> bool:
 	var e = exercises[i]
 	var lp = _last.get(Xp.normalize_exercise(to))
 	var ticked = e.sets.any(func(s): return bool(s.get("done", false)))
 	var one = e
+	# (never done at that gym: the same lift at the other gym, its weights scaled, Stations.guess)
+	var gs = App.first_guess(to) if lp == null and not ticked else null
+	if gs is Dictionary:
+		lp = {"name": to, "sets": gs.sets}
 	if lp != null and not ticked:
 		var n = maxi(1, e.sets.size())
 		one = draft_from_sets(to, lp.sets, wu)
@@ -2107,6 +2131,10 @@ func _to_name(i: int, to: String) -> bool:
 	one.name = to
 	one["_station"] = true
 	one.erase("_rename")
+	if gs is Dictionary:
+		one["guess"] = str(gs.from)
+	else:
+		one.erase("guess")
 	# (the player's own pick: no longer "as the plan filled it in", so following today's prep never puts the planned
 	# gym back, and Finish does not ask about it)
 	one.erase("planned")

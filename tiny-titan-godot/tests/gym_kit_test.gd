@@ -75,5 +75,25 @@ func _init() -> void:
 	ok(not any_dip.call(at_home), "at home: no dip anywhere in the plan", at_home.lifts.map(func(l): return [l.name, l.options.map(func(o): return o.name)]))
 	ok(at_home.lifts.all(func(l): return l.get("notHere", false) or GymKit.has_all(str(l.name), HOME.kit)), "every lift planned at home is there")
 
+	# The gym's heaviest dumbbells: the aim asks for a rep more, never a heavier pair.
+	var cap_gym = {"id": "home", "name": "Home", "station": "Home", "gear": ["cable"], "dbMax": 22.5}
+	# (15 reps a set: past the reps a big jump waits for, LiftTrend.ready_reps, so with no limit it is a heavier pair)
+	var at_cap = [{"reps": 15, "weightKg": 22.5}, {"reps": 15, "weightKg": 22.5}, {"reps": 15, "weightKg": 22.5}]
+	var free = LiftTrend.next_target(at_cap, 2.5)
+	ok(str(free.kind) == "weight", "no limit: fifteen reps on every set asks for a heavier pair", free.kind)
+	var capped = LiftTrend.next_target(Gyms.tag_cap(at_cap, cap_gym, "Bench Press - Dumbbell"), 2.5)
+	ok(str(capped.kind) == "reps" and bool(capped.get("capped", false)) and capped.sets.all(func(s): return float(s.weightKg) <= 22.5) and int(capped.sets[0].reps) == 16, "at the gym's heaviest pair: a 16th rep instead", capped)
+	ok(Gyms.tag_cap(at_cap, cap_gym, "Squat - Barbell") == at_cap and Gyms.tag_cap(at_cap, null, "Bench Press - Dumbbell") == at_cap, "a barbell lift, or no gym: no cap")
+	var db_log = []
+	for w in [21, 14, 7]:
+		db_log.append(lift("d%d" % w, Dates.add_days(today, -w), [["Bench Press - Dumbbell", 22.5], ["Lateral Raise - Dumbbell", 10.0]]))
+	for s in db_log:
+		for ex in s.exercises:
+			for one in ex.sets:
+				one.reps = 15
+	var cp = Missions.day_plan(db_log, today, {}, {"gyms": [cap_gym], "dayGyms": {today: "home"}})
+	var bench = cp.lifts.filter(func(l): return str(l.name) == "Bench Press - Dumbbell")
+	ok(not bench.is_empty() and LiftTrend.max_of(bench[0].last.sets) == 22.5 and str(LiftTrend.next_target(bench[0].last.sets, 2.5).kind) == "reps", "the plan at that gym: the bench's aim is more reps", bench)
+
 	print("gym_kit_test: %d / %d passed" % [passed, total])
 	quit(0 if passed == total else 1)

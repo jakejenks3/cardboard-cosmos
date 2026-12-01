@@ -416,6 +416,14 @@ static func _fill_lineup(sh, st: Dictionary, rebuild: Callable) -> void:
 		k.set_meta("photo_nudge", str(d[1]))
 		pad.add_child(k)
 	sh.box.add_child(pad)
+	# (2026-11-30) A photo taken at a slant turned straight: half a degree a press.
+	var tilt = Kit.hbox(6)
+	tilt.alignment = BoxContainer.ALIGNMENT_CENTER
+	for d in [["repeat", "ccw", "Turn left", "Turn left"], ["repeat", "cw", "Turn right", "Turn right"]]:
+		var tk = RepeatKey.make("", str(d[2]), nudge.bind(str(d[1])), str(d[3]), true, 110, 40)
+		tk.set_meta("photo_nudge", str(d[1]))
+		tilt.add_child(tk)
+	sh.box.add_child(tilt)
 	sh.box.add_child(Kit.clip("Hold a key to keep it moving", 11, Pal.MUTED))
 	var row = Kit.hbox(8)
 	var reset = Kit.button("Reset", "ghost", func():

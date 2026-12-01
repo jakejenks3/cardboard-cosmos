@@ -181,7 +181,7 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	home = Gyms.by_id(App.settings(), "home")
 	check(GymKit.kit_of(home).has("kettlebells") and App.gym_fresh("home").has("kettlebells"), "logging kettlebell swings at home put kettlebells in its room, marked new")
 	await _dismiss_reels()
-	App.go("hero")
+	App.go("home")
 	await ShotHelper.wait(tree, 0.5)
 	App.go("log")
 	App.open_log(null)

@@ -45,6 +45,10 @@ func build() -> void:
 	# (the day's lift challenges, records to go for, are inside its lift rows since 2026-11-28: the CHALLENGES
 	# section that was under it made the page "too muddled", each lift in two places)
 	add_child(TodayView.card())
+	# Last week at a glance, from Monday until "Got it" (WeekReview, 2026-11-30).
+	var review = WeekReview.card()
+	if review != null:
+		add_child(review)
 	# The days after it, to look ahead (nothing in it is logged).
 	var coming = AheadView.card()
 	if coming != null:

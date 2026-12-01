@@ -27,8 +27,16 @@ static func open(gym_id: String = "") -> void:
 	_gym_id = gym_id if gym_id != "" and Gyms.by_id(App.settings(), gym_id) != null else str(gyms[0].id)
 	_sheet = Kit.sheet("Your gyms")
 	_sheet.set_meta("gym_room_sheet", _gym_id)
+	# (nothing of the closed sheet is held on to: its room and pieces go with it)
+	_sheet.tree_exited.connect(GymRoomView._forget)
 	_fill()
 	_sheet.open()
+
+
+static func _forget() -> void:
+	_sheet = null
+	_room = null
+	_items = {}
 
 
 static func _gym():
@@ -91,6 +99,8 @@ static func _fill() -> void:
 				continue
 			grid.add_child(_tile(str(it[0]), str(it[1]), kit.has(str(it[0])), int(used.get(str(it[0]), 0)), g))
 		sh.box.add_child(grid)
+		if str(grp[0]) == "free" and kit.has("dumbbells"):
+			sh.box.add_child(_db_row(g))
 	var det = Kit.button("Name, brand and what it is", "secondary", GymRoomView._details, "md", "edit")
 	det.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	det.set_meta("room_details", true)
@@ -310,3 +320,51 @@ static func section() -> Control:
 		grid.add_child(c)
 	sec.add(grid)
 	return sec
+
+
+## How heavy the dumbbells go at this gym (meta `db_max_row`; keys `db_minus`, `db_plus`; the value `db_value` = kg,
+## 0 = any): an aim or a record to beat there never asks for a heavier pair, it asks for more reps.
+static func _db_row(g: Dictionary) -> Control:
+	var wu = App.weight_unit()
+	var cap = Gyms.db_max(g)
+	var r = Kit.row(Callable(), null, Pal.LIFT, 8, 2, 0.08)
+	r.set_meta("db_max_row", cap)
+	var h = Kit.hbox(6)
+	var cl = Kit.label("HEAVIEST DUMBBELLS", 11, Pal.MUTED, true)
+	cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(Kit.vcenter(cl))
+	var minus = LogWidgets.mini_chip("−", false, GymRoomView._db_step.bind(-1), Pal.LIFT, 10)
+	minus.tooltip_text = "Lighter"
+	minus.set_meta("db_minus", true)
+	h.add_child(Kit.vcenter(minus))
+	var v = Kit.label(Fmt.fmt_weight(cap, wu) + " each" if cap > 0.0 else "any weight", 14, Pal.TEXT, true)
+	v.custom_minimum_size.x = 96
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.set_meta("db_value", cap)
+	h.add_child(Kit.vcenter(v))
+	var plus = LogWidgets.mini_chip("+", false, GymRoomView._db_step.bind(1), Pal.LIFT, 10)
+	plus.tooltip_text = "Heavier"
+	plus.set_meta("db_plus", true)
+	h.add_child(Kit.vcenter(plus))
+	r.add(h)
+	r.add(Kit.clip("Aims and records here stop there and ask for more reps." if cap > 0.0 else "Tap + if the dumbbells here stop at a weight.", 11, Pal.MUTED))
+	return r
+
+
+static func _db_step(d: int) -> void:
+	var g = _gym()
+	if g == null:
+		return
+	var wu = App.weight_unit()
+	var step = Fmt.unit_to_kg(5.0, wu) if wu == "lb" else 2.5
+	var cap = Gyms.db_max(g)
+	var now = cap
+	if cap <= 0.0:
+		now = Fmt.unit_to_kg(25.0, wu) if d > 0 and wu == "lb" else (10.0 if d > 0 else 0.0)
+	else:
+		now = cap + d * step
+		if now < step - 1e-6:
+			now = 0.0
+	Sfx.tick()
+	App.set_gym_db_max(_gym_id, now)
+	_fill()

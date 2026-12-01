@@ -1543,7 +1543,41 @@ is the Windows handoff.
   - On the user's save the same evening: Home's kit set up from what its workouts showed (dumbbells, barbell, bench,
     pull-up bar, home cable, bands: no dip bars); their two gyms left "not set up" (everything offered) for them to fix.
   - Tests: `tests/gym_kit_test.gd`; walkthrough `tests/shots/gymroom.gd` (made-up gyms; year data, also --fingers);
-    gyms walkthrough updated (Edit opens the room). Tests: `tests/gyms_test.gd`; walkthrough `tests/shots/gyms.gd` (made-up gyms; year data, also --fingers).
+    gyms walkthrough updated (Edit opens the room).
+  - THE GYM BATCH (the same night; the user picked from a list: the gym on the Today card, dumbbell sizes per gym,
+    cross-gym equivalents, "what can I do here" in the library, swaps that learn, a weekly review; and asked for help
+    lining up old progress photos):
+    - The Today card has the GYM row under its day row (meta `today_gym`; GymsView.picker for today).
+    - The heaviest dumbbells at a gym: `gym.dbMax` (kg, kept by Gyms.list; `App.set_gym_db_max`; the room's row under
+      FREE WEIGHTS, metas `db_max_row`, `db_minus`, `db_plus`, `db_value`; 5 lb / 2.5 kg a tap, the first tap 25 lb /
+      10 kg). `Gyms.tag_cap(sets, gym, lift)` tags COPIES of a dumbbell lift's sets with `maxKg`; `LiftTrend.max_of`;
+      `LiftTrend.next_target` is now a wrapper of `_next_target` that, at the cap, asks a rep more on the weakest
+      working set (`capped`, `capKg`) instead of a heavier pair. Tagged: the day's plan at a gym (lifts and ways),
+      `App.step_tagged(lift, sets, date)` (the date's gym; the prep sheet passes its day), and challenges heavier than
+      the cap are dropped (Missions.daily, App.challenge_options).
+    - Cross-gym equivalents: `Stations.ratio(hist, from, to)` (the median, over lifts done at both, of best estimated
+      1RM at `to` over `from`; {r 0.5-2, n}) and `Stations.guess(lift, hist, step_kg)` (never done at its station: the
+      same lift's latest sets at the station done last, scaled and snapped; {from, ratio, n, sets, name}).
+      `App.first_guess`. Used by `Gyms.fit_lift` (options `guess`, l.guess), the Today card's aim ("GUESS FROM <gym>"),
+      `Prep.from_plan`, and the Log tab (`LogLiftEditor._guessed` for a never-done lift, `_to_name` on an AT switch;
+      a line "First time at <gym>: weights guessed from <gym>", meta `guess_line`; draft field `guess`).
+    - The library: Journey -> Lifts has AT keys for the gyms (meta `library_gym`; `st.gym`), `JourneyLifts.can_do(e,
+      gym)` (any way of the movement the gym has everything for).
+    - Swaps that learn: `settings.swapLog` = {movement swapped out: {lift picked: times}} (`App.note_swap`, called by
+      SwapView._swap and the Log tab More sheet's ways; `App.usual_swaps`, `Missions.usual_swaps`). SwapView shows YOUR
+      USUAL SWAPS first (meta `swap_usual`; the day's gym and the plan's lifts filter them); `Missions.day_plan` puts
+      the two most usual among a lift's ways right after it (`usual` on the option), before the gym fit.
+    - The weekly review: `ui/screens/week_review.gd` (`WeekReview.data(...)`, `card()`): LAST WEEK under TODAY on the
+      Hero tab from Monday until "Got it" (`settings.reviewSeen` = the week's Sunday): days lifted, weight moved,
+      records (LiftTrend.records against the days before), each muscle with a target against it (Dose.window of that
+      Monday-week; DoseView colours). Metas: section `week_review`, `review_part`, `review_state`, `review_record`,
+      `review_ok`.
+    - Photo tilt: `PhotoPick` transform has `rot` (degrees clockwise, ±ROT_MAX 15, ROT_STEP 0.5; nudge "cw" / "ccw";
+      `align_words` "turned 2° right"); `PhotoFrame._draw_photo` turns the picture about the frame's middle; the
+      line-up sheet has Turn left / Turn right keys (meta `photo_nudge` = ccw / cw).
+    - Tests: gym_kit_test (the cap), stations_test (ratio, guess); walkthrough `tests/shots/gymplus.gd` (year data,
+      also --fingers); journey (the tilt). A walkthrough must not leave a lambda of its own in a static var of the game
+      (SwapView._on_pick): the engine crashed at exit when it was freed after the script. Tests: `tests/gyms_test.gd`; walkthrough `tests/shots/gyms.gd` (made-up gyms; year data, also --fingers).
 - Overnight 2026-11-28/29: helper workflows ran into the 5-hour limit and took the weekly allowance from 51% to 97% while
   building little. Do not start agent fan-outs for this user unless they ask for one in so many words.
 - A `*_local*` file is never in a build (2026-11-28: the owner's one-off book repair, app/fixes_local.gd, had been
@@ -3093,6 +3127,7 @@ newcomer (a first day with no workouts: the Today card's "Start with one workout
 stations (a cable or machine lift at different gyms: the Log tab's AT line, + Gym, saved by gym, the lift page by gym; year data, also --fingers),
 gyms (named gyms: the Log tab's GYM row switching a workout's cables, the prep sheet's row, the gyms sheet; year data, also --fingers),
 gymroom (a gym's equipment piece by piece: YOUR GYMS on the Log tab, the room filled tile by tile, no dips at home, a workout adding a piece; year data, also --fingers),
+gymplus (the Today card's GYM row, a gym's heaviest dumbbells capping the aim, the library's AT keys, a swap remembered, a first time at another gym's cable guessed, LAST WEEK; year data, also --fingers),
 swap (a lift of today swapped on the Today card: same lift other equipment, same muscle, typed; back; logged and ticked; skipped and put back; the prep sheet's Swap; year data, also --fingers),
 realdoc (the real Google Doc, see below). Demo data: fresh, new, week, year.
 

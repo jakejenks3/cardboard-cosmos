@@ -39,6 +39,9 @@ static func list(settings: Dictionary) -> Array:
 					kit.append(str(k))
 			one[GymKit.KEY] = kit
 			one["gear"] = GymKit.gear_of(kit)
+		# (the heaviest dumbbells there, in kg: 0 = no limit)
+		if float(g.get("dbMax", 0.0)) > 0.0:
+			one["dbMax"] = float(g.dbMax)
 		out.append(one)
 	return out
 
@@ -188,6 +191,26 @@ static func plain_here(lift_name: String, gym: Dictionary) -> String:
 	return out if kit == null or GymKit.has_all(out, kit) else ""
 
 
+## The heaviest dumbbells at the gym (kg), or 0 (no limit, or no gym).
+static func db_max(gym) -> float:
+	return float(gym.get("dbMax", 0.0)) if gym is Dictionary else 0.0
+
+
+## COPIES of a dumbbell lift's sets tagged with the gym's heaviest dumbbells ("maxKg"), so an aim made of them never
+## asks for a heavier pair than is there (LiftTrend.next_target: more reps instead). Other lifts, or no limit: as they are.
+static func tag_cap(sets: Array, gym, lift_name: String) -> Array:
+	var cap = db_max(gym)
+	if cap <= 0.0 or not GymKit.needs(lift_name).has("dumbbells"):
+		return sets
+	var out = []
+	for one in sets:
+		var c = one.duplicate() if one is Dictionary else one
+		if c is Dictionary:
+			c["maxKg"] = cap
+		out.append(c)
+	return out
+
+
 ## A way to do a lift, as Missions.options_for gives one, from the player's history.
 static func option(lift_name: String, hist: Dictionary) -> Dictionary:
 	var sp = LiftNames.split(lift_name)
@@ -200,7 +223,7 @@ static func option(lift_name: String, hist: Dictionary) -> Dictionary:
 ## this gym, the others left out); unless `keep_name` (a prepped lift: the player's own pick), the lift becomes itself
 ## as done at this gym, or, when the gym does not have it, the first of its ways there done before, else the first. `l.gym` = the gym's name, `l.notHere` when
 ## none of its ways is there (it is then left as it was).
-static func fit_lift(l: Dictionary, gym: Dictionary, hist: Dictionary, keep_name: bool = false) -> void:
+static func fit_lift(l: Dictionary, gym: Dictionary, hist: Dictionary, keep_name: bool = false, step_kg: float = 0.0) -> void:
 	var names = [str(l.name)]
 	if not keep_name and here(str(l.name), gym) == "":
 		names.append(plain_here(str(l.name), gym))
@@ -242,6 +265,14 @@ static func fit_lift(l: Dictionary, gym: Dictionary, hist: Dictionary, keep_name
 		l["name"] = str(pick.name)
 		l["last"] = {"date": str(pick.lastDate), "sets": pick.last}
 		l["new"] = bool(pick.new)
+	# (the first time at this gym: a guess from the same lift at the other one, Stations.guess)
+	for o in out:
+		if bool(o.new):
+			var gs = Stations.guess(str(o.name), hist, step_kg)
+			if gs != null:
+				o["guess"] = gs
+	if bool(pick.new) and pick.has("guess"):
+		l["guess"] = pick.guess
 	l["options"] = out
 
 

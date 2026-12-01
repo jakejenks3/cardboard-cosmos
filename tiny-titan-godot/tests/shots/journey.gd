@@ -200,7 +200,7 @@ func run(m: Node, t: SceneTree) -> void:
 	if lu != null:
 		ShotHelper.press(lu)
 		await ShotHelper.wait(tree, 0.5)
-		for d in ["right", "right", "up", "in"]:
+		for d in ["right", "right", "up", "in", "cw", "cw", "cw", "cw"]:
 			var nk = meta_of.call("photo_nudge", d)
 			if nk != null:
 				nk.on_step.call()
@@ -212,6 +212,7 @@ func run(m: Node, t: SceneTree) -> void:
 		await ShotHelper.wait(tree, 0.5)
 	var now_pid = PhotoPick.photo_of(PhotoPick.resolve(PhotoPick.with_angle(App.body(), "front"), PhotoCompare.then_id, PhotoCompare.now_id).now, "front")
 	check(not PhotoPick.is_plain(PhotoStore.align_of(now_pid)), "the line-up is saved for the NOW photo (%s)" % str(PhotoStore.aligns()))
+	check(absf(float(PhotoStore.align_of(now_pid).rot) - 2.0) < 0.01, "and its tilt: turned 2 degrees right (%s)" % str(PhotoStore.align_of(now_pid)))
 	var save = meta_of.call("photo_save", null)
 	if save != null:
 		ShotHelper.press(save)

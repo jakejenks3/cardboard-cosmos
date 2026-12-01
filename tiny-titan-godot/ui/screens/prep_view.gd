@@ -797,7 +797,7 @@ static func _set_way(i: int, way: String) -> void:
 	var had_goal = not _goal(_lifts[i]).is_empty()
 	var st = _hist.get(Xp.normalize_exercise(way))
 	var last = st.history[0].sets if (st != null and not (st.history as Array).is_empty()) else []
-	var x = _to_edit({"name": way, "sets": Prep.aim_of(App.step_tagged(way, last), App.lift_step_kg(way))}, App.weight_unit())
+	var x = _to_edit({"name": way, "sets": Prep.aim_of(App.step_tagged(way, last, _date), App.lift_step_kg(way))}, App.weight_unit())
 	x["ss"] = int(_lifts[i].ss)
 	var was = str(_lifts[i].get("from", ""))
 	if was != "" and Xp.normalize_exercise(was) != Xp.normalize_exercise(way):
@@ -829,7 +829,7 @@ static func _swap_to(to: String, i: int) -> void:
 	var had_goal = not _goal(_lifts[i]).is_empty()
 	var st = _hist.get(Xp.normalize_exercise(to))
 	var last = st.history[0].sets if (st != null and not (st.history as Array).is_empty()) else []
-	var x = _to_edit({"name": to, "sets": Prep.aim_of(App.step_tagged(to, last), App.lift_step_kg(to))}, App.weight_unit())
+	var x = _to_edit({"name": to, "sets": Prep.aim_of(App.step_tagged(to, last, _date), App.lift_step_kg(to))}, App.weight_unit())
 	x["ss"] = int(_lifts[i].ss)
 	if Xp.normalize_exercise(was) != Xp.normalize_exercise(to):
 		x["from"] = was
@@ -929,7 +929,7 @@ static func _add_lift(lift_name: String) -> void:
 	Sfx.pop()
 	var st = _hist.get(Xp.normalize_exercise(lift_name))
 	var last = st.history[0].sets if (st != null and not (st.history as Array).is_empty()) else []
-	_lifts.append(_to_edit({"name": lift_name, "sets": Prep.aim_of(App.step_tagged(lift_name, last), App.lift_step_kg(lift_name))}, App.weight_unit()))
+	_lifts.append(_to_edit({"name": lift_name, "sets": Prep.aim_of(App.step_tagged(lift_name, last, _date), App.lift_step_kg(lift_name))}, App.weight_unit()))
 	_query = ""
 	var before = _add_box.global_position.y if (_add_box != null and is_instance_valid(_add_box) and _add_box.is_inside_tree()) else null
 	_just_added = lift_name

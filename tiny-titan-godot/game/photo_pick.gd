@@ -33,6 +33,10 @@ const MOVE_MAX = 0.5
 ## One press of a nudge key.
 const MOVE_STEP = 0.01
 const ZOOM_STEP = 0.02
+## A tilt (degrees, the picture turned clockwise; 2026-11-30, the user: "the angles are a bit funky"): at most ROT_MAX
+## either way, ROT_STEP a press.
+const ROT_MAX = 15.0
+const ROT_STEP = 0.5
 
 
 # ---------------------------------------------------------------------------
@@ -327,9 +331,12 @@ static func last_of(body, angle: String, date: String, skip_id = null) -> Dictio
 
 ## A transform as it is used: every field there and inside its range. Anything that is not one: no change.
 static func clean_align(t) -> Dictionary:
-	var out = {"x": 0.0, "y": 0.0, "zoom": 1.0}
+	var out = {"x": 0.0, "y": 0.0, "zoom": 1.0, "rot": 0.0}
 	if not (t is Dictionary):
 		return out
+	var r = t.get("rot")
+	if r is int or r is float:
+		out.rot = clampf(snappedf(float(r), 0.1), -ROT_MAX, ROT_MAX)
 	for k in ["x", "y"]:
 		var v = t.get(k)
 		if v is int or v is float:
@@ -343,7 +350,7 @@ static func clean_align(t) -> Dictionary:
 ## Is this the photo as it comes (not moved, not zoomed)?
 static func is_plain(t) -> bool:
 	var c = clean_align(t)
-	return absf(float(c.x)) < 0.0005 and absf(float(c.y)) < 0.0005 and absf(float(c.zoom) - 1.0) < 0.0005
+	return absf(float(c.x)) < 0.0005 and absf(float(c.y)) < 0.0005 and absf(float(c.zoom) - 1.0) < 0.0005 and absf(float(c.rot)) < 0.05
 
 
 ## The transform of a photo out of the stored ones (settings.photoAlign).
@@ -388,6 +395,10 @@ static func nudge(t, dir: String, times: int = 1) -> Dictionary:
 			c.zoom = float(c.zoom) + ZOOM_STEP * times
 		"out":
 			c.zoom = float(c.zoom) - ZOOM_STEP * times
+		"cw":
+			c.rot = float(c.rot) + ROT_STEP * times
+		"ccw":
+			c.rot = float(c.rot) - ROT_STEP * times
 		"reset":
 			return clean_align(null)
 	return clean_align(c)
@@ -408,6 +419,8 @@ static func align_words(t) -> String:
 	var z = int(round(float(c.zoom) * 100.0))
 	if z != 100:
 		bits.append("zoom %d%%" % z)
+	if absf(float(c.rot)) >= 0.05:
+		bits.append("turned %s° %s" % [TTUtil.num_str(absf(float(c.rot))), "right" if float(c.rot) > 0.0 else "left"])
 	if bits.is_empty():
 		return "As it comes"
 	return " · ".join(PackedStringArray(bits))

@@ -199,9 +199,22 @@ static func from_plan(plan_lifts: Array, step_kg: float, keep_optional: bool = f
 		if l.has("aimSets"):
 			out.append({"name": str(l.name), "sets": (l.aimSets as Array).duplicate(true), "ss": int(l.get("ss", 0))})
 			continue
-		out.append({"name": str(o.name), "sets": aim_of(o.get("last", []), step_kg), "ss": 0})
+		# (a first time at the day's gym: the guess from the other gym, Stations.guess)
+		var gs = o.get("guess")
+		out.append({"name": str(o.name), "sets": _clean_sets(gs.sets) if gs is Dictionary else aim_of(o.get("last", []), step_kg), "ss": 0})
 		if l.get("optional") is Dictionary:
 			out[out.size() - 1]["optional"] = (l.optional as Dictionary).duplicate()
+	return out
+
+
+static func _clean_sets(sets: Array) -> Array:
+	var out = []
+	for one in sets:
+		var c = {"reps": int(one.get("reps", 0)), "weightKg": float(one.get("weightKg", 0.0))}
+		for k in ["band", "holdSec"]:
+			if one.has(k):
+				c[k] = one[k]
+		out.append(c)
 	return out
 
 

@@ -629,6 +629,18 @@ static func options_for(l: Dictionary, hist: Dictionary, avoid: Array = [], mark
 	return out
 
 
+## The lifts a lift is usually swapped for (settings.swapLog, App.note_swap), the most first: [[name, times]].
+static func usual_swaps(settings: Dictionary, from: String) -> Array:
+	var log = settings.get("swapLog", {})
+	var row = log.get(Xp.normalize_exercise(move_of(from)), {}) if log is Dictionary else {}
+	var out = []
+	if row is Dictionary:
+		for k in row:
+			out.append([str(k), int(row[k])])
+	out.sort_custom(func(a, b): return int(a[1]) > int(b[1]) if int(a[1]) != int(b[1]) else str(a[0]) < str(b[0]))
+	return out
+
+
 ## A movement to try, from its library row.
 static func _new_entry(e: Dictionary) -> Dictionary:
 	var v = variation_for(e)
@@ -1274,13 +1286,36 @@ static func day_plan(sessions: Array, today: String, marks: Dictionary = {}, set
 				"new": false, "last": l.last.sets, "lastDate": str(l.last.date)}]
 		else:
 			l["options"] = options_for(l, hist, avoid, marks)
+	# Swaps that learn (App.note_swap): what a lift is usually swapped for is among its ways, right after itself.
+	for l in extra + lifts:
+		if bool(l.pt):
+			continue
+		var usual = usual_swaps(settings, str(l.name))
+		var at_i = 1
+		for u in usual.slice(0, 2):
+			var un = str(u[0])
+			var ops = l.get("options", [])
+			if ops.any(func(o): return Xp.normalize_exercise(str(o.name)) == Xp.normalize_exercise(un)):
+				continue
+			var o2 = Gyms.option(un, hist)
+			o2["usual"] = int(u[1])
+			ops.insert(mini(at_i, ops.size()), o2)
+			at_i += 1
+			l["options"] = ops
 	# The day's gym (Gyms, 2026-11-30): only the ways that are there, a cable or machine written as that gym's; the lift
 	# becomes the first of them done before (a prepped lift stays the player's pick).
 	var gym = Gyms.of_day(settings, today)
 	if gym != null:
 		for l in extra + lifts:
 			if not bool(l.pt):
-				Gyms.fit_lift(l, gym, hist, bool(l.get("prep", false)))
+				Gyms.fit_lift(l, gym, hist, bool(l.get("prep", false)), _step_kg(str(settings.get("weightUnit", "kg"))))
+				# (the gym's heaviest dumbbells: an aim never asks for a heavier pair, Gyms.tag_cap)
+				if Gyms.db_max(gym) > 0.0:
+					if l.get("last") is Dictionary:
+						l.last = l.last.duplicate()
+						l.last["sets"] = Gyms.tag_cap(l.last.get("sets", []), gym, str(l.name))
+					for o in l.get("options", []):
+						o["last"] = Gyms.tag_cap(o.get("last", []), gym, str(o.name))
 		new = Gyms.fit_new(new, gym)
 	# A lift whose reps are both sides added up (Sides): its sets say so, here
 	# and in every way to do it, so whatever makes an aim of them goes by one side.
@@ -1565,6 +1600,10 @@ static func daily(today: String, data: Dictionary, state: Dictionary, claims: Ar
 		var ways = l.options.map(func(o): return str(o.name))
 		var hist = _history_before(sessions, str(main.name), today)
 		var opts = [] if bool(main.new) else Challenges.options(str(main.name), hist, today, Steps.of_sets(main.last, _step_kg(wu)), fmt_w)
+		# (no record heavier than the gym's heaviest dumbbells)
+		var cap = LiftTrend.max_of(main.last) if main.last is Array else 0.0
+		if cap > 0.0:
+			opts = opts.filter(func(o): return float(o.get("kg", 0.0)) <= cap + LiftTrend.SAME_KG)
 		# The goal picked in the prep is one of the records to go for, first (picked on another day, it may no
 		# longer be among today's three: it is put in front of them).
 		var goal: Dictionary = l.get("goal", {}) if l.get("goal") is Dictionary else {}

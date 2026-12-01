@@ -153,7 +153,16 @@ func _draw_photo(t: Texture2D, al: Dictionary, alpha: float) -> void:
 		var dh = th * kc
 		draw_texture_rect(t, Rect2((size.x - dw) / 2.0, (size.y - dh) / 2.0, dw, dh), false, tint)
 		return
-	draw_texture_rect(t, PhotoPick.dest_rect(Vector2(tw, th), size, al), false, tint)
+	# (a tilt turns the picture about the frame's middle: PhotoPick `rot`)
+	var rot = float(PhotoPick.clean_align(al).rot)
+	if absf(rot) < 0.05:
+		draw_texture_rect(t, PhotoPick.dest_rect(Vector2(tw, th), size, al), false, tint)
+		return
+	var mid = size / 2.0
+	draw_set_transform(mid, deg_to_rad(rot), Vector2.ONE)
+	var r = PhotoPick.dest_rect(Vector2(tw, th), size, al)
+	draw_texture_rect(t, Rect2(r.position - mid, r.size), false, tint)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw() -> void:
