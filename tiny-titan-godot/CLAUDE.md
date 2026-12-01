@@ -1578,6 +1578,50 @@ is the Windows handoff.
     - Tests: gym_kit_test (the cap), stations_test (ratio, guess); walkthrough `tests/shots/gymplus.gd` (year data,
       also --fingers); journey (the tilt). A walkthrough must not leave a lambda of its own in a static var of the game
       (SwapView._on_pick): the engine crashed at exit when it was freed after the script. Tests: `tests/gyms_test.gd`; walkthrough `tests/shots/gyms.gd` (made-up gyms; year data, also --fingers).
+- PROGRESS PHOTOS AGAINST A REFERENCE DAY, the two-tap line-up and the ghost camera (2026-11-30, night; the user: "Is
+  there any way to help lining them up in future. Like little key points or something when taking the picture... I'm
+  struggling to get them to look the same", then "use the first day of pictures as reference for future ones. The other
+  ones can be deleted or just archived... undo the edits... so that way they're the raw pictures and I will just take my
+  pictures as close to that as possible from now on").
+  - `PhotoPick` (pure): `REF_KEY` settings.photoRef = the reference DAY (`ref_entry(body, angle, settings)`: that day's
+    check-in with a photo of the angle, else the earliest; not called `reference`: RefCounted has a method of that name);
+    `ARCHIVE_KEY` settings.photoArchive = check-in ids hidden from the compare (`archived`, `shown(body, angle, settings,
+    with_archived)`, `with_archive`; the check-in, its weight and its photos stay in the log and every backup);
+    `POINTS_KEY` settings.photoPoints = {photo id: [[x, y], [x, y]]} two body points in shares of the picture, upper
+    first (`POINT_WORDS` per angle: front eyes / belly button, side back of the shoulder / front of the waistband, back
+    nape / middle of the waistband; `points_of`, `with_points`); `apply(t, p, frame, tex)` (a photo point to where it is
+    drawn, shares of the frame), `unapply` (the other way), `from_points(src, dst, frame, tex)` (the move, zoom and turn
+    that put two points on two others; the middle of the pair on the middle; `short` when the zoom had to stop at 1:
+    the photo was taken closer). `PhotoStore.ref_entry`, `reference_photo`, `set_reference`, `is_archived`,
+    `set_archived`, `points_of`, `set_points`, `reference_points(angle)` (the reference's points as drawn).
+  - THEN & NOW (`PhotoCompare`): THEN starts on the reference day (tag REF, meta `photo_is_ref`); a line under the angles
+    (meta `photo_ref_row`): "Reference: Nov 15", a chip "Archived · N" that shows them (meta `photo_show_archived`,
+    static `show_archived`), and "Days" (meta `photo_manage`) -> the "Photo days" sheet (meta `photo_manage_sheet`, rows
+    `photo_day` = check-in id, keys `photo_ref_key` and `photo_archive_key`; the reference cannot be archived).
+  - The line-up sheet has "Move by keys | Two taps" (meta `photo_mode`). Two taps (`_fill_taps`, frame meta
+    `photo_tap_frame` = other | moving, the step `photo_tap_step`): the other photo's two points first when it has none
+    (kept, asked once), then this photo's; the sheet goes back to the keys with the result and a note (meta
+    `photo_tap_note`) to check, nudge and save. With both photos' points the frame shows rings where the other's are
+    and dots where this one's are (`PhotoFrame.set_marks(pins, targets)`, `on_point` for taps), and "Match points"
+    (meta `photo_match_points`). "Retap the other" forgets the other's points.
+  - The GHOST CAMERA (web build): `web/tt.js` `ttCam.open(json, cb)` / `can()` / `close()`: getUserMedia in a 3:4 box
+    (the back camera first, "Flip camera"; the front one is mirrored, preview and picture), the reference photo faint
+    over it (`ghost` base64 JPEG, `align`; "Ghost 35%" cycles 35 / 55 / 20 / off), a dashed line down the middle, a
+    green ring and a line at each point with its name, a line of what to do (`hint`), "Timer off / 3s / 10s" (big
+    numbers, a beep a second), the shutter (the frame's 3:4 middle of the video, at most maxSide high, JPEG 0.9, cb like
+    a picked file; `ttFile._file` cleared so `again` never reads an older picked file), "Library" (ttFile.pick inside
+    the same tap), Close. The camera is let go when the app goes to the back. `WebFiles.camera(opts, done)`;
+    `LogBodyForm.pick_photo` opens it on the web with `camera_opts(angle)` (the reference's photo bytes, its points and
+    names; none when this check-in IS the reference), else the chooser. An empty tile of the check-in shows the
+    reference small, "match: Nov 15" (meta `photo_ref`).
+  - Tried in the phone build at phone size with a pretend camera (a canvas stream for getUserMedia): the overlay, ghost,
+    rings, timer, flip, the photo arriving in the tile through the game, Library opening the chooser. NOT tried on an
+    iPhone (its camera permission in a Home Screen app is the first real test).
+  - On the user's save the same night (phone copy rev 31, backup "2026-11-30 before photo reference (phone copy rev
+    31)"): photoAlign emptied (every photo as it came), photoRef 2026-11-15, the Nov 22 and Nov 28 check-ins archived,
+    the Nov 15 photos' points from the landmarks measured before.
+  - Tests: photo_pick_test (reference, archive, points, apply / unapply / from_points); walkthrough
+    `tests/shots/photoref.gd` (made-up photos with marks; year data, also --fingers).
 - Overnight 2026-11-28/29: helper workflows ran into the 5-hour limit and took the weekly allowance from 51% to 97% while
   building little. Do not start agent fan-outs for this user unless they ask for one in so many words.
 - A `*_local*` file is never in a build (2026-11-28: the owner's one-off book repair, app/fixes_local.gd, had been
@@ -3128,6 +3172,7 @@ stations (a cable or machine lift at different gyms: the Log tab's AT line, + Gy
 gyms (named gyms: the Log tab's GYM row switching a workout's cables, the prep sheet's row, the gyms sheet; year data, also --fingers),
 gymroom (a gym's equipment piece by piece: YOUR GYMS on the Log tab, the room filled tile by tile, no dips at home, a workout adding a piece; year data, also --fingers),
 gymplus (the Today card's GYM row, a gym's heaviest dumbbells capping the aim, the library's AT keys, a swap remembered, a first time at another gym's cable guessed, LAST WEEK; year data, also --fingers),
+photoref (progress photos against a reference day: Days sheet, archive, THEN on the reference, the two-tap line-up, the check-in's reference tile and the ghost camera's options; year data, also --fingers),
 swap (a lift of today swapped on the Today card: same lift other equipment, same muscle, typed; back; logged and ticked; skipped and put back; the prep sheet's Swap; year data, also --fingers),
 realdoc (the real Google Doc, see below). Demo data: fresh, new, week, year.
 

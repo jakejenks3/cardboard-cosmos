@@ -47,6 +47,10 @@ sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish
   up with the newest of each angle from landmarks read off the pictures (front: eyes and belly button; side: shoulder
   and front of the waistband; back: nape and waistband), checked by blending each pair, and only the numbers sent
   through the sync (settings.photoAlign); every copy of the photos on the PC deleted.
+- [x] 2026-11-30, night: Nov 15 is the reference for progress photos, Nov 22 and Nov 28 archived (kept, hidden from the
+  compare), every line-up undone (raw photos). The phone app's check-in opens a ghost camera: the Nov 15 photo faint over
+  the live camera with two green rings on the body points, a timer, flip, Library. The line-up can be done by two taps
+  per photo. Waiting: how the camera behaves on the real iPhone (permission, back camera in a mirror).
 
 ## Ideas the user has seen and not yet picked (for giving the app to other people)
 First run that asks what they do and their focus (today it defaults to the owner's "upper body first"); a warning

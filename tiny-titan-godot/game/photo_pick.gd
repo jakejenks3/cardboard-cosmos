@@ -437,3 +437,131 @@ static func dest_rect(tex_size: Vector2, frame: Vector2, t = null) -> Rect2:
 	var w = tex_size.x * k
 	var h = tex_size.y * k
 	return Rect2((frame.x - w) / 2.0 + float(c.x) * frame.x, (frame.y - h) / 2.0 + float(c.y) * frame.y, w, h)
+
+
+# ---------------------------------------------------------------------------
+# The reference, the archive and two points (2026-11-30, the user: "Can you use the first day of pictures as
+# reference for future ones? The other ones can be deleted or just archived somewhere so it's not as cluttered...
+# undo the edits... I will just take my pictures as close to that as possible from now on")
+# ---------------------------------------------------------------------------
+
+const REF_KEY = "photoRef"
+const ARCHIVE_KEY = "photoArchive"
+const POINTS_KEY = "photoPoints"
+
+## What to tap, a pose's two points (upper first): [words, short].
+const POINT_WORDS = {
+	"front": [["between your eyes", "eyes"], ["your belly button", "belly button"]],
+	"side": [["the back of your shoulder", "shoulder"], ["the front of your waistband", "waistband"]],
+	"back": [["the back of your neck, at the hairline", "neck"], ["the middle of your waistband", "waistband"]],
+}
+
+
+## The check-in ids whose photos are archived (hidden from the compares, kept in the log and its backups).
+static func archived(settings: Dictionary) -> Array:
+	var a = settings.get(ARCHIVE_KEY, [])
+	return a.map(func(x): return str(x)) if a is Array else []
+
+
+## The check-ins with a photo of `angle`, oldest first, without the archived ones (unless `with_archived`).
+static func shown(body, angle: String, settings: Dictionary, with_archived: bool = false) -> Array:
+	var gone = archived(settings)
+	return with_angle(body, angle).filter(func(e): return with_archived or not gone.has(str(e.id)))
+
+
+## The archive with a check-in put in or taken out.
+static func with_archive(settings: Dictionary, entry_id: String, on: bool) -> Array:
+	var out = archived(settings).filter(func(x): return x != entry_id)
+	if on:
+		out.append(entry_id)
+	return out
+
+
+## The reference check-in for `angle`: the one of the reference day (settings.photoRef) with a photo of it, else the
+## earliest with one. {} when there is none.
+static func ref_entry(body, angle: String, settings: Dictionary) -> Dictionary:
+	var list = with_angle(body, angle)
+	if list.is_empty():
+		return {}
+	var day = str(settings.get(REF_KEY, ""))
+	for e in list:
+		if str(e.date) == day:
+			return e
+	return list[0]
+
+
+## A photo's two points ([[x, y], [x, y]] in shares of the picture, upper first), or [].
+static func points_of(settings: Dictionary, photo_id) -> Array:
+	var all = settings.get(POINTS_KEY, {})
+	if not (all is Dictionary) or photo_id == null:
+		return []
+	var p = all.get(str(photo_id))
+	if not (p is Array) or p.size() != 2:
+		return []
+	for q in p:
+		if not (q is Array) or q.size() != 2:
+			return []
+	return [[float(p[0][0]), float(p[0][1])], [float(p[1][0]), float(p[1][1])]]
+
+
+## The stored points with this photo's set ([] takes them off).
+static func with_points(settings: Dictionary, photo_id: String, pts: Array) -> Dictionary:
+	var all = settings.get(POINTS_KEY, {})
+	var out = all.duplicate(true) if all is Dictionary else {}
+	if pts.size() == 2:
+		out[photo_id] = [[snappedf(float(pts[0][0]), 0.0001), snappedf(float(pts[0][1]), 0.0001)], [snappedf(float(pts[1][0]), 0.0001), snappedf(float(pts[1][1]), 0.0001)]]
+	else:
+		out.erase(photo_id)
+	return out
+
+
+## Where a point of a photo (shares of the picture) is drawn in a frame of `frame` with transform `t`, as shares of the
+## frame (the same steps as dest_rect and PhotoFrame's turn: zoom about the middle, move, turn about the middle).
+static func apply(t, p: Array, frame: Vector2 = Vector2(3, 4), tex: Vector2 = Vector2(3, 4)) -> Array:
+	var r = dest_rect(tex, frame, t)
+	var d = r.position + Vector2(float(p[0]) * r.size.x, float(p[1]) * r.size.y)
+	var rot = deg_to_rad(float(clean_align(t).rot))
+	var mid = frame / 2.0
+	var q = mid + (d - mid).rotated(rot)
+	return [q.x / frame.x, q.y / frame.y]
+
+
+## The other way round: the point of the photo (shares of the picture) drawn at `q` (shares of the frame).
+static func unapply(t, q: Array, frame: Vector2 = Vector2(3, 4), tex: Vector2 = Vector2(3, 4)) -> Array:
+	var r = dest_rect(tex, frame, t)
+	if r.size.x <= 0.0 or r.size.y <= 0.0:
+		return [0.5, 0.5]
+	var rot = deg_to_rad(float(clean_align(t).rot))
+	var mid = frame / 2.0
+	var d = mid + (Vector2(float(q[0]) * frame.x, float(q[1]) * frame.y) - mid).rotated(-rot)
+	return [(d.x - r.position.x) / r.size.x, (d.y - r.position.y) / r.size.y]
+
+
+## The transform that draws a photo's two points `src` where `dst` are (shares of the frame): its size from how far
+## apart they are, its turn from the angle between them, then the move. {x, y, zoom, rot, short (the photo had to be
+## shrunk: it was taken closer, and the zoom stops at 1), far}. `frame` the frame's shape (3:4).
+static func from_points(src: Array, dst: Array, frame: Vector2 = Vector2(3, 4), tex: Vector2 = Vector2(3, 4)) -> Dictionary:
+	# (where the two points are with the photo as it comes: a photo that is not 3:4 is cropped to fill the frame)
+	var pa = apply(null, src[0], frame, tex)
+	var pb = apply(null, src[1], frame, tex)
+	var a = Vector2(float(pa[0]) * frame.x, float(pa[1]) * frame.y)
+	var b = Vector2(float(pb[0]) * frame.x, float(pb[1]) * frame.y)
+	var ra = Vector2(float(dst[0][0]) * frame.x, float(dst[0][1]) * frame.y)
+	var rb = Vector2(float(dst[1][0]) * frame.x, float(dst[1][1]) * frame.y)
+	var v = b - a
+	var rv = rb - ra
+	if v.length() < 1e-6 or rv.length() < 1e-6:
+		return clean_align(null)
+	var z = rv.length() / v.length()
+	var th = rv.angle() - v.angle()
+	var short = z < ZOOM_MIN - 0.005
+	z = clampf(z, ZOOM_MIN, ZOOM_MAX)
+	var mid = frame / 2.0
+	# The middle of the two points goes onto the middle of the other two (when the zoom had to stop at 1, the error
+	# is shared by both): rm = mid + R(th) * ((m - mid) * z + t)  ->  t = R(-th) * (rm - mid) - (m - mid) * z
+	var m = (a + b) / 2.0
+	var rm = (ra + rb) / 2.0
+	var t = (rm - mid).rotated(-th) - (m - mid) * z
+	var out = clean_align({"x": t.x / frame.x, "y": t.y / frame.y, "zoom": z, "rot": rad_to_deg(th)})
+	out["short"] = short
+	return out

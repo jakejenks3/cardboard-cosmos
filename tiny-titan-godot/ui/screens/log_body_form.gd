@@ -233,7 +233,13 @@ func _photo_slot(angle: String) -> Control:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(hint)
 	if tex == null:
-		var last = PhotoPick.last_of(App.body(), angle, date, editing.id if editing != null else null)
+		# (2026-11-30) The reference day's photo: the one every new photo is to look like. Else the last one.
+		var last = {}
+		var rf = PhotoStore.ref_entry(angle)
+		if not rf.is_empty() and (editing == null or str(rf.id) != str(editing.id)):
+			last = {"id": PhotoPick.photo_of(rf, angle), "date": str(rf.date), "entry": str(rf.id), "ref": true}
+		else:
+			last = PhotoPick.last_of(App.body(), angle, date, editing.id if editing != null else null)
 		if not last.is_empty():
 			var ref = Kit.hbox(4)
 			ref.set_meta("photo_ref", str(last.id))
@@ -242,7 +248,7 @@ func _photo_slot(angle: String) -> Control:
 			mini.custom_minimum_size = Vector2(27, 36)
 			mini.keep_ratio = false
 			ref.add_child(mini)
-			var lw = Kit.clip("last: %s" % Dates.format_date(str(last.date), {"month": "short", "day": "numeric"}), 11, Pal.MUTED)
+			var lw = Kit.clip("%s: %s" % ["match" if bool(last.get("ref", false)) else "last", Dates.format_date(str(last.date), {"month": "short", "day": "numeric"})], 11, Pal.MUTED)
 			lw.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			ref.add_child(Kit.vcenter(lw))
 			v.add_child(ref)
@@ -296,8 +302,11 @@ func _set_date(key: String) -> void:
 
 func pick_photo(angle: String) -> void:
 	if WebFiles.available():
-		# The phone app: the browser's own chooser (take a photo, or the library).
 		App.forget_photo_textures()
+		# (2026-11-30) The phone app: the ghost camera, the reference day's photo faint over the live picture with its
+		# two body points as rings; its Library key, or a browser with no camera, is the chooser.
+		if WebFiles.camera(camera_opts(angle), _photo_arrived.bind(angle, PHOTO_SIDE)):
+			return
 		WebFiles.pick("image/*", "%s photo: take or choose" % TT.PHOTO_ANGLE_NAMES[angle], _photo_arrived.bind(angle, PHOTO_SIDE), PHOTO_SIDE)
 		return
 
@@ -315,6 +324,29 @@ func pick_photo(angle: String) -> void:
 	_dialog = fd
 	screen.get_tree().root.add_child(fd)
 	fd.popup_centered_ratio(0.8)
+
+
+## What the ghost camera shows for an angle: the reference day's photo (not when this check-in IS the reference) with
+## its line-up, the two points where its body is, their names and a line of what to do.
+func camera_opts(angle: String) -> Dictionary:
+	var o = {"title": "%s photo" % TT.PHOTO_ANGLE_NAMES[angle], "maxSide": PHOTO_SIDE, "accept": "image/*", "label": "%s photo: choose" % TT.PHOTO_ANGLE_NAMES[angle], "ghost": "", "points": [], "words": []}
+	var rf = PhotoStore.ref_entry(angle)
+	if rf.is_empty() or (editing != null and str(rf.id) == str(editing.id)):
+		o.hint = "No photo to match yet: stand in good light, the whole body from head to knees."
+		return o
+	var pid = PhotoPick.photo_of(rf, angle)
+	if pid != null and FileAccess.file_exists(App.photo_path(str(pid))):
+		o.ghost = FileAccess.get_file_as_bytes(App.photo_path(str(pid)))
+		o.align = PhotoStore.align_of(pid)
+	var pts = PhotoStore.reference_points(angle)
+	var pw = PhotoPick.POINT_WORDS.get(angle, PhotoPick.POINT_WORDS.front)
+	if pts.size() == 2:
+		o.points = pts
+		o.words = [str(pw[0][1]), str(pw[1][1])]
+		o.hint = "Stand so your %s and %s sit in the green rings, as on %s." % [str(pw[0][1]), str(pw[1][1]), Dates.format_date(str(rf.date), {"month": "short", "day": "numeric"})]
+	else:
+		o.hint = "Stand so your body sits on the faint photo from %s." % Dates.format_date(str(rf.date), {"month": "short", "day": "numeric"})
+	return o
 
 
 ## How long a phone photo is on its longer side when it comes in, and the smaller size it is tried at once when

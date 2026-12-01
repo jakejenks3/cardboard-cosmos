@@ -3,6 +3,7 @@
 //   ttApp       is it a touch screen, an iPhone, opened from the Home Screen; the link's #part
 //   ttKb        typing on a phone (the game's side is app/web_keys.gd)
 //   ttFile      pick a file / save a file
+//   ttCam       the ghost camera for progress photos
 // and it registers the service worker (sw.js) so the app opens without a connection.
 (function () {
   'use strict';
@@ -609,4 +610,267 @@
     // A moment first: the game's last save is still on its way into the browser's storage.
     restart: function () { setTimeout(function () { window.location.reload(); }, 900); },
   };
+  // --- the ghost camera (2026-11-30) ----------------------------------------------
+  // The user: "Is there any way to help lining them up in future. Like little key
+  // points or something when taking the picture... I'm struggling to get them to
+  // look the same". A live camera in a 3:4 frame (the shape every progress photo is
+  // kept in) with the reference photo faint over it, two rings where the reference's
+  // body points are, a line down the middle and lines through the rings. The player
+  // stands so the body sits on the faint one, then takes the picture (now, or after
+  // 3 or 10 seconds). The picture is cut to 3:4 as the frame shows it and comes back
+  // like a picked file: cb(name, base64 JPEG, why). "Library" closes it and opens the
+  // file chooser instead (still inside the tap).
+  //   ttCam.can(): is there a camera to ask for at all
+  //   ttCam.open(json, cb): json = {title, ghost (base64 JPEG or ''), align {x, y, zoom,
+  //     rot} of the ghost, points [[x, y], [x, y]] (shares of the frame), words [two
+  //     short names], maxSide, accept, label}
+  const cam = { el: null, stream: null, facing: 'environment', ghost: 0.35, timer: 0, cb: null, opts: null, count: null, busy: false };
+  const GHOSTS = [0.35, 0.55, 0.2, 0];
+  const TIMERS = [0, 3, 10];
+
+  function camStop() {
+    if (cam.stream) {
+      try { cam.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* gone */ }
+    }
+    cam.stream = null;
+  }
+
+  function camClose(name, b64, why) {
+    camStop();
+    if (cam.count) { clearInterval(cam.count); cam.count = null; }
+    if (cam.el) { cam.el.remove(); cam.el = null; }
+    if (cam.resize) { window.removeEventListener('resize', cam.resize); cam.resize = null; }
+    const cb = cam.cb;
+    cam.cb = null;
+    cam.busy = false;
+    if (cb) cb(name || '', b64 || '', why || '');
+  }
+
+  function camStyle() {
+    if (document.getElementById('tt-cam-style')) return;
+    const s = document.createElement('style');
+    s.id = 'tt-cam-style';
+    s.textContent = [
+      '#tt-cam{position:fixed;inset:0;z-index:20;background:#120c09;display:flex;flex-direction:column;align-items:center;',
+      'font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;color:#fff6ea;touch-action:manipulation;',
+      'padding:calc(env(safe-area-inset-top) + 6px) 0 calc(env(safe-area-inset-bottom) + 8px) 0;box-sizing:border-box;-webkit-user-select:none;user-select:none}',
+      '#tt-cam .top{width:100%;display:flex;align-items:center;gap:8px;padding:4px 12px 8px;box-sizing:border-box}',
+      '#tt-cam .top b{flex:1;font-size:17px}',
+      '#tt-cam .box{position:relative;overflow:hidden;background:#2b1a12;border:2px solid #6b4a2f;border-radius:6px;flex:none}',
+      '#tt-cam video,#tt-cam img.g{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}',
+      '#tt-cam img.g{pointer-events:none;transform-origin:50% 50%}',
+      '#tt-cam svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}',
+      '#tt-cam .say{min-height:20px;font-size:14px;text-align:center;padding:8px 14px 0;line-height:1.3;max-width:520px}',
+      '#tt-cam .row{display:flex;gap:10px;align-items:center;justify-content:center;width:100%;padding:8px 12px 0;box-sizing:border-box}',
+      '#tt-cam button{font:inherit;font-size:15px;font-weight:700;color:#fff6ea;background:#5a3b26;border:2px solid #1c120c;border-radius:8px;padding:10px 12px;min-width:64px}',
+      '#tt-cam button.on{background:#2f7d4a}',
+      '#tt-cam button.shot{width:74px;height:74px;border-radius:50%;background:#fff6ea;border:5px solid #5a3b26;padding:0;min-width:0}',
+      '#tt-cam button.shot:active{background:#ffc23d}',
+      '#tt-cam .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:800;',
+      'color:#fff6ea;text-shadow:0 4px 0 #1c120c;pointer-events:none}',
+      '#tt-cam .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}',
+    ].join('');
+    document.head.appendChild(s);
+  }
+
+  function camBox(el) {
+    // The biggest 3:4 box that fits over the keys.
+    const room = (window.innerHeight || 700) - 250;
+    let w = Math.min((window.innerWidth || 400) - 16, 560);
+    if (w * 4 / 3 > room) w = Math.max(180, room * 3 / 4);
+    const box = el.querySelector('.box');
+    box.style.width = Math.round(w) + 'px';
+    box.style.height = Math.round(w * 4 / 3) + 'px';
+  }
+
+  function camGuides(o) {
+    // Drawn in a 300 x 400 box: a line down the middle, lines through the points, a ring on each with its name.
+    const p = o.points || [];
+    let s = '<svg viewBox="0 0 300 400" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">';
+    s += '<line x1="150" y1="0" x2="150" y2="400" stroke="#fff6ea" stroke-opacity=".45" stroke-width="1" stroke-dasharray="4 4"/>';
+    for (let i = 0; i < p.length && i < 2; i++) {
+      const x = Math.max(0, Math.min(1, +p[i][0])) * 300;
+      const y = Math.max(0, Math.min(1, +p[i][1])) * 400;
+      const name = (o.words && o.words[i]) ? String(o.words[i]) : '';
+      s += '<line x1="0" y1="' + y + '" x2="300" y2="' + y + '" stroke="#7dffa6" stroke-opacity=".55" stroke-width="1"/>';
+      s += '<circle cx="' + x + '" cy="' + y + '" r="9" fill="none" stroke="#1c120c" stroke-width="4"/>';
+      s += '<circle cx="' + x + '" cy="' + y + '" r="9" fill="none" stroke="#7dffa6" stroke-width="2"/>';
+      if (name) {
+        const tx = x > 200 ? x - 14 : x + 14;
+        const anchor = x > 200 ? 'end' : 'start';
+        s += '<text x="' + tx + '" y="' + (y + 4) + '" font-size="12" font-weight="700" fill="#7dffa6" stroke="#1c120c" stroke-width="3" paint-order="stroke" text-anchor="' + anchor + '">' + name.replace(/[<>&"]/g, '') + '</text>';
+      }
+    }
+    return s + '</svg>';
+  }
+
+  function camStart() {
+    camStop();
+    const el = cam.el;
+    if (!el) return;
+    const say = el.querySelector('.say');
+    const v = el.querySelector('video');
+    v.style.transform = cam.facing === 'user' ? 'scaleX(-1)' : '';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      say.textContent = 'This browser has no camera for the app. Use Library, or your camera app.';
+      return;
+    }
+    say.textContent = 'Starting the camera…';
+    navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: cam.facing }, width: { ideal: 1920 }, height: { ideal: 1920 } } }).then(function (s) {
+      if (!cam.el) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+      cam.stream = s;
+      v.srcObject = s;
+      const p = v.play();
+      if (p && p.catch) p.catch(function () { /* it plays once shown */ });
+      say.textContent = cam.opts.hint || 'Line your body up with the faint photo, then take it.';
+    }).catch(function (e) {
+      const n = e && e.name ? e.name : '';
+      say.textContent = (n === 'NotAllowedError' || n === 'SecurityError')
+        ? 'The camera is not allowed for the app. Allow it in Settings, or use Library.'
+        : 'Could not start the camera (' + (n || 'error') + '). Use Library, or your camera app.';
+    });
+  }
+
+  function camSnap() {
+    const el = cam.el;
+    if (!el || cam.busy) return;
+    const v = el.querySelector('video');
+    const vw = v.videoWidth;
+    const vh = v.videoHeight;
+    if (!vw || !vh) { el.querySelector('.say').textContent = 'The camera is not ready yet.'; return; }
+    cam.busy = true;
+    // What the frame shows: the middle of the picture, 3:4 (object-fit: cover).
+    let sw = vw;
+    let sh = vh;
+    if (vw / vh > 0.75) sw = vh * 0.75; else sh = vw / 0.75;
+    const sx = (vw - sw) / 2;
+    const sy = (vh - sh) / 2;
+    const max = cam.opts.maxSide || 1280;
+    const H = Math.round(Math.min(max, sh));
+    const W = Math.round(H * 0.75);
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const g = c.getContext('2d');
+    if (cam.facing === 'user') { g.translate(W, 0); g.scale(-1, 1); }
+    g.drawImage(v, sx, sy, sw, sh, 0, 0, W, H);
+    const f = el.querySelector('.flash');
+    f.style.opacity = '0.9';
+    setTimeout(function () { if (f) f.style.opacity = '0'; }, 60);
+    let url = '';
+    try { url = c.toDataURL('image/jpeg', 0.9); } catch (e) { url = ''; }
+    c.width = 1;
+    c.height = 1;
+    const b64 = url.indexOf(',') > 0 ? url.split(',')[1] : '';
+    try {
+      window.ttFile.last = (b64 ? 'ok' : 'failed') + ' · camera ' + vw + 'x' + vh + ' · ' + W + 'x' + H;
+      // (not a file: "again" must not read an older picked file instead)
+      window.ttFile._file = null;
+    } catch (e) { /* no note */ }
+    setTimeout(function () { camClose(b64 ? 'camera.jpg' : '', b64, b64 ? '' : 'the camera picture could not be made'); }, 220);
+  }
+
+  function camBeep(hi) {
+    try {
+      const A = window.AudioContext || window.webkitAudioContext;
+      if (!A) return;
+      cam.ac = cam.ac || new A();
+      const o = cam.ac.createOscillator();
+      const gn = cam.ac.createGain();
+      o.frequency.value = hi ? 1320 : 880;
+      gn.gain.setValueAtTime(0.18, cam.ac.currentTime);
+      gn.gain.exponentialRampToValueAtTime(0.001, cam.ac.currentTime + 0.12);
+      o.connect(gn); gn.connect(cam.ac.destination);
+      o.start(); o.stop(cam.ac.currentTime + 0.13);
+    } catch (e) { /* silent */ }
+  }
+
+  function camShoot() {
+    const el = cam.el;
+    if (!el || cam.count || cam.busy) return;
+    if (!cam.timer) { camSnap(); return; }
+    let n = cam.timer;
+    const num = el.querySelector('.num');
+    num.textContent = n;
+    camBeep(false);
+    cam.count = setInterval(function () {
+      n -= 1;
+      if (n <= 0) {
+        clearInterval(cam.count);
+        cam.count = null;
+        num.textContent = '';
+        camBeep(true);
+        camSnap();
+        return;
+      }
+      num.textContent = n;
+      camBeep(false);
+    }, 1000);
+  }
+
+  window.ttCam = {
+    can: function () { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); },
+    close: function () { camClose('', '', ''); },
+    open: function (json, cb) {
+      if (cam.el) camClose('', '', '');
+      let o = {};
+      try { o = JSON.parse(json || '{}'); } catch (e) { o = {}; }
+      cam.opts = o;
+      cam.cb = cb;
+      cam.busy = false;
+      camStyle();
+      const el = document.createElement('div');
+      el.id = 'tt-cam';
+      el.innerHTML = '<div class="top"><b></b><button type="button" class="x">Close</button></div>' +
+        '<div class="box"><video playsinline muted autoplay></video><img class="g" alt=""><div class="guide"></div><div class="num"></div><div class="flash"></div></div>' +
+        '<div class="say"></div>' +
+        '<div class="row"><button type="button" class="gh"></button><button type="button" class="shot" aria-label="Take the picture"></button><button type="button" class="tm"></button></div>' +
+        '<div class="row"><button type="button" class="fl">Flip camera</button><button type="button" class="lib">Library</button></div>';
+      document.body.appendChild(el);
+      cam.el = el;
+      el.querySelector('.top b').textContent = o.title || 'Progress photo';
+      const img = el.querySelector('img.g');
+      if (o.ghost) {
+        img.src = 'data:image/jpeg;base64,' + o.ghost;
+        const a = o.align || {};
+        img.style.transform = 'rotate(' + (+a.rot || 0) + 'deg) translate(' + ((+a.x || 0) * 100) + '%,' + ((+a.y || 0) * 100) + '%) scale(' + (+a.zoom || 1) + ')';
+      } else {
+        img.style.display = 'none';
+      }
+      el.querySelector('.guide').innerHTML = camGuides(o);
+      const gh = el.querySelector('.gh');
+      const showGhost = function () {
+        img.style.opacity = String(cam.ghost);
+        gh.textContent = cam.ghost > 0 ? 'Ghost ' + Math.round(cam.ghost * 100) + '%' : 'Ghost off';
+        gh.className = 'gh' + (cam.ghost > 0 ? ' on' : '');
+      };
+      if (!o.ghost) gh.style.visibility = 'hidden';
+      showGhost();
+      gh.onclick = function () { cam.ghost = GHOSTS[(GHOSTS.indexOf(cam.ghost) + 1) % GHOSTS.length]; showGhost(); };
+      const tm = el.querySelector('.tm');
+      const showTimer = function () { tm.textContent = cam.timer ? 'Timer ' + cam.timer + 's' : 'Timer off'; tm.className = 'tm' + (cam.timer ? ' on' : ''); };
+      showTimer();
+      tm.onclick = function () { cam.timer = TIMERS[(TIMERS.indexOf(cam.timer) + 1) % TIMERS.length]; showTimer(); };
+      el.querySelector('.shot').onclick = camShoot;
+      el.querySelector('.fl').onclick = function () { cam.facing = cam.facing === 'user' ? 'environment' : 'user'; camStart(); };
+      el.querySelector('.x').onclick = function () { camClose('', '', ''); };
+      el.querySelector('.lib').onclick = function () {
+        // Still inside this tap: the chooser opens now. Its answer goes where the camera's would have.
+        const back = cam.cb;
+        cam.cb = null;
+        camClose('', '', '');
+        window.ttFile.pick(o.accept || 'image/*', o.label || 'Choose a photo', back, o.maxSide || 1280);
+      };
+      camBox(el);
+      cam.resize = function () { if (cam.el) camBox(cam.el); };
+      window.addEventListener('resize', cam.resize);
+      camStart();
+      return true;
+    },
+  };
+  document.addEventListener('visibilitychange', function () {
+    // The app sent to the back: the camera is let go; back at the front, it starts again.
+    if (!cam.el) return;
+    if (document.hidden) camStop(); else camStart();
+  });
 }());

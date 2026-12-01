@@ -64,6 +64,22 @@ static func pick(accept: String, label: String, done: Callable, max_side: int = 
 	f.pick(accept, label, _picked, max_side)
 
 
+## (2026-11-30) The ghost camera (web/tt.js ttCam): the live camera in a 3:4 frame with `opts.ghost` (a photo's bytes)
+## faint over it and rings at `opts.points` (shares of the frame) named `opts.words`. `done` as for `pick` (the picture
+## comes as a JPEG no longer than `opts.maxSide`); its Library key opens the file chooser and answers the same way.
+## False when the page has no camera to offer (then use `pick`).
+static func camera(opts: Dictionary, done: Callable) -> bool:
+	var c = JavaScriptBridge.get_interface("ttCam")
+	if c == null or not bool(c.can()):
+		return false
+	var o = opts.duplicate()
+	if o.get("ghost") is PackedByteArray:
+		o.ghost = Marshalls.raw_to_base64(o.ghost)
+	_on_pick = done
+	_picked = JavaScriptBridge.create_callback(WebFiles._got)
+	return bool(c.open(JSON.stringify(o), _picked))
+
+
 ## The picture picked last, again, no longer than `max_side` (the game could not take the larger one: an iPhone
 ## short of memory after a photo or two). `done` as for `pick`. False when there is no picture to read again.
 static func again(max_side: int, done: Callable) -> bool:

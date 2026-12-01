@@ -242,6 +242,54 @@ static func set_aligns(changed: Dictionary) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# The reference day, the archive and the two points (2026-11-30)
+# ---------------------------------------------------------------------------
+
+## The reference check-in of an angle ({} when there is no photo of it).
+static func ref_entry(angle: String) -> Dictionary:
+	return PhotoPick.ref_entry(App.body(), angle, App.settings())
+
+
+## The photo id of the reference of an angle, or null.
+static func reference_photo(angle: String):
+	return PhotoPick.photo_of(ref_entry(angle), angle)
+
+
+## Make the check-ins of this day the reference.
+static func set_reference(date: String) -> void:
+	App.update_settings({PhotoPick.REF_KEY: date})
+
+
+static func is_archived(entry_id) -> bool:
+	return PhotoPick.archived(App.settings()).has(str(entry_id))
+
+
+## Archive a check-in's photos (hidden from the compares; the check-in, its weight and its photos stay in the log and
+## its backups) or bring them back.
+static func set_archived(entry_id: String, on: bool) -> void:
+	App.update_settings({PhotoPick.ARCHIVE_KEY: PhotoPick.with_archive(App.settings(), entry_id, on)})
+
+
+## A photo's two points ([] when it has none).
+static func points_of(photo_id) -> Array:
+	return PhotoPick.points_of(App.settings(), photo_id)
+
+
+static func set_points(photo_id: String, pts: Array) -> void:
+	App.update_settings({PhotoPick.POINTS_KEY: PhotoPick.with_points(App.settings(), photo_id, pts)})
+
+
+## Where the reference's two points of an angle are drawn in its frame (shares of the frame, its line-up applied), or
+## [] when the reference has none.
+static func reference_points(angle: String) -> Array:
+	var rid = reference_photo(angle)
+	var pts = points_of(rid)
+	if pts.is_empty():
+		return []
+	return [PhotoPick.apply(align_of(rid), pts[0]), PhotoPick.apply(align_of(rid), pts[1])]
+
+
+# ---------------------------------------------------------------------------
 # The log's photos
 # ---------------------------------------------------------------------------
 

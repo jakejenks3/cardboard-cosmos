@@ -16,6 +16,13 @@ extends RefCounted
 ##   - SAVE PICTURE (meta `photo_save`): the pair with dates and weights, rendered off screen to a PNG (as a recap
 ##     poster: RecapSheet), shared on the phone.
 ## The angle, the dates and the view are kept while the game runs (static), so leaving the tab keeps them.
+##
+## (2026-11-30, the user: "use the first day of pictures as reference for future ones... The other ones can be... archived
+## somewhere so it's not as cluttered") THEN starts on the REFERENCE day (settings.photoRef, game/photo_pick.gd); an
+## archived day (settings.photoArchive) is left out unless "Archived" is on (meta `photo_show_archived`); "Days" (meta
+## `photo_manage`) opens the list of photo days with a Reference and an Archive key each. The line-up sheet can line a
+## photo up by TWO TAPS (meta `photo_mode` = keys | tap): two points of the body on each photo (PhotoPick.POINT_WORDS,
+## stored in settings.photoPoints), the move, zoom and turn worked out from them (PhotoPick.from_points).
 
 const VIEWS = [["side", "Side by side"], ["overlay", "Overlay"], ["flip", "Flip-book"]]
 const FADES = [[0.0, "THEN"], [0.25, "25"], [0.5, "50"], [0.75, "75"], [1.0, "NOW"]]
@@ -29,6 +36,7 @@ static var view: String = "side"
 static var fade: float = 0.5
 static var flip_at: int = -1
 static var playing: bool = false
+static var show_archived: bool = false
 
 
 ## The window, or null when no check-in has a photo.
@@ -44,10 +52,16 @@ static func section(entries: Array, wu: String, rebuild: Callable) -> Control:
 		ch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		angles.add_child(ch)
 	card.add(angles)
-	var list = PhotoPick.with_angle(entries, angle)
+	var sts = App.settings()
+	var list = PhotoPick.shown(entries, angle, sts, show_archived)
+	card.add(_ref_row(entries, sts, rebuild))
 	if list.is_empty():
 		card.add(JourneyScreen.caption("No %s photos yet" % TT.PHOTO_ANGLE_NAMES[angle].to_lower(), 13))
 		return card
+	# THEN starts on the reference day.
+	var ref = PhotoPick.ref_entry(entries, angle, sts)
+	if then_id == null and not ref.is_empty() and PhotoPick.index_of(list, ref.id) >= 0:
+		then_id = str(ref.id)
 	var pair = PhotoPick.resolve(list, then_id, now_id)
 	var then_e = pair.then
 	var now_e = pair.now
@@ -101,6 +115,116 @@ static func section(entries: Array, wu: String, rebuild: Callable) -> Control:
 		if lw != "As it comes" or not PhotoPick.is_plain(PhotoStore.align_of(PhotoPick.photo_of(then_e, angle))):
 			card.add(Kit.clip("Lined up: the photos are drawn moved and zoomed to match", 11, Pal.MUTED))
 	return card
+
+
+## Is this check-in the reference of the angle on screen?
+static func _is_ref(e: Dictionary) -> bool:
+	var r = PhotoPick.ref_entry(App.body(), angle, App.settings())
+	return not r.is_empty() and str(r.id) == str(e.id)
+
+
+## The line under the angles: the reference day, the archived days (a chip that shows them), and "Days".
+static func _ref_row(entries: Array, sts: Dictionary, rebuild: Callable) -> Control:
+	var row = Kit.hbox(6)
+	row.set_meta("photo_ref_row", true)
+	var ref = PhotoPick.ref_entry(entries, angle, sts)
+	var words = "Compared with your first photos" if ref.is_empty() else "Reference: %s" % Dates.format_date(str(ref.date), {"month": "short", "day": "numeric"})
+	var w = Kit.clip(words, 12, Pal.MUTED, true)
+	w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(Kit.vcenter(w))
+	var gone = PhotoPick.archived(sts)
+	var n = PhotoPick.with_angle(entries, angle).filter(func(e): return gone.has(str(e.id))).size()
+	if n > 0:
+		var ch = LogWidgets.mini_chip("Archived · %d" % n, show_archived, func():
+			show_archived = not show_archived
+			then_id = null
+			now_id = null
+			rebuild.call(), Pal.ACCENT2, 7)
+		ch.set_meta("photo_show_archived", show_archived)
+		row.add_child(Kit.vcenter(ch))
+	var days = LogWidgets.mini_chip("Days", false, open_manage.bind(rebuild), null, 8)
+	days.set_meta("photo_manage", true)
+	row.add_child(Kit.vcenter(days))
+	return row
+
+
+## Every day with photos, newest first: its photos small, REFERENCE / ARCHIVED, and a key each to make it the
+## reference or to archive it (or bring it back). Nothing is deleted: an archived day stays in the log and its backups.
+static func open_manage(rebuild: Callable) -> void:
+	Sfx.tap()
+	var sh = Kit.sheet("Photo days")
+	sh.set_meta("photo_manage_sheet", true)
+	_fill_manage(sh, rebuild)
+	sh.open()
+
+
+static func _fill_manage(sh, rebuild: Callable) -> void:
+	Kit.clear(sh.box)
+	var sts = App.settings()
+	sh.box.add_child(Kit.para("THEN starts on the reference day. An archived day is hidden from the compare; it stays in your log and your backups.", 12, Pal.MUTED))
+	var gone = PhotoPick.archived(sts)
+	var days = PhotoPick.sorted(App.body()).filter(func(e): return PhotoPick.count(e) > 0)
+	var ref_ids = []
+	for a in TT.PHOTO_ANGLES:
+		var r = PhotoPick.ref_entry(App.body(), a, sts)
+		if not r.is_empty():
+			ref_ids.append(str(r.id))
+	var wu = App.weight_unit()
+	for k in range(days.size() - 1, -1, -1):
+		var e = days[k]
+		var eid = str(e.id)
+		var is_ref = ref_ids.has(eid) and str(sts.get(PhotoPick.REF_KEY, "")) in ["", str(e.date)]
+		var off = gone.has(eid)
+		var r = Kit.row(Callable(), Pal.GOOD if is_ref else Pal.BORDER, null, 8, 6)
+		r.set_meta("photo_day", eid)
+		var top = Kit.hbox(6)
+		var minis = Kit.hbox(3)
+		for a in TT.PHOTO_ANGLES:
+			var pid = PhotoPick.photo_of(e, a)
+			var pf = PhotoFrame.make(pid, Callable(), PhotoStore.ROW_SIDE)
+			pf.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			pf.keep_ratio = false
+			pf.custom_minimum_size = Vector2(27, 36)
+			pf.modulate.a = 0.45 if off else 1.0
+			minis.add_child(pf)
+		top.add_child(minis)
+		var col = Kit.vbox(2)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_child(Kit.clip(PhotoPick.entry_words(e, wu), 13, null, true))
+		var tags = Kit.hbox(4)
+		if is_ref:
+			tags.add_child(Kit.tag("REFERENCE", Pal.GOOD, true, 11))
+		if off:
+			tags.add_child(Kit.tag("ARCHIVED", Pal.BORDER, true, 11))
+		col.add_child(tags)
+		top.add_child(col)
+		r.add(top)
+		var keys = Kit.hbox(6)
+		var rk = Kit.button("Reference", "ghost", func():
+			PhotoStore.set_reference(str(e.date))
+			if gone.has(eid):
+				PhotoStore.set_archived(eid, false)
+			then_id = null
+			Sfx.pop()
+			_fill_manage(sh, rebuild)
+			rebuild.call(), "sm", "target")
+		rk.disabled = is_ref
+		rk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rk.set_meta("photo_ref_key", eid)
+		keys.add_child(rk)
+		var ak = Kit.button("Bring back" if off else "Archive", "ghost", func():
+			PhotoStore.set_archived(eid, not off)
+			then_id = null
+			now_id = null
+			Sfx.tick()
+			_fill_manage(sh, rebuild)
+			rebuild.call(), "sm", "")
+		ak.disabled = is_ref and not off
+		ak.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ak.set_meta("photo_archive_key", eid)
+		keys.add_child(ak)
+		r.add(keys)
+		sh.box.add_child(r)
 
 
 static func _set_angle(a: String, rebuild: Callable) -> void:
@@ -160,6 +284,10 @@ static func _side(list: Array, then_e: Dictionary, now_e: Dictionary, wu: String
 		cell.add_child(frame)
 		var tag_row = Kit.hbox(6)
 		tag_row.add_child(Kit.vcenter(Kit.tag("THEN" if i == 0 else "NOW", Pal.BORDER if i == 0 else Pal.ACCENT, i == 1, 12)))
+		if _is_ref(e):
+			var rt = Kit.tag("REF", Pal.GOOD, true, 11)
+			rt.set_meta("photo_is_ref", str(e.id))
+			tag_row.add_child(Kit.vcenter(rt))
 		if PhotoPick.weight_of(e) > 0.0:
 			tag_row.add_child(Kit.spacer())
 			tag_row.add_child(Kit.vcenter(Kit.label(Fmt.fmt_weight(PhotoPick.weight_of(e), wu), 13, Pal.TEXT, true)))
@@ -367,7 +495,7 @@ static func open_lineup(then_e: Dictionary, now_e: Dictionary, wu: String, rebui
 	Sfx.tap()
 	var sh = Kit.sheet("Line up the photos")
 	sh.set_meta("photo_lineup_sheet", true)
-	var st = {"which": "now", "t": {}, "then": then_e, "now": now_e}
+	var st = {"which": "now", "t": {}, "then": then_e, "now": now_e, "mode": "keys", "taps": [], "note": ""}
 	st.t = PhotoStore.align_of(PhotoPick.photo_of(now_e, angle))
 	_fill_lineup(sh, st, rebuild)
 	sh.open()
@@ -379,16 +507,36 @@ static func _fill_lineup(sh, st: Dictionary, rebuild: Callable) -> void:
 	var other = st.then if st.which == "now" else st.now
 	var mid = PhotoPick.photo_of(moving, angle)
 	var oid = PhotoPick.photo_of(other, angle)
-	sh.box.add_child(Kit.para("Move the %s photo until the body sits on the faint one: the same height, the same place. Every compare and the saved picture use it." % ("NOW" if st.which == "now" else "THEN"), 12, Pal.MUTED))
 	var keys = []
 	for w in [["then", "Move THEN"], ["now", "Move NOW"]]:
 		var k = Kit.choice(str(w[1]), st.which == str(w[0]), func():
 			st.which = str(w[0])
 			var mv = st.now if st.which == "now" else st.then
 			st.t = PhotoStore.align_of(PhotoPick.photo_of(mv, angle))
+			st.taps = []
+			st.note = ""
 			_fill_lineup(sh, st, rebuild), Pal.ACCENT2, 12)
 		keys.append(k)
 	sh.box.add_child(Kit.choice_track(keys))
+	# Two ways to line up, in the same place: the keys, or two taps on the body.
+	var modes = []
+	for w in [["keys", "Move by keys"], ["tap", "Two taps"]]:
+		var mk = Kit.choice(str(w[1]), str(st.mode) == str(w[0]), func():
+			st.mode = str(w[0])
+			st.taps = []
+			st.note = ""
+			_fill_lineup(sh, st, rebuild), Pal.GOOD, 12)
+		mk.set_meta("photo_mode", str(w[0]))
+		modes.append(mk)
+	sh.box.add_child(Kit.choice_track(modes))
+	if str(st.mode) == "tap":
+		_fill_taps(sh, st, rebuild, mid, oid)
+		return
+	sh.box.add_child(Kit.para("Move the %s photo until the body sits on the faint one: the same height, the same place. Every compare and the saved picture use it." % ("NOW" if st.which == "now" else "THEN"), 12, Pal.MUTED))
+	if str(st.note) != "":
+		var nl = Kit.para(str(st.note), 12, Pal.TEXT, true)
+		nl.set_meta("photo_tap_note", true)
+		sh.box.add_child(nl)
 	var wrap = CenterContainer.new()
 	var f = PhotoFrame.make(mid)
 	f.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -399,6 +547,14 @@ static func _fill_lineup(sh, st: Dictionary, rebuild: Callable) -> void:
 	f.over_align = PhotoStore.align_of(oid)
 	f.guides = true
 	f.set_meta("photo_lineup_frame", true)
+	# Both photos' points, when they have them: dots where this photo puts its points, rings where the other's are.
+	var mp = PhotoStore.points_of(mid)
+	var op = PhotoStore.points_of(oid)
+	if mp.size() == 2 and op.size() == 2:
+		var otex = PhotoStore.full(oid)
+		var osz = Vector2(otex.get_width(), otex.get_height()) if otex != null else Vector2(3, 4)
+		var oal = PhotoStore.align_of(oid)
+		f.set_marks(mp, [PhotoPick.apply(oal, op[0], Vector2(3, 4), osz), PhotoPick.apply(oal, op[1], Vector2(3, 4), osz)])
 	wrap.add_child(f)
 	sh.box.add_child(wrap)
 	var words = Kit.clip(PhotoPick.align_words(st.t), 12, Pal.TEXT, true)
@@ -432,6 +588,13 @@ static func _fill_lineup(sh, st: Dictionary, rebuild: Callable) -> void:
 		words.text = PhotoPick.align_words(st.t), "sm")
 	reset.set_meta("photo_nudge", "reset")
 	row.add_child(reset)
+	if mp.size() == 2 and op.size() == 2:
+		var mt = Kit.button("Match points", "ghost", func():
+			st.t = _from_points(mid, oid)
+			f.set_align(st.t)
+			words.text = PhotoPick.align_words(st.t), "sm")
+		mt.set_meta("photo_match_points", true)
+		row.add_child(mt)
 	var save = Kit.button("Save", "good", func():
 		var ch = {}
 		ch[str(mid)] = st.t
@@ -442,6 +605,84 @@ static func _fill_lineup(sh, st: Dictionary, rebuild: Callable) -> void:
 	save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	save.set_meta("photo_lineup_save", true)
 	row.add_child(save)
+	sh.box.add_child(row)
+
+
+## The transform that puts photo `mid`'s two points on photo `oid`'s (as `oid` is drawn), with `short` when the zoom
+## had to stop at 1.
+static func _from_points(mid, oid) -> Dictionary:
+	var mp = PhotoStore.points_of(mid)
+	var op = PhotoStore.points_of(oid)
+	if mp.size() != 2 or op.size() != 2:
+		return PhotoStore.align_of(mid)
+	var mtex = PhotoStore.full(mid)
+	var otex = PhotoStore.full(oid)
+	var msz = Vector2(mtex.get_width(), mtex.get_height()) if mtex != null else Vector2(3, 4)
+	var osz = Vector2(otex.get_width(), otex.get_height()) if otex != null else Vector2(3, 4)
+	var oal = PhotoStore.align_of(oid)
+	var dst = [PhotoPick.apply(oal, op[0], Vector2(3, 4), osz), PhotoPick.apply(oal, op[1], Vector2(3, 4), osz)]
+	return PhotoPick.from_points(mp, dst, Vector2(3, 4), msz)
+
+
+## Two taps: first the other photo's two points when it has none (once), then this photo's; then the move, zoom and
+## turn are worked out and the sheet goes back to the keys with the result on screen, to check, nudge and save.
+static func _fill_taps(sh, st: Dictionary, rebuild: Callable, mid, oid) -> void:
+	var need_other = PhotoStore.points_of(oid).size() != 2
+	var pid = oid if need_other else mid
+	var which_words = ("NOW" if st.which == "then" else "THEN") if need_other else ("NOW" if st.which == "now" else "THEN")
+	var n = st.taps.size()
+	var pw = PhotoPick.POINT_WORDS.get(angle, PhotoPick.POINT_WORDS.front)
+	var head = "Tap %d of 2 on the %s photo: %s" % [n + 1, which_words, str(pw[mini(n, 1)][0])]
+	var hl = Kit.para(head, 14, Pal.TEXT, true)
+	hl.set_meta("photo_tap_step", "%s:%d" % ["other" if need_other else "moving", n + 1])
+	sh.box.add_child(hl)
+	var sub = "This photo is the one to match. Its two points are kept, so it is asked only once." if need_other else "The game moves, zooms and turns it so these two points sit on the other photo's."
+	sh.box.add_child(Kit.para(sub, 12, Pal.MUTED))
+	var wrap = CenterContainer.new()
+	var f = PhotoFrame.make(pid)
+	f.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	f.keep_ratio = false
+	f.custom_minimum_size = Vector2(270, 360)
+	f.mouse_filter = Control.MOUSE_FILTER_STOP
+	f.mouse_default_cursor_shape = Control.CURSOR_CROSS
+	f.set_meta("photo_tap_frame", "other" if need_other else "moving")
+	f.set_marks(st.taps.duplicate(), [])
+	f.on_point = func(p: Array):
+		st.taps.append([clampf(float(p[0]), 0.0, 1.0), clampf(float(p[1]), 0.0, 1.0)])
+		Sfx.tick()
+		if st.taps.size() < 2:
+			_fill_lineup(sh, st, rebuild)
+			return
+		PhotoStore.set_points(str(pid), st.taps)
+		st.taps = []
+		if need_other:
+			_fill_lineup(sh, st, rebuild)
+			return
+		st.t = _from_points(mid, oid)
+		st.mode = "keys"
+		st.note = "Lined up from your two points. Check it, nudge if needed, then Save."
+		if bool(st.t.get("short", false)):
+			st.note += " This photo was taken closer than the other: step back a little next time."
+		Sfx.pop()
+		_fill_lineup(sh, st, rebuild)
+	wrap.add_child(f)
+	sh.box.add_child(wrap)
+	var row = Kit.hbox(8)
+	var again = Kit.button("Start over", "ghost", func():
+		st.taps = []
+		_fill_lineup(sh, st, rebuild), "sm")
+	again.disabled = n == 0
+	again.set_meta("photo_tap_again", true)
+	again.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(again)
+	if not need_other:
+		var redo = Kit.button("Retap the other", "ghost", func():
+			PhotoStore.set_points(str(oid), [])
+			st.taps = []
+			_fill_lineup(sh, st, rebuild), "sm")
+		redo.set_meta("photo_tap_redo", true)
+		redo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(redo)
 	sh.box.add_child(row)
 
 

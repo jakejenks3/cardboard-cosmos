@@ -31,6 +31,13 @@ var keep_ratio: bool = true
 ## Faint lines at the thirds and down the middle (the line-up sheet).
 var guides: bool = false
 var on_click: Callable = Callable()
+## (2026-11-30, the two-tap line-up) A tap calls this with the point of the PHOTO tapped ([x, y], shares of the
+## picture), instead of on_click.
+var on_point: Callable = Callable()
+## Points of this frame's own photo (shares of the picture), drawn as dots where the photo puts them.
+var pins: Array = []
+## Points of the frame (shares of the frame): rings, where the pins should land.
+var targets: Array = []
 ## 0 = the full photo; else the side of the small picture this frame shows.
 var side: int = 0
 var _waiting: bool = false
@@ -122,7 +129,32 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
+## The photo's size (3:4 while it is not loaded).
+func tex_size() -> Vector2:
+	if tex != null and tex.get_width() > 0:
+		return Vector2(tex.get_width(), tex.get_height())
+	return Vector2(3, 4)
+
+
+func set_marks(p_pins: Array, p_targets: Array) -> void:
+	pins = p_pins
+	targets = p_targets
+	queue_redraw()
+
+
 func _gui_input(event: InputEvent) -> void:
+	if on_point.is_valid() and tex != null:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				_down_at = event.global_position
+				accept_event()
+			elif _down_at != null:
+				var gone = event.global_position.distance_to(_down_at)
+				_down_at = null
+				accept_event()
+				if gone < 12.0 and Rect2(Vector2.ZERO, size).has_point(event.position) and size.x > 0.0 and size.y > 0.0:
+					on_point.call(PhotoPick.unapply(align, [event.position.x / size.x, event.position.y / size.y], size, tex_size()))
+		return
 	# (a photo that is not on this device has nothing to open)
 	if not on_click.is_valid() or photo_id == null or (tex == null and not _waiting):
 		return
@@ -165,6 +197,29 @@ func _draw_photo(t: Texture2D, al: Dictionary, alpha: float) -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+## The rings (where the points should be) and the dots (where this photo's points are), a line between them.
+func _draw_marks() -> void:
+	if pins.is_empty() and targets.is_empty():
+		return
+	var ink = Color(0.08, 0.05, 0.04, 0.9)
+	var ring = Color(1.0, 0.96, 0.86)
+	var dot = Color(0.36, 0.9, 0.5)
+	var at = []
+	for p in pins:
+		var q = PhotoPick.apply(align, p, size, tex_size())
+		at.append(Vector2(float(q[0]) * size.x, float(q[1]) * size.y))
+	for i in range(targets.size()):
+		var c = Vector2(float(targets[i][0]) * size.x, float(targets[i][1]) * size.y)
+		if i < at.size() and at[i].distance_to(c) > 3.0:
+			draw_line(at[i], c, ink, 3.0)
+			draw_line(at[i], c, ring, 1.0)
+		draw_arc(c, 10.0, 0.0, TAU, 28, ink, 4.0)
+		draw_arc(c, 10.0, 0.0, TAU, 28, ring, 2.0)
+	for v in at:
+		draw_circle(v, 6.0, ink)
+		draw_circle(v, 4.0, dot)
+
+
 func _draw() -> void:
 	var w = size.x
 	var h = size.y
@@ -195,6 +250,7 @@ func _draw() -> void:
 		_draw_photo(tex, align, 1.0)
 	if over_tex != null and over_alpha > 0.001:
 		_draw_photo(over_tex, over_align, over_alpha if tex != null else 1.0)
+	_draw_marks()
 	if guides:
 		var faint = Pal.with_alpha(Pal.CREAM, 0.45)
 		draw_line(Vector2(w / 2.0, 0), Vector2(w / 2.0, h), faint, 1.0)
