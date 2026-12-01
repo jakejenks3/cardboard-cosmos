@@ -127,26 +127,35 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 
 	JourneyLifts.open_named(BENCH)
 	await ShotHelper.wait(tree, 1.0)
-	await ShotHelper.snap(tree, "rungs_1_compare")
-	await _view("progress")
-	var chart = _one("rung_chart", null, _sheet())
-	check(chart != null and int(chart.get_meta("rung_chart")) == PLAN.size() + 1, "Progress opens on the step chart, a bar a workout (%s)" % (str(chart.get_meta("rung_chart")) if chart != null else "none"))
-	var bt = _one("progress_beat", null, _sheet())
-	check(bt != null and str(bt.get_meta("progress_beat")) == str(PLAN.size()), "every workout beat the one before it: %s of %d" % [str(bt.get_meta("progress_beat")) if bt != null else "?", PLAN.size()])
-	var st = _one("progress_steps", null, _sheet())
-	check(st != null and str(st.get_meta("progress_steps")) == "1", "one step up, 60 to 62.5 kg")
-	var gn = _one("progress_gain", null, _sheet())
-	check(gn != null and str(gn.get_meta("progress_gain")) == "+4", "+4 reps on this step (23 to 27)")
-	var tb = _one("rep_table", null, _sheet())
-	check(tb != null and _one("rep_row", "62.5:10", tb) != null and _one("rep_row", "60:10", tb) != null, "best reps at each weight: 10 at 62.5 kg (new) and 10 at 60 kg")
-	var bn = _one("progress_banner", null, _sheet())
-	check(bn != null and int(bn.get_meta("progress_banner")) == PLAN.size(), "and the banner says the streak")
+	await ShotHelper.snap(tree, "rungs_1_page")
+	# (2026-11-30: the page is one scroll, LiftPage. Double progression shows as a rep more every day in EVERY DAY, the
+	# total reps climbing in the chart, and the best at each weight.)
+	var tr = _one("chart_metric", "reps", _sheet())
+	if tr != null:
+		ShotHelper.press(tr)
+		await ShotHelper.frames(tree, 5)
+	var chart = _one("lift_chart", null, _sheet())
+	check(chart != null and str(chart.get_meta("lift_chart")) == "reps" and chart.points.size() == PLAN.size() + 1, "the chart of total reps, a bar a workout (%d)" % (chart.points.size() if chart != null else 0))
+	var rows = _all("day_row", _sheet())
+	var ups = 0
+	for r in rows:
+		var words = ShotHelper.all_text(r)
+		if words.contains("+1 rep") or words.contains("+2 reps") or words.contains("PR"):
+			ups += 1
+	check(ups >= mini(rows.size(), PLAN.size()) - 1, "every day beat the one before it: %d of %d rows say so" % [ups, rows.size()])
+	var w625 = _one("weight_row", Fmt.fmt_weight(62.5, "kg"), _sheet())
+	var w60 = _one("weight_row", Fmt.fmt_weight(60.0, "kg"), _sheet())
+	check(w625 != null and int(_one("weight_best", null, w625).get_meta("weight_best")) == 10 and ShotHelper.all_text(w625).contains("NEW"), "62.5 kg: best 10 reps, new today")
+	check(w60 != null and int(_one("weight_best", null, w60).get_meta("weight_best")) == 10, "60 kg: best 10 reps")
 	if chart != null:
 		ShotHelper.reveal(chart)
 		await ShotHelper.wait(tree, 0.4)
-	await ShotHelper.snap(tree, "rungs_2_progress")
-	await _view("logbook")
-	await ShotHelper.snap(tree, "rungs_3_logbook")
+	await ShotHelper.snap(tree, "rungs_2_chart")
+	if w625 != null:
+		ShotHelper.reveal(w625)
+		await ShotHelper.wait(tree, 0.4)
+	await ShotHelper.snap(tree, "rungs_3_weights")
+	LiftPage.chart_metric = ""
 	await _close()
 
 	var today = App.sessions().filter(func(x): return str(x.date) == App.today)
@@ -163,6 +172,11 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	App.set_journey_tab("history")
 	App.go("journey")
 	await ShotHelper.wait(tree, 1.0)
+	# (the history shows six weeks at first: the oldest workout of the plan can be in the seventh)
+	var older = _one("hist_more", null, main)
+	if older != null:
+		ShotHelper.press(older)
+		await ShotHelper.wait(tree, 0.6)
 	check(_all("session_beat").size() >= PLAN.size(), "every workout's row in the log has its beat tag (%d)" % _all("session_beat").size())
 	check(not _all("session_rep_pr").is_empty(), "and rows with a rep record say REP PR (%d)" % _all("session_rep_pr").size())
 	await ShotHelper.snap(tree, "rungs_6_history")

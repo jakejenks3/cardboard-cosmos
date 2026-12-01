@@ -119,8 +119,8 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	await ShotHelper.wait(tree, 0.9)
 	sh = _sheet()
 	var past = _one("lift_past", null, sh)
-	check(sh != null and past != null and str(past.get_meta("lift_past")) == Dates.add_days(App.today, -7) and ShotHelper.find_text(sh, "THIS TIME") == null and ShotHelper.find_text(sh, "LATEST") != null,
-		"the reclined curl's page says it was not done today and its latest time was a week ago (no 'this time')")
+	check(sh != null and past != null and str(past.get_meta("lift_past")) == Dates.add_days(App.today, -7) and ShotHelper.find_text(sh, "THIS TIME") == null and ShotHelper.all_text(sh).contains("Last done"),
+		"the reclined curl's page says it was not done today and when it was done last, a week ago (no 'this time')")
 	await ShotHelper.snap(tree, "curls_3_reclined_page")
 	await _close()
 	print("CURLS %s" % ("ok" if fails == 0 else "%d FAILED" % fails))

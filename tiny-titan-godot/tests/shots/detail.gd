@@ -125,18 +125,25 @@ func run(m: Node, t: SceneTree) -> void:
 	await ShotHelper.click(tree, rows[0])
 	await ShotHelper.wait(tree, 0.7)
 	var page = _sheet()
-	check(page != null and ShotHelper.find_text(page, str(LiftNames.split(lift_name).move)) != null and ShotHelper.find_button(page, "Compare") != null and ShotHelper.find_button(page, "Progress") != null and ShotHelper.find_button(page, "Logbook") != null, "a click on an exercise opens its page, with its three views (%s)" % lift_name)
-	check(ShotHelper.all_text(page).contains("THIS TIME"), "it opens on Compare: that day against the time before")
+	# (2026-11-30: one scroll, LiftPage: records, that day against the time before, the chart, every day)
+	var has_meta = func(meta, value = null):
+		for n in ShotHelper.walk(page):
+			if n is Control and n.has_meta(meta) and n.is_visible_in_tree() and (value == null or str(n.get_meta(meta)) == str(value)):
+				return true
+		return false
+	check(page != null and ShotHelper.find_text(page, str(LiftNames.split(lift_name).move)) != null and has_meta.call("lift_records") and has_meta.call("lift_chart") and has_meta.call("lift_section", "days"), "a click on an exercise opens its page: records, chart, every day (%s)" % lift_name)
+	check(ShotHelper.all_text(page).contains("THIS TIME") and has_meta.call("lift_section", "today"), "it opens on that day against the time before")
 	await ShotHelper.snap(tree, "detail_2_lift_trend")
-	ShotHelper.press(ShotHelper.find_button(page, "Progress"))
-	await ShotHelper.frames(tree, 4)
-	check(_count(RungChart) == 1, "Progress: the step chart (Beat it)")
-	ShotHelper.press(ShotHelper.find_button(page, "Top set"))
-	await ShotHelper.frames(tree, 4)
-	check(_count(ProgressChart) == 1 and ShotHelper.find_text(page, "since ") != null, "Top set: a line, and how much it changed")
-	ShotHelper.press(ShotHelper.find_button(page, "Logbook"))
-	await ShotHelper.frames(tree, 4)
-	check(_count(LiftCalendar) == 1 and _count(ProgressChart) == 0 and ShotHelper.find_text(page, "days in the last") != null, "Logbook: the days it was done")
+	check(_count(LiftBars) == 1 and ShotHelper.find_text(page, "Tap a bar for that day") != null, "the chart: a bar a day, tapped for that day")
+	var mk = null
+	for n in ShotHelper.walk(page):
+		if n is Control and n.has_meta("lift_more"):
+			mk = n
+	if mk != null:
+		ShotHelper.press(mk)
+		await ShotHelper.frames(tree, 4)
+	check(_count(LiftCalendar) == 1 and ShotHelper.find_text(page, "days in the last") != null, "MORE: the calendar of the days it was done")
+	LiftPage.more_open = false
 	await ShotHelper.snap(tree, "detail_3_lift_how_often")
 	var history_rows = _by_tip("Everything you did that day")
 	check(not history_rows.is_empty(), "the history's days open that day's session")
@@ -279,9 +286,13 @@ func run(m: Node, t: SceneTree) -> void:
 		JourneyLifts.open_named(str(stretch.name), {"view": "compare"})
 		await ShotHelper.wait(tree, 0.7)
 		var held_text = ShotHelper.all_text(_sheet())
-		ShotHelper.press(ShotHelper.find_button(_sheet(), "Progress"))
-		await ShotHelper.frames(tree, 4)
-		check(ShotHelper.find_button(_sheet(), "Hold") != null and ShotHelper.find_button(_sheet(), "Top set") == null and ShotHelper.find_text(_sheet(), "s longest hold") != null and held_text.contains("3 × 30 s hold") and held_text.contains("s · longest hold"), "its page counts seconds: the longest hold, a Hold trend, no top set")
+		var metas = {}
+		for n in ShotHelper.walk(_sheet()):
+			if n is Control and n.is_visible_in_tree():
+				for meta_id in ["chart_metric", "lift_record"]:
+					if n.has_meta(meta_id):
+						metas[meta_id + ":" + str(n.get_meta(meta_id))] = true
+		check(metas.has("chart_metric:hold") and not metas.has("chart_metric:weight") and metas.has("lift_record:hold") and not metas.has("lift_record:heaviest") and held_text.contains("3 × 30 s hold"), "its page counts seconds: the longest hold, a Hold chart, no heaviest set")
 		await ShotHelper.snap(tree, "detail_11_hold_page")
 		await _close_sheets()
 		var draft = LogLiftEditor.draft_from_sets("x", stretch.sets, "lb")

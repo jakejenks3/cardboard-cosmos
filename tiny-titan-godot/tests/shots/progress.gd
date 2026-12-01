@@ -1,10 +1,9 @@
 extends RefCounted
-## A lift's three views (run with the "year" data): Compare (this time against
-## last time or the best day, set by set, records, next time), Progress (the
-## chart with its range, new bests and work bars, the records, the rep ladder)
-## and Logbook (the calendar and every session as blocks). Then the phone
-## note's review: each exercise has small history bars, and a tap opens its
-## page on Compare with the note's sets. Prints CHECK lines.
+## A lift's page (LiftPage, the one scroll that replaced the three views on 2026-11-30; run with the "year" data): a
+## bench done today opens on TODAY VS LAST TIME (both sessions, the set table, the totals, next time) under the four
+## record tiles; the chart's metrics and range; the reps at each weight; every day, ten then all; MORE with the ghost
+## duel. A bodyweight lift: reps, no weights table. Then the phone note's review: each exercise has small history bars,
+## and a tap opens its page on the note's sets against last time, the chart's last bar the note's. Prints CHECK lines.
 
 var main: Node
 var tree: SceneTree
@@ -53,10 +52,31 @@ func _first(kind, root = null):
 	return null
 
 
-func _scroll(px: int) -> void:
+func _find(meta: String, root = null, value = null):
+	var from = root if root != null else _sheet()
+	if from == null:
+		return null
+	for n in ShotHelper.walk(from):
+		if n.has_meta(meta) and n is Control and n.is_visible_in_tree() and (value == null or str(n.get_meta(meta)) == str(value)):
+			return n
+	return null
+
+
+func _all(meta: String, root = null) -> Array:
+	var out = []
+	var from = root if root != null else _sheet()
+	if from == null:
+		return out
+	for n in ShotHelper.walk(from):
+		if n.has_meta(meta) and n is Control and n.is_visible_in_tree():
+			out.append(n)
+	return out
+
+
+func _show(c) -> void:
 	var s = _sheet()
-	if s != null:
-		s._scroll.scroll_vertical = px
+	if s != null and c != null:
+		s._scroll.scroll_vertical += int(c.global_position.y - s._scroll.global_position.y - 8.0)
 	await ShotHelper.frames(tree, 4)
 
 
@@ -75,18 +95,12 @@ func _dismiss_reels() -> void:
 		await ShotHelper.wait(tree, 0.5)
 
 
-func _view(name: String) -> void:
-	ShotHelper.press(ShotHelper.find_button(_sheet(), name))
-	await ShotHelper.frames(tree, 5)
-
-
 func run(m: Node, t: SceneTree) -> void:
 	main = m
 	tree = t
 	App.update_settings({"weightUnit": "lb"})
 	var lift = "Bench Press - Barbell"
-	# The demo bench only goes up, 5 reps at a time: a lighter day yesterday and
-	# sets of 8 today give the page a best day that is not last time, and a ladder.
+	# The demo bench only goes up, 5 reps at a time: a lighter day yesterday and sets of 8 today.
 	var yday = Dates.add_days(App.today, -1)
 	App.commit_sessions([
 		{"id": "pv1", "discipline": "lift", "date": yday, "createdAt": App.now_ms() - 3600000, "source": "manual",
@@ -98,79 +112,85 @@ func run(m: Node, t: SceneTree) -> void:
 	var st = LiftLibrary.stats(App.sessions()).get(Xp.normalize_exercise(lift))
 	check(st != null and int(st.count) > 20, "the year data has a long bench history (%d)" % (int(st.count) if st != null else 0))
 
-	# --- Compare --------------------------------------------------------------------------
-	JourneyLifts.open_named(lift, {"view": "compare"})
+	# --- Today against last time -------------------------------------------------------------
+	JourneyLifts.open_named(lift)
 	await ShotHelper.wait(tree, 0.7)
 	var page = _sheet()
 	var said = ShotHelper.all_text(page)
-	check(page != null and ShotHelper.find_button(page, "Compare") != null and ShotHelper.find_button(page, "Progress") != null and ShotHelper.find_button(page, "Logbook") != null, "the page has the three view keys")
-	check(said.contains("LAST TIME") and said.contains("THIS TIME") and said.contains("SET") and said.contains("Last time") and said.contains("Best day"), "Compare: both sessions, the set table, and a choice of last time or the best day")
+	check(page != null and _all("lift_record").size() == 4, "the page opens with its four record tiles")
+	check(_find("lift_section", null, "today") != null and said.contains("TODAY VS LAST TIME") and said.contains("LAST TIME") and said.contains("THIS TIME") and said.contains("SET"), "done today: today against last time, both sessions and the set table")
 	var pairs = LiftTrend.pairs(st.history[0].sets, st.history[1].sets)
 	check(said.contains(LiftViews.set_text(pairs[0].cur, "lb")) and said.contains(LiftViews.set_text(pairs[0].prev, "lb")), "set 1 shows both numbers (%s / %s)" % [LiftViews.set_text(pairs[0].prev, "lb"), LiftViews.set_text(pairs[0].cur, "lb")])
-	check(said.contains("Sets") and said.contains("Reps") and said.contains("Moved") and (said.contains("Every set at") or said.contains("One more rep")), "the totals, and a target for next time")
-	await ShotHelper.snap(tree, "progress_1_compare")
-	var gh = LiftTrend.ghost(st.history, st.history[0])
-	check(gh == null or (said.contains("GHOST DUEL") and (said.contains("beat your ghost") or said.contains("ghost is") or said.contains("Dead heat"))), "the ghost duel against about four weeks back (%s)" % ("none: nothing 3 to 6 weeks back" if gh == null else "%+d%%" % int(round(float(gh.pct)))))
-	await _scroll(900)
-	await ShotHelper.snap(tree, "progress_2_compare_lower")
-	await _scroll(0)
-	ShotHelper.press(ShotHelper.find_button(page, "Best day"))
-	await ShotHelper.frames(tree, 5)
-	said = ShotHelper.all_text(_sheet())
-	check(said.contains("BEST DAY") and _sheet() == page, "Best day: the same page, against the best day")
-	await ShotHelper.snap(tree, "progress_3_best_day")
+	check(said.contains("Sets") and said.contains("Reps") and said.contains("Moved") and said.contains("NEXT TIME"), "the totals, and a target for next time")
+	check(not said.contains("GHOST DUEL") and not said.contains("Best day"), "no ghost and no best-day switch up here: the records are the tiles")
+	await ShotHelper.snap(tree, "progress_1_today")
 
-	# --- Progress -------------------------------------------------------------------------
-	var keys_y = ShotHelper.find_button(page, "Progress").get_global_rect().position.y
-	await _view("Progress")
-	check(absf(ShotHelper.find_button(page, "Progress").get_global_rect().position.y - keys_y) <= 1.0, "switching views leaves the keys where they were")
-	# (2026-11-27: Progress opens on "Beat it", the step chart; Top set is the line it used to open on)
-	check(_count(RungChart) == 1 and ShotHelper.find_button(page, "Beat it") != null, "Progress opens on Beat it: the step chart")
-	await ShotHelper.snap(tree, "progress_4a_steps")
-	ShotHelper.press(ShotHelper.find_button(page, "Top set"))
-	await ShotHelper.frames(tree, 5)
-	var chart = _first(ProgressChart)
-	check(chart != null and chart.points.size() > 20 and not chart.records.is_empty(), "Progress: the chart, with new bests marked (%d points, %d bests)" % [chart.points.size() if chart != null else 0, chart.records.size() if chart != null else 0])
-	check(_count(RepLadder) == 1 and ShotHelper.find_button(page, "Top set") != null and ShotHelper.find_button(page, "Est. 1RM") != null and ShotHelper.find_button(page, "3M") != null, "the rep ladder, the metric picker and the range")
+	# --- The chart --------------------------------------------------------------------------
+	var chart = _first(LiftBars)
+	check(chart != null and chart.points.size() == LiftPage.CHART_LAST and str(chart.get_meta("lift_chart")) == "weight", "the chart: the heaviest set of the last %d days" % LiftPage.CHART_LAST)
+	check(chart != null and chart.points.any(func(p): return bool(p.record)), "with new bests marked")
+	await _show(_find("lift_section", null, "chart"))
+	await ShotHelper.snap(tree, "progress_2_chart")
+	var allk = _find("chart_range", null, "all")
+	if allk != null:
+		ShotHelper.press(allk)
+		await ShotHelper.frames(tree, 5)
+	chart = _first(LiftBars)
+	var days = LiftTrend.by_day(st.history).size()
+	check(chart != null and chart.points.size() == days, "All: every day (%d of %d)" % [chart.points.size() if chart != null else 0, days])
+	var tk = _find("chart_metric", null, "volume")
+	if tk != null:
+		ShotHelper.press(tk)
+		await ShotHelper.frames(tree, 5)
+	chart = _first(LiftBars)
+	check(chart != null and str(chart.get_meta("lift_chart")) == "volume" and chart.points.size() == days, "Tonnage keeps the range")
 	if chart != null:
-		chart.hover = chart.points.size() - 3
-		chart.queue_redraw()
-	await ShotHelper.snap(tree, "progress_4_chart")
-	var all_points = chart.points.size() if chart != null else 0
-	ShotHelper.press(ShotHelper.find_button(page, "3M"))
-	await ShotHelper.frames(tree, 5)
-	chart = _first(ProgressChart)
-	check(chart != null and chart.points.size() < all_points and chart.points.size() >= 8, "3M shows the last three months only (%d of %d)" % [chart.points.size() if chart != null else 0, all_points])
-	ShotHelper.press(ShotHelper.find_button(page, "Est. 1RM"))
-	await ShotHelper.frames(tree, 5)
-	check(_first(ProgressChart) != null and ShotHelper.find_text(page, "since") != null, "Strength keeps the range and charts again")
-	await ShotHelper.snap(tree, "progress_5_strength_3m")
-	await _scroll(900)
-	await ShotHelper.snap(tree, "progress_6_records_ladder")
-	await _scroll(0)
+		chart.pick(chart.points.size() - 3)
+		await ShotHelper.frames(tree, 3)
+	var dl = _find("chart_day")
+	check(dl != null and chart != null and str(dl.get_meta("chart_day")) == str(chart.points[chart.points.size() - 3].date), "a picked bar says its day under the chart")
+	await ShotHelper.snap(tree, "progress_3_tonnage")
+	LiftPage.chart_metric = ""
+	LiftPage.chart_range = "last"
 
-	# --- Logbook --------------------------------------------------------------------------
-	await _view("Logbook")
-	check(_count(LiftCalendar) == 1 and _count(SetBlocks) == LiftViews.LOGBOOK_SHOWN, "Logbook: the calendar and %d sessions as blocks (%d)" % [LiftViews.LOGBOOK_SHOWN, _count(SetBlocks)])
-	await ShotHelper.snap(tree, "progress_7_logbook")
-	var more = ShotHelper.find_button(page, "Show all %d sessions" % st.count)
-	check(more != null, "a key shows all of them")
+	# --- Reps at each weight, every day, more ---------------------------------------------------
+	var wrows = _all("weight_row")
+	var top_kg = 0.0
+	for h in st.history:
+		for one in h.sets:
+			top_kg = maxf(top_kg, float(one.get("weightKg", 0)))
+	check(wrows.size() >= 3 and str(wrows[0].get_meta("weight_row")) == Fmt.fmt_weight(top_kg, "lb"), "the reps at each weight, heaviest first (%s)" % (str(wrows[0].get_meta("weight_row")) if not wrows.is_empty() else "none"))
+	var w70 = _find("weight_row", null, Fmt.fmt_weight(70.0, "lb"))
+	check(w70 != null and int(_find("weight_best", w70).get_meta("weight_best")) == 8, "70 kg: best 8 reps")
+	await _show(_find("lift_section", null, "weights"))
+	await ShotHelper.snap(tree, "progress_4_weights")
+	check(_all("day_row").size() == LiftPage.DAYS_SHOWN, "every day: ten at first")
+	var more = _find("days_all")
 	if more != null:
 		ShotHelper.press(more)
 		await ShotHelper.frames(tree, 6)
-	check(_count(SetBlocks) == int(st.count), "all %d sessions" % int(st.count))
-	await _scroll(500)
-	await ShotHelper.snap(tree, "progress_8_logbook_rows")
-	check(LiftViews.last_view == "logbook", "the view picked last is remembered")
+	check(_all("day_row").size() == int(st.count), "all %d days" % int(st.count))
+	await _show(_find("lift_section", null, "days"))
+	await ShotHelper.snap(tree, "progress_5_days")
+	var mk = _find("lift_more")
+	if mk != null:
+		ShotHelper.press(mk)
+		await ShotHelper.frames(tree, 6)
+	said = ShotHelper.all_text(_sheet())
+	var gh = LiftTrend.ghost(st.history, st.history[0])
+	check(gh == null or (said.contains("GHOST DUEL") and (said.contains("beat your ghost") or said.contains("ghost is") or said.contains("Dead heat"))), "MORE: the ghost duel against about four weeks back (%s)" % ("none: nothing 3 to 6 weeks back" if gh == null else "%+d%%" % int(round(float(gh.pct)))))
+	check(_count(LiftCalendar) == 1, "and the calendar")
+	await _show(_find("lift_more"))
+	await ShotHelper.snap(tree, "progress_6_more")
+	LiftPage.more_open = false
 	await _close_sheets()
 
 	# A bodyweight lift: reps instead of weight.
-	JourneyLifts.open_named("Pull-up", {"view": "progress"})
+	JourneyLifts.open_named("Pull-up")
 	await ShotHelper.wait(tree, 0.7)
-	check(ShotHelper.find_button(_sheet(), "Best set") != null and ShotHelper.find_button(_sheet(), "Top set") == null and _count(RepLadder) == 0, "a bodyweight lift charts its best set, with no weight and no ladder")
-	await ShotHelper.snap(tree, "progress_9_bodyweight")
-	await _view("Compare")
-	check(ShotHelper.all_text(_sheet()).contains("reps · best set"), "and compares reps")
+	check(_find("chart_metric", null, "best") != null and _find("chart_metric", null, "weight") == null and _find("lift_section", null, "weights") == null, "a bodyweight lift charts its best set, with no weights table")
+	check(_find("lift_record", null, "reps") != null and _find("lift_record", null, "heaviest") == null, "and its records are reps")
+	await ShotHelper.snap(tree, "progress_7_bodyweight")
 	await _close_sheets()
 
 	# --- The phone note's review ---------------------------------------------------------------
@@ -179,7 +199,7 @@ func run(m: Node, t: SceneTree) -> void:
 	await ShotHelper.wait(tree, 0.7)
 	var review = _sheet()
 	check(r.fresh.size() == 1 and _count(SparkBars, review) == 3, "each exercise in the review has its history bars (%d)" % _count(SparkBars, review))
-	await ShotHelper.snap(tree, "progress_10_review")
+	await ShotHelper.snap(tree, "progress_8_review")
 	var row = null
 	for n in ShotHelper.walk(review):
 		if n is Card and n.tooltip_text == "Trends and history of %s" % lift:
@@ -189,13 +209,9 @@ func run(m: Node, t: SceneTree) -> void:
 		await ShotHelper.click(tree, row)
 		await ShotHelper.wait(tree, 0.7)
 	said = ShotHelper.all_text(_sheet())
-	check(_sheet() != review and said.contains("IN YOUR NOTE") and said.contains("LAST TIME"), "a tap opens it on Compare, the note's sets against last time")
-	await ShotHelper.snap(tree, "progress_11_note_compare")
-	await _view("Progress")
-	ShotHelper.press(ShotHelper.find_button(_sheet(), "Top set"))
-	await ShotHelper.frames(tree, 5)
-	var nc = _first(ProgressChart)
-	check(nc != null and bool(nc.points[nc.points.size() - 1].get("note", false)), "the note's sets are the chart's last point")
-	await ShotHelper.snap(tree, "progress_12_note_chart")
+	check(_sheet() != review and said.contains("IN YOUR NOTE VS LAST TIME") and said.contains("LAST TIME"), "a tap opens it on the note's sets against last time")
+	var nc = _first(LiftBars)
+	check(nc != null and bool(nc.points[nc.points.size() - 1].get("note", false)), "the note's sets are the chart's last bar")
+	await ShotHelper.snap(tree, "progress_9_note")
 	await _close_sheets()
 	print("PROGRESS DONE, failures: %d" % fails)

@@ -34,6 +34,9 @@ const MIN_WEEKS = 8
 
 ## The view a lift's page opens on from the library: the last one picked.
 static var last_view = "compare"
+## What the sets not in the log yet are called: the phone note's ("In your note"), or the workout being entered in the
+## Log tab ("This workout"; JourneyLifts.open_detail sets it from `opts.pending.word`).
+static var note_word = "In your note"
 
 
 static func build(box: Control, ctx: Dictionary) -> void:
@@ -166,7 +169,10 @@ static func compare(holder: Control, ctx: Dictionary) -> void:
 	var in_band = LiftTrend.banded(history)
 	var best = LiftTrend.best_row(before, in_band)
 	var against = str(ctx.get("against", "last"))
-	if best == null or best == last:
+	# (on the one-scroll lift page, LiftPage, the day is against last time only: its records sit at the top of the page,
+	# and the extras are under its MORE)
+	var lite = bool(ctx.get("lite", false))
+	if best == null or best == last or lite:
 		against = "last"
 	var other = best if against == "best" else last
 	var past = bool(ctx.get("past", false))
@@ -175,7 +181,7 @@ static func compare(holder: Control, ctx: Dictionary) -> void:
 		var pl = Kit.para("Not done today. Your latest time was %s%s." % [_day_text(str(cur.date)), ", against the time before it" if last != null else ""], 12, Pal.MUTED)
 		pl.set_meta("lift_past", str(cur.date))
 		holder.add_child(pl)
-	if last != null and best != null and best != last:
+	if last != null and best != null and best != last and not lite:
 		var ch = Kit.hbox(6)
 		ch.add_child(Kit.vcenter(Kit.label("Against", 12, Pal.MUTED, true)))
 		ch.add_child(LogWidgets.mini_chip("Last time", against == "last", LiftViews._against.bind("last", ctx), Pal.LIFT))
@@ -198,19 +204,21 @@ static func compare(holder: Control, ctx: Dictionary) -> void:
 	holder.add_child(_totals(cur, other, mode, wu))
 	if not recs.is_empty():
 		holder.add_child(_records_card(recs, wu, str(cur.date) if past else ""))
+	elif lite:
+		pass
 	elif best != null and LiftTrend.main_value(LiftTrend.day(best.sets), in_band) > LiftTrend.main_value(LiftTrend.day(cur.sets), in_band) + 1e-6 \
 			and (mode != "band" or (int(LiftTrend.day(best.sets).get("band", 0)) > 0 and int(LiftTrend.day(cur.sets).get("band", 0)) > 0)):
 		# (a band lift: only a band day against a band day; a day logged before
 		# bands could be has nothing to say about one)
 		holder.add_child(_best_card(cur, best, mode, wu))
-	var g = LiftTrend.ghost(history, cur)
+	var g = LiftTrend.ghost(history, cur) if not lite else null
 	if g != null:
 		holder.add_child(_ghost_card(g, mode, wu))
 	# (no strength level for a band: a band-assisted pull-up is not a pull-up's reps)
-	var std = _standard_card(history, str(ctx.get("lift", "")), wu) if mode != "band" else null
+	var std = _standard_card(history, str(ctx.get("lift", "")), wu) if mode != "band" and not lite else null
 	if std != null:
 		holder.add_child(std)
-	var stuck = LiftTrend.plateau(history)
+	var stuck = LiftTrend.plateau(history) if not lite else null
 	if stuck != null and int(ctx.get("goal", 0)) == 0:
 		holder.add_child(_stuck_card(stuck, history, str(ctx.get("lift", "")), wu))
 	# A target for next time, except for physical therapy: that follows its plan.
@@ -318,7 +326,7 @@ static func _versus(cur: Dictionary, other, is_best: bool, mode: String, wu: Str
 	vs.add_theme_stylebox_override("panel", PixBox.make(Pal.INK, {"ring": Pal.ACCENT, "lip": 1, "pad_h": 6, "pad_v": 5}))
 	vs.add_child(PixelFont.rect("VS", 2, Pal.ACCENT))
 	row.add_child(Kit.vcenter(vs))
-	row.add_child(_side(cur, "IN YOUR NOTE" if note else ("LATEST" if past else "THIS TIME"), true, mode, wu))
+	row.add_child(_side(cur, note_word.to_upper() if note else ("LATEST" if past else "THIS TIME"), true, mode, wu))
 	c.add(row)
 	return c
 
@@ -1269,6 +1277,14 @@ static func logbook(holder: Control, ctx: Dictionary) -> void:
 	var wu = str(ctx.wu)
 	var history = ctx.history
 	var mode = mode_of(history)
+	calendar(holder, ctx)
+	_logbook_rows(holder, ctx, history, mode, wu)
+
+
+## The calendar of the days a lift was done (and a PT lift's weeks against its goal): the Logbook's head, and LiftPage's
+## MORE.
+static func calendar(holder: Control, ctx: Dictionary) -> void:
+	var history = ctx.history
 	var first_day = str(history[history.size() - 1].date) if not history.is_empty() else App.today
 	var n_weeks = clampi(int(ceil(Dates.days_between(Dates.week_key(first_day), App.today) / 7.0)) + 3, MIN_WEEKS, CAL_WEEKS)
 	var cells = LiftTrend.calendar(history, App.today, n_weeks)
@@ -1320,6 +1336,9 @@ static func logbook(holder: Control, ctx: Dictionary) -> void:
 			bars.setup(LiftTrend.per_week(history, App.today, 8), Pal.PT, int(ctx.goal))
 		g.add(bars)
 		holder.add_child(g)
+
+
+static func _logbook_rows(holder: Control, ctx: Dictionary, history: Array, mode: String, wu: String) -> void:
 
 	# Every session, newest first, month by month.
 	var top = 0.0

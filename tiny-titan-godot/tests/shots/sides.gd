@@ -149,21 +149,18 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 		all = ShotHelper.all_text(sh)
 		check(App.both_sides(CABLE) and App.settings()[Sides.KEY].is_empty() and sw3 != null and bool(sw3.get_meta("sides_switch")) and sw3.get_global_rect().position.distance_to(at) < 1.0, "switched on again, in the same place, and nothing is left stored")
 		check(not all.contains("too light") and _find("sides_tag", sh) != null and _find("sides_words", sh) != null, "and the page goes by one side again")
-	# Progress: the records and the ladder go by one side.
-	var prog = ShotHelper.find_button(sh, "Progress")
-	if prog != null:
-		ShotHelper.reveal(prog)
-		await ShotHelper.frames(tree, 3)
-		ShotHelper.press(prog)
-	await ShotHelper.wait(tree, 0.6)
 	all = ShotHelper.all_text(sh)
-	check(all.contains("est. 1RM a side") and all.contains("L+R best"), "the records: the best set marked L+R, the estimate a side")
-	var ladder = _find("ladder_title", sh)
-	check(ladder != null and str(ladder.get_meta("ladder_title")) == "side", "the ladder is reps a side")
-	if ladder != null:
-		ShotHelper.reveal(ladder)
+	# (2026-11-30, LiftPage) the most reps tile says L+R, and the reps at each weight say they are both sides added up.
+	check(all.contains("MOST REPS (L+R)"), "the records: the most reps marked L+R")
+	check(all.contains("REPS AT EACH WEIGHT") and all.contains("Reps are both sides added up."), "the reps at each weight say they are both sides added up")
+	var wsec = _find("lift_section", sh)
+	for n in ShotHelper.walk(sh):
+		if n is Control and n.has_meta("lift_section") and str(n.get_meta("lift_section")) == "weights":
+			wsec = n
+	if wsec != null:
+		ShotHelper.reveal(wsec)
 	await ShotHelper.wait(tree, 0.4)
-	await ShotHelper.snap(tree, "sides_4_progress")
+	await ShotHelper.snap(tree, "sides_4_weights")
 	await _close_sheets()
 
 	# The pushdown, with the same numbers as plain reps, is told to go heavier.

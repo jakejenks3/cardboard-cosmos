@@ -34,6 +34,10 @@ sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish
   the Log tab, the day's plan offering only what is there. Open: one machine lift has no gym yet; the Today card shows
   no gym key of its own (its Prep key leads to one); whether Home also has a bar and plates was assumed (free weights
   are at every gym).
+- [x] 2026-11-30: a lift's page as one scroll (LiftPage): record tiles (heaviest, best tonnage, most reps, days), today
+  against last time, a tap-to-read bar chart, the reps at each weight, every day written out, extras folded; a History
+  key on every exercise card in the Log tab. Ask how it reads on the phone. Open: "Bicep Curl - Reclined" has no
+  dumbbell word, so its weight moved counts once (ask whether it is two dumbbells).
 
 ## Ideas the user has seen and not yet picked (for giving the app to other people)
 First run that asks what they do and their focus (today it defaults to the owner's "upper body first"); a warning

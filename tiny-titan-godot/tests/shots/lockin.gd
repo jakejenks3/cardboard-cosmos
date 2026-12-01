@@ -191,8 +191,9 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	if lk == null:
 		print("LOCKIN %d FAILED" % fails)
 		return
-	# (scrolled down past the card's sets: room above for the page to follow the folded card)
-	await _place(lk, 140.0)
+	# (scrolled down past the card's sets: room above for the page to follow the folded card. The key must sit no lower
+	# than the card's own top on the page; since the time row left the form's head, 2026-11-30, that is about 138 px)
+	await _place(lk, 120.0)
 	lk = _one("lock_exercise", 0)
 	var key_at = lk.get_global_rect().get_center()
 	var key_top = lk.get_global_rect().position.y

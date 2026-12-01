@@ -88,10 +88,13 @@ func run(m: Node, t: SceneTree) -> void:
 	check(c != null, "the most done lift (%s) has a row" % done.name)
 	c._tap.call()
 	await ShotHelper.wait(tree, 0.8)
-	check(sheet() != null and ShotHelper.find_button(sheet(), "Compare") != null and ShotHelper.find_button(sheet(), "Add to today's workout") != null, "its sheet has the three views and the add button")
-	ShotHelper.press(ShotHelper.find_button(sheet(), "Progress"))
-	await ShotHelper.frames(tree, 4)
-	check(ShotHelper.find_text(sheet(), "Sessions") != null and ShotHelper.find_text(sheet(), "Last done") != null, "Progress shows the records and the history")
+	var tiles = 0
+	if sheet() != null:
+		for n in ShotHelper.walk(sheet()):
+			if n is Control and n.has_meta("lift_record"):
+				tiles += 1
+	check(sheet() != null and tiles == 4 and ShotHelper.find_button(sheet(), "Add to today's workout") != null, "its page has the four record tiles and the add button")
+	check(ShotHelper.all_text(sheet()).contains("DAYS DONE") and ShotHelper.all_text(sheet()).contains("EVERY DAY"), "and every day it was done")
 	await ShotHelper.snap(tree, "lifts_06_detail")
 	sheet()._scroll.scroll_vertical = 520
 	await ShotHelper.frames(tree, 4)

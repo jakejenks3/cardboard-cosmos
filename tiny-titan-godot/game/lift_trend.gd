@@ -237,6 +237,11 @@ static func weekly_rate(weeks: Array) -> float:
 ##  weight is the same, "sec": change of the longest hold (holds are compared
 ##  by that), "pr": heavier than ever before (without weight: more reps in a
 ##  set than ever; a hold: longer than ever), "last": date of the session before}
+## Two weights closer than this are the same weight: a weight typed in pounds is stored in kg and read back a few grams
+## off (185 lb typed again is not "0 lb lighter"; Challenges.WEIGHT_SLACK).
+const SAME_KG = 0.02
+
+
 static func compare(sets: Array, before: Array) -> Dictionary:
 	var cur = day(sets)
 	if int(cur.sets) == 0:
@@ -280,18 +285,18 @@ static func compare(sets: Array, before: Array) -> Dictionary:
 		var d = day(h.get("sets", []))
 		best_kg = maxf(best_kg, float(d.topKg))
 		best_reps = maxi(best_reps, int(d.bestReps))
-	var pr = float(cur.topKg) > best_kg + 1e-6
+	var pr = float(cur.topKg) > best_kg + SAME_KG
 	if float(cur.topKg) <= 0.0 and best_kg <= 0.0:
 		pr = int(cur.bestReps) > best_reps
 	var dkg = float(cur.topKg) - float(prev.topKg)
 	var dreps = int(cur.reps) - int(prev.reps)
 	var kind = "same"
-	if absf(dkg) > 1e-6:
+	if absf(dkg) > SAME_KG:
 		kind = "up" if dkg > 0.0 else "down"
 		dreps = 0
 	elif dreps != 0:
 		kind = "up" if dreps > 0 else "down"
-	return {"kind": kind, "kg": dkg if absf(dkg) > 1e-6 else 0.0, "reps": dreps, "sec": 0, "pr": pr, "last": str(before[0].get("date", ""))}
+	return {"kind": kind, "kg": dkg if absf(dkg) > SAME_KG else 0.0, "reps": dreps, "sec": 0, "pr": pr, "last": str(before[0].get("date", ""))}
 
 
 ## First against last of a series: {"from", "to", "delta", "days", "n"}, or {}
@@ -349,7 +354,7 @@ static func pairs(sets: Array, prev_sets: Array) -> Array:
 					row.kind = "up" if row.dreps > 0 else "down"
 			else:
 				var dkg = float(c.get("weightKg", 0)) - float(p.get("weightKg", 0))
-				if absf(dkg) > 1e-6:
+				if absf(dkg) > SAME_KG:
 					row.dkg = dkg
 					row.kind = "up" if dkg > 0.0 else "down"
 				elif row.dreps != 0:
@@ -545,7 +550,7 @@ static func records(sets: Array, before: Array) -> Array:
 			out.append({"id": "day_reps", "label": "Most reps in a day", "value": int(cur.reps), "unit": "reps"})
 		return out
 	if float(cur.topKg) > 0.0:
-		if float(cur.topKg) > float(b.top) + 1e-6:
+		if float(cur.topKg) > float(b.top) + SAME_KG:
 			out.append({"id": "top", "label": "Heaviest set", "value": float(cur.topKg), "unit": "kg"})
 		elif int(cur.topReps) > reps_at:
 			out.append({"id": "reps_at", "label": "Most reps at this weight", "value": int(cur.topReps), "unit": "reps"})

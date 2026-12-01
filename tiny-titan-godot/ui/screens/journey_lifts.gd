@@ -470,7 +470,7 @@ static func _steps_changed(holder: Control, lift: String, ctx) -> void:
 		ctx["history"] = _step_tagged(bare, lift)
 		if not ctx.history.is_empty():
 			ctx["cur"] = ctx.history[maxi(0, at)]
-		LiftViews.show_view(str(ctx.view), ctx)
+		LiftPage.redraw(ctx)
 		_keep_in_place(ctx.get("sheet"), holder, before)
 
 
@@ -526,7 +526,7 @@ static func _set_pairs(on, holder: Control, lift: String, ctx) -> void:
 	# The views above go by it: tag the history anew and draw the view again.
 	if ctx is Dictionary and is_instance_valid(ctx.get("holder")):
 		_retag_pairs(ctx, lift, was)
-		LiftViews.show_view(str(ctx.view), ctx)
+		LiftPage.redraw(ctx)
 		_keep_in_place(ctx.get("sheet"), holder, before)
 
 
@@ -564,7 +564,7 @@ static func _set_sides(on, holder: Control, lift: String, ctx, tag_slot) -> void
 		if not ctx.history.is_empty():
 			ctx["cur"] = ctx.history[maxi(0, at)]
 		ctx["sides"] = n
-		LiftViews.show_view(str(ctx.view), ctx)
+		LiftPage.redraw(ctx)
 		_keep_in_place(ctx.get("sheet"), holder, before)
 
 
@@ -674,6 +674,7 @@ static func open_detail(e: Dictionary, rows: Array, opts: Dictionary = {}) -> vo
 	if st != null:
 		history = st.history.duplicate()
 	var pending = opts.get("pending")
+	LiftViews.note_word = str(pending.get("word", "In your note")) if pending is Dictionary else "In your note"
 	if pending is Dictionary:
 		history.append({"date": str(pending.date), "id": "", "sets": pending.sets, "note": true})
 		TTUtil.stable_sort(history, func(a, b):
@@ -735,16 +736,17 @@ static func open_detail(e: Dictionary, rows: Array, opts: Dictionary = {}) -> vo
 		nc.add(nr)
 		box.add_child(nc)
 	else:
-		# Three ways to look at it: Compare, Progress, Logbook (LiftViews). From a
-		# list of exercises (the note's review, a session) it opens on Compare.
-		var view = str(opts.get("view", LiftViews.last_view))
+		# One scroll (LiftPage, 2026-11-30): records, the day against last time, the chart, the reps at each weight,
+		# every day, then the extras folded. `opts.view` (from the old three views) is no longer read.
 		ctx = {"sheet": sheet, "lift": lift, "history": history, "cur": cur, "st": st, "wu": wu,
-			"goal": Pt.per_week(App.pt(), lift) if Pt.is_pt(App.pt(), lift) else 0, "view": view, "sides": sides,
+			"goal": Pt.per_week(App.pt(), lift) if Pt.is_pt(App.pt(), lift) else 0, "view": "page", "sides": sides,
 			# Not done today and not opened from a session or the note: the page is about the LATEST time, and
 			# says so (it used to say "THIS TIME... better than last time" of a day a week ago).
 			"past": not (pending is Dictionary) and opts.get("session_id") == null and str(cur.date) != App.today}
-		LiftViews.build(box, ctx)
+		LiftPage.build(box, ctx)
 
+	# (2026-11-30) The lift's switches, under a heading of their own, after everything about how it went.
+	box.add_child(Kit.sub_head("SETTINGS FOR THIS LIFT", Pal.SECOND))
 	var pt_holder = Kit.vbox(0)
 	pt_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(pt_holder)
@@ -896,7 +898,8 @@ static func _variation_chips(vf: Control, sheet: Sheet, e: Dictionary, rows: Arr
 	# `variation_gym`), in the AT keys' order, the ones that say no gym last.
 	var gym_of = {}
 	for d in done:
-		gym_of[str(d.name)] = Stations.of_name(str(d.name))
+		# (a lift that needs no cable or machine is done at any gym: "*any", listed last)
+		gym_of[str(d.name)] = Stations.of_name(str(d.name)) if Stations.applies(str(d.name)) else "*any"
 	var gyms = []
 	for d in done:
 		if not gyms.has(gym_of[str(d.name)]):
@@ -904,8 +907,8 @@ static func _variation_chips(vf: Control, sheet: Sheet, e: Dictionary, rows: Arr
 	if gyms.size() > 1:
 		var order = Stations.listed({}, App.sessions())
 		gyms.sort_custom(func(a, b):
-			var ia = order.find(a) if a != "" else 999
-			var ib = order.find(b) if b != "" else 999
+			var ia = order.find(a) if a != "" and a != "*any" else (998 if a == "" else 999)
+			var ib = order.find(b) if b != "" and b != "*any" else (998 if b == "" else 999)
 			return (ia if ia >= 0 else 500) < (ib if ib >= 0 else 500))
 		var sorted = []
 		for g in gyms:
@@ -917,8 +920,8 @@ static func _variation_chips(vf: Control, sheet: Sheet, e: Dictionary, rows: Arr
 	for d in done:
 		if gyms.size() > 1 and gym_of[str(d.name)] != gym_shown:
 			gym_shown = gym_of[str(d.name)]
-			var gw = ("AT " + str(gym_shown).to_upper() + ("" if Stations.full_name(str(gym_shown)) == str(gym_shown) else " · " + Stations.full_name(str(gym_shown)))) if gym_shown != "" else "NO GYM SAID"
-			var gl = Kit.label(gw, 11, Pal.LIFT if gym_shown != "" else Pal.MUTED, true)
+			var gw = gym_words(str(gym_shown))
+			var gl = Kit.label(gw, 11, Pal.LIFT if gym_shown != "" and gym_shown != "*any" else Pal.MUTED, true)
 			gl.set_meta("variation_gym", str(gym_shown))
 			vf.add_child(Kit.pad(gl, 2, 4, 0, 0))
 		var here = d.name == pick.name
@@ -938,9 +941,16 @@ static func _variation_chips(vf: Control, sheet: Sheet, e: Dictionary, rows: Arr
 		if not d.st.history.is_empty():
 			r.add(Kit.clip("Last: " + LiftHistory.describe_sets(d.st.history[0].sets, fmt_w), 12, Pal.TEXT if here else Pal.MUTED))
 		vf.add_child(r)
-	# The ones not done yet, to try: chips (a few, then "+N more").
+	# The ones not done yet, to try: chips (a few, then "+N more"). With variations done, one key that opens them
+	# (2026-11-30: a row of chips there pushed the records down the page).
 	var fresh = choices.filter(func(d): return d.st == null)
 	if fresh.is_empty():
+		return
+	if not all and not done.is_empty() and not fresh.any(func(d): return d.name == pick.name):
+		var tk = LogWidgets.mini_chip("Other ways to try · %d" % fresh.size(), false, JourneyLifts._more_variations.bind(vf, sheet, e, rows, choices, pick), Pal.MUTED)
+		tk.tooltip_text = "Show the variations not done yet"
+		tk.set_meta("variation_more", fresh.size())
+		vf.add_child(tk)
 		return
 	var flow = Kit.flow(5)
 	flow.add_child(Kit.vcenter(Kit.label("NOT TRIED" if not done.is_empty() else "VARIATIONS", 10, Pal.MUTED, true)))
@@ -961,6 +971,22 @@ static func _variation_chips(vf: Control, sheet: Sheet, e: Dictionary, rows: Arr
 		more.tooltip_text = "Show every variation"
 		flow.add_child(more)
 	vf.add_child(flow)
+
+
+## A gym's caption over its variations: "AT SOUTH GYM · LF" (the player's gym with that station), "AT HOME", "ANY GYM" for
+## free weights, "NO GYM SAID" for a cable or machine whose name says none.
+static func gym_words(station: String) -> String:
+	if station == "*any":
+		return "ANY GYM"
+	if station == "":
+		return "NO GYM SAID"
+	for g in App.gyms():
+		if str(g.station) == station:
+			var nm = str(g.name).to_upper()
+			return "AT " + nm + ("" if nm == station.to_upper() else " · " + station)
+	if station == "Home" or station == "Gym" or Stations.full_name(station) == station:
+		return "AT " + station.to_upper()
+	return "AT %s · %s" % [station.to_upper(), Stations.full_name(station)]
 
 
 static func _more_variations(vf: Control, sheet: Sheet, e: Dictionary, rows: Array, choices: Array, pick: Dictionary) -> void:

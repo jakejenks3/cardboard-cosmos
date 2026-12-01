@@ -171,6 +171,8 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	var chip = _find("band_chip", _card(ci))
 	check(chip != null and not bool(chip.get_meta("band_chip")), "its card has a Band key, off")
 	if chip != null:
+		ShotHelper.reveal(chip)
+		await ShotHelper.frames(tree, 4)
 		var at = chip.get_global_rect().position
 		await _tap(chip)
 		await ShotHelper.wait(tree, 0.5)
@@ -296,29 +298,23 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	check(_find("next_band", sh) != null, "Next time names a band")
 	check(not all.contains("GHOST") and not all.contains("STRENGTH LEVEL"), "no ghost duel and no strength level for a band lift")
 	await ShotHelper.snap(tree, "bands_4_compare")
-	var prog = ShotHelper.find_button(sh, "Progress")
-	if prog != null:
-		ShotHelper.reveal(prog)
+	# (2026-11-30, LiftPage) the records, the chart and every day, in bands.
+	var rec = _find("lift_record", sh, "band")
+	check(rec != null and str(rec.get_meta("record_value")).to_lower() == "blue", "the heaviest band is a record tile: blue (%s)" % (str(rec.get_meta("record_value")) if rec != null else "-"))
+	var ch = _find("lift_chart", sh)
+	check(ch != null and str(ch.get_meta("lift_chart")) == "band", "and the chart is of the heaviest band")
+	if ch != null:
+		ShotHelper.reveal(ch)
 		await ShotHelper.frames(tree, 3)
-		ShotHelper.press(prog)
-	await ShotHelper.wait(tree, 0.6)
-	all = ShotHelper.all_text(sh)
-	var rec = _find("band_record", sh)
-	check(rec != null and str(rec.get_meta("band_record")) == "blue", "Progress: the heaviest band is a record (%s)" % (str(rec.get_meta("band_record")) if rec != null else "-"))
-	check(all.contains("Heaviest band"), "and the chart is of the heaviest band")
-	await ShotHelper.snap(tree, "bands_5_progress")
-	var logb = ShotHelper.find_button(sh, "Logbook")
-	if logb != null:
-		ShotHelper.reveal(logb)
+	await ShotHelper.snap(tree, "bands_5_chart")
+	var rows = _all("day_row", sh)
+	check(rows.size() >= 3 and rows.all(func(r): return ShotHelper.all_text(r).contains("band")), "every day written with its bands (%d)" % rows.size())
+	var wb = _all("weight_row", sh)
+	check(wb.size() >= 2 and str(wb[0].get_meta("weight_row")) == "blue band", "the reps with each band, the heaviest first (%s)" % (str(wb[0].get_meta("weight_row")) if not wb.is_empty() else "-"))
+	if not rows.is_empty():
+		ShotHelper.reveal(rows[0])
 		await ShotHelper.frames(tree, 3)
-		ShotHelper.press(logb)
-	await ShotHelper.wait(tree, 0.6)
-	var blocks = []
-	for n in ShotHelper.walk(sh):
-		if n is SetBlocks:
-			blocks.append(n)
-	check(blocks.size() >= 3 and blocks.all(func(b): return b.mode == "band"), "Logbook: every day as band blocks")
-	await ShotHelper.snap(tree, "bands_6_logbook")
+	await ShotHelper.snap(tree, "bands_6_days")
 	await _close_sheets()
 
 	print("BANDS WALK: %d failed" % fails)

@@ -476,6 +476,13 @@ func _exercise_card(i: int) -> Card:
 		var et = Kit.tag(LogLiftMenu.effort_word(eff).to_upper(), LogLiftMenu.effort_color(eff), true, 11)
 		et.set_meta("effort_tag", eff)
 		head.add_child(Kit.vcenter(et))
+	# The lift's page (LiftPage: its records, every day, the reps at each weight), for a lift done before. Its words and
+	# tooltip never change, so the screen finds it again after a rebuild.
+	if _last.has(key):
+		var hk = LogWidgets.mini_chip("History", false, _open_history.bind(i), Pal.LIFT, 8)
+		hk.tooltip_text = "History of %s: every day, records, reps at each weight" % str(e.name).strip_edges()
+		hk.set_meta("history_key", i)
+		head.add_child(Kit.vcenter(hk))
 	var more = LogWidgets.mini_chip("More", false, LogLiftMenu.open.bind(self, i), Pal.LIFT, 8)
 	# (the text and tooltip never change: the screen finds this lift's key again after a rebuild)
 	more.tooltip_text = "More for %s: swap, superset, note, how hard" % (str(e.name).strip_edges() if str(e.name).strip_edges() != "" else "this exercise")
@@ -537,14 +544,18 @@ func _exercise_card(i: int) -> Card:
 		c.add(Kit.pad(hint, 6, 0, 4, 0))
 	# A dumbbell lift: is the weight per dumbbell, two of them (Pairs)? A key and its words, on a line of its own that
 	# is there for every dumbbell lift whatever the key says, so nothing moves when it is tapped.
-	if _pair_shown(e):
-		var pon = _pair_n(e) > 1
+	# (2026-11-30) A dumbbell lift switched to bodyweight, a band or a hold keeps the line, its key switched off: the line
+	# going away moved the keys above it when the page was scrolled to its end.
+	var pair_live = _pair_shown(e)
+	if pair_live or _pair_kept(e):
+		var pon = pair_live and _pair_n(e) > 1
 		var pr = Kit.hbox(6)
 		var pk = LogWidgets.mini_chip(Pairs.SHORT, pon, _toggle_pair.bind(i), Pal.LIFT, 8)
 		pk.tooltip_text = "Weight is per dumbbell: the weight lifted counts both"
 		pk.set_meta("pair_chip", pon)
+		pk.disabled = not pair_live
 		pr.add_child(Kit.vcenter(pk))
-		var pw = Kit.clip("Per dumbbell · weight moved counts both" if pon else "Weight as typed · counted once", 11, Pal.LIFT if pon else Pal.MUTED)
+		var pw = Kit.clip(("Per dumbbell · weight moved counts both" if pon else "Weight as typed · counted once") if pair_live else "No weight in these sets", 11, Pal.LIFT if pon else Pal.MUTED)
 		pw.set_meta("pair_hint", pon)
 		pr.add_child(Kit.vcenter(pw))
 		c.add(Kit.pad(pr, 6, 0, 4, 0))
@@ -1548,6 +1559,12 @@ func _pair_shown(e: Dictionary) -> bool:
 	return Pairs.is_dumbbell(sn) or e.get(Pairs.KEY) is bool or Pairs.on(App.settings(), sn)
 
 
+## Is the ×2 line kept, switched off, for a dumbbell lift whose sets carry no weight now (bodyweight, a band, a hold).
+func _pair_kept(e: Dictionary) -> bool:
+	var nm = str(e.get("name", "")).strip_edges()
+	return nm != "" and Pairs.is_dumbbell(_save_name(e))
+
+
 ## Weight per dumbbell (two of them) or as typed. It goes with the workout: stored for the lift when it is saved.
 func _toggle_pair(i: int) -> void:
 	if i >= exercises.size():
@@ -1988,6 +2005,25 @@ class SupersetRail extends CenterContainer:
 
 ## Swap an exercise for another way of doing it: in its place, with as many sets, filled in from that lift's
 ## last time (none: its first set empty, then copies). The superset and "planned" stay.
+## The page of exercise `i`'s lift (JourneyLifts.open_named): about the workout being edited when it is a saved one,
+## else about the sets typed so far ("This workout" against last time), as the phone note's sets are shown.
+func _open_history(i: int) -> void:
+	if i < 0 or i >= exercises.size():
+		return
+	var e = exercises[i]
+	var nm = _save_name(e)
+	if nm == "":
+		return
+	var opts = {}
+	if editing_id != null:
+		opts["session_id"] = editing_id
+	else:
+		var sets = sets_from_draft(e, wu)
+		if not sets.is_empty():
+			opts["pending"] = {"date": _day(), "sets": sets, "word": "This workout", "pt": _pt_on(e)}
+	JourneyLifts.open_named(nm, opts)
+
+
 ## Is the AT line shown: a cable or machine lift, or one whose name says a gym (by the name it will be saved under).
 func _station_shown(e: Dictionary) -> bool:
 	var nm = str(e.get("name", "")).strip_edges()

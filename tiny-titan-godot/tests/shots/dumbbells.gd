@@ -161,23 +161,15 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 			await ShotHelper.wait(tree, 0.6)
 		var sw3 = _find("pairs_switch", sh)
 		check(Pairs.on(App.settings(), DB) and Pairs.marks(App.settings()).is_empty() and absf(float(App.state.totals.liftVolumeKg) - v_on) < 0.01 and sw3 != null and sw3.get_global_rect().position.distance_to(at) < 1.0, "switched on again, in the same place, nothing left stored, the total back")
-	# Progress, "Moved": the day's weight moved counts both.
-	var mv = ShotHelper.find_button(sh, "Progress")
-	if mv != null:
-		ShotHelper.reveal(mv)
-		await ShotHelper.frames(tree, 3)
-		ShotHelper.press(mv)
-		await ShotHelper.wait(tree, 0.6)
-	var moved_key = ShotHelper.find_button(sh, "Moved")
-	if moved_key != null:
-		ShotHelper.reveal(moved_key)
-		await ShotHelper.frames(tree, 3)
-		ShotHelper.press(moved_key)
-		await ShotHelper.wait(tree, 0.6)
-	all = ShotHelper.all_text(sh)
-	var lifted = "%s lifted in all" % Fmt.fmt_big_kg(2.0 * _vol(db_rows), "lb")
-	check(all.contains(lifted), "the lift's records: %s (both dumbbells)" % lifted)
-	check(all.contains("lb each × 10"), "and its heaviest set says it is each dumbbell (50 lb each × 10)")
+	# (2026-11-30, LiftPage) EVERY DAY's head: the weight moved in all counts both; the HEAVIEST tile says each dumbbell.
+	var tot = _find("days_total", sh)
+	check(tot != null and absf(float(tot.get_meta("days_total")) - 2.0 * _vol(db_rows)) < 0.5 and str(tot.text).contains("in all"), "the lift's weight moved in all counts both dumbbells (%s)" % (str(tot.text) if tot != null else "-"))
+	var heavy = null
+	for n in _all("lift_record", sh):
+		if str(n.get_meta("lift_record")) == "heaviest":
+			heavy = n
+	var hw = ShotHelper.all_text(heavy) if heavy != null else ""
+	check(hw.contains("each") and hw.contains("× 10"), "and its heaviest set says it is each dumbbell (%s)" % hw.replace("\n", " "))
 	await ShotHelper.snap(tree, "dumbbells_4_moved")
 	await _close_sheets()
 	# The barbell bench has no dumbbell card.

@@ -295,7 +295,53 @@ is the Windows handoff.
     Verified 2026-11-19 on the real doc: it now begins with a `#` hint line (skipped, like
     every `#` line) and a table headed Exercise, Variation, Weight, Set 1 to Set 4 with empty
     rows; the typed lines under it read exactly as before (same entries, same keys).
-- Three views of a lift (added 2026-11-20, after "still not great how it shows exercise
+- THE LIFT PAGE IS ONE SCROLL (2026-11-30, the user: "Want it to be really easy to click on an exercise (either when
+  doing it that day or looking at history or looking at our full exercise library) and look at all the days it's been
+  done, the max weight, the max tonnage, and looking at all the reps at any given weight. It's getting better but still
+  clunky to look at. That's the main thing I care about"). `ui/screens/lift_page.gd` (`LiftPage`) replaced the three
+  views below (Compare / Progress / Logbook keys are gone; `opts.view` is no longer read). Under the variations
+  (`JourneyLifts.open_detail`, which calls `LiftPage.build(box, ctx)`; `LiftPage.redraw(ctx)` after a switch on the page):
+  - RECORDS: four tiles two by two (`_records`, metas `lift_records`, `lift_record` = heaviest | tonnage | reps | done,
+    band | hold | hold_day | reps_day by what the lift is about, `record_value`): heaviest set (per dumbbell: "lb each"),
+    best tonnage (a day's weight moved, as the rules count it, whole numbers), most reps in a set ("MOST REPS (L+R)"),
+    days done (since, last). A tap opens that day's session sheet. Then jump keys (meta `lift_jump` = chart | weights |
+    days) that scroll the sheet there.
+  - The DAY: "TODAY VS LAST TIME" (meta `lift_section` = today) when the page is about a day (today's workout, a session
+    it was opened from, the phone note's sets, or the Log tab's typed sets): `LiftViews.compare` with `lite` (no
+    best-day switch, no ghost, no strength level, no plateau: those are under MORE). Otherwise "Last done <day>: <sets>"
+    (meta `lift_past`) and the NEXT TIME card.
+  - CHART (`ui/charts/lift_bars.gd`, `LiftBars`): one bar a workout, evenly spaced, its number on top when there is
+    room (else the picked, the best and the last, never overlapping), new bests gold, the note's day green; NO hover: a
+    TAP picks a bar and the line under it says that day (meta `chart_day` = date). Metrics (meta `chart_metric`):
+    weights Heaviest / Tonnage / Total reps; bodyweight Best set / Total reps (+ Tonnage with body load); bands Band /
+    Best set / Total reps; holds Longest hold / Time in all. Last 12 / All N (meta `chart_range`). Remembered while the
+    game runs (`chart_metric`, `chart_range`).
+  - REPS AT EACH WEIGHT (`weight_rows`, metas `weight_row` = the weight as written, `weight_open`, `weight_best`): every
+    weight ever used (bands: "REPS WITH EACH BAND"), heaviest first, BEST n (gold with NEW when the latest day set it),
+    "n days · last", every day's reps on one line; a tap opens the row into a line a day. 8 then "Show all" (meta
+    `weights_all`).
+  - EVERY DAY (`_day_row`, metas `day_row` = session id, `day_sets`, `days_month`, `day_pr` on the compare tag,
+    `log_edit`, `days_total` on the head = the weight moved in all): newest first by month, each weight written once with
+    its reps ("135 lb × 5 · 225 lb × 5, 5"), "N lb moved · N reps", the change against the day before
+    (`SessionView.compare_tag`), Edit; 10 then all (meta `days_all`).
+  - MORE (folded, `LiftPage.more_open`, meta `lift_more`): plateau, ghost duel, strength level, the calendar
+    (`LiftViews.calendar`, split out of the logbook). Then "SETTINGS FOR THIS LIFT" (PT, L+R, weight jumps, dumbbells),
+    the goal, how to do it, Add, Rename.
+  - The variations at the top: done ones by gym when there are several (`JourneyLifts.gym_words`: "AT SOUTH GYM · LF" by the
+    player's gym, "AT HOME", "ANY GYM" for free weights, "NO GYM SAID"); the ones not tried behind one key "Other ways to
+    try · N" (meta `variation_more`) when some are done.
+  - Opened from: the library, a session's exercise rows, the Today card, Coming up, PT, goals, missions, and now the
+    Log tab: every exercise card of a lift done before has a "History" key (meta `history_key`,
+    `LogLiftEditor._open_history`): a saved workout opens on that session, a new one passes the typed sets as
+    `opts.pending` with `word` "This workout" (`LiftViews.note_word`: "THIS WORKOUT VS LAST TIME").
+  - `LiftTrend.SAME_KG` 0.02: two weights closer than that are the same in `compare`, `pairs` and the heaviest record
+    (a weight typed in pounds comes back a few grams off; it read "-0 lb, a lighter day").
+  - The Log tab: a dumbbell lift switched to BW / Band / Hold keeps its ×2 line, switched off (`_pair_kept`): the line
+    going away moved the keys above it when the page was at its end.
+  - Tests: walkthroughs `tests/shots/liftpage.gd` (year data, also --fingers), progress, rungs, detail, curls, sides,
+    dumbbells, bands, lifts (updated); `tests/shots/lifts_own.gd` (LIFTS_OWN_SAVE = a save kept OUTSIDE the project:
+    snaps the player's own lifts' pages into the run's shots folder; delete it after).
+- (Replaced by the one-scroll page above, 2026-11-30.) Three views of a lift (added 2026-11-20, after "still not great how it shows exercise
   progress"; modelled on Hevy's "previous" column, Fitbod's "estimated strength" and time
   ranges, PR crowns on charts, heatmap calendars): `ui/screens/lift_views.gd` (`LiftViews`).
   Three keys under the variation chips; only the part under them is rebuilt when one is
@@ -3002,7 +3048,9 @@ prepday (prep tomorrow from Coming up: ways, records, a superset, saved; the day
 goals (a way and a record picked on the Today card into today's prep, the prep sheet, the workout with its goal set, saved, tomorrow prepped; year data, also --fingers),
 lockin (sets locked in as green lines, an exercise folded into a green bar, the progress line, saved clean; year data, also --fingers),
 challenges (the day's lift challenges: the Hero section, the Log tab's TRY keys, done and claimed; year data, also --fingers),
-rungs (a lift done by double progression: the Beat it step chart, the reel's Beat last time card, beat tags in the history; `new` data, also --fingers),
+rungs (a lift done by double progression: every day a rep more, the reps at each weight, the reel's Beat last time card, beat tags in the history; `new` data, also --fingers),
+liftpage (a lift's one-scroll page: record tiles, the chart tapped, the reps at each weight, every day, MORE, the Log tab's History key; year data, also --fingers),
+lifts_own (the player's own lifts' pages, from the save in LIFTS_OWN_SAVE kept outside the project; delete its shots afterwards),
 tidy (the exercise card's title, last / aim box and green done sets, the plan's done rows, Journey -> Log by week with a filter, a workout's sheet; year data, also --fingers),
 fx (a fight's effects filmed frame by frame into sheets, the result as it plays, every effect on a catalogue page; year data),
 editday (a past day of a lift edited from its page: the doubled-dumbbell hint, Edit keys, the Logbook's; year data, also --fingers),
