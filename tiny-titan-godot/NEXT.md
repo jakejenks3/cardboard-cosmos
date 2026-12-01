@@ -43,8 +43,10 @@ sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish
   adds what it needed. Home set up from its workouts; the two gyms are the user's to set up.
 - [x] 2026-11-30: the gym batch: GYM row on the Today card, heaviest dumbbells per gym (aims ask for reps there),
   first-time weights guessed from the other gym, AT keys in the exercise library, swaps that learn, LAST WEEK review
-  card, photo tilt in the line-up. Waiting: the user's backup file with photos, to line up the old ones (only the
-  line-up numbers go back through the sync).
+  card, photo tilt in the line-up. Done the same night: the user's 9 photos (3 check-ins x front / side / back) lined
+  up with the newest of each angle from landmarks read off the pictures (front: eyes and belly button; side: shoulder
+  and front of the waistband; back: nape and waistband), checked by blending each pair, and only the numbers sent
+  through the sync (settings.photoAlign); every copy of the photos on the PC deleted.
 
 ## Ideas the user has seen and not yet picked (for giving the app to other people)
 First run that asks what they do and their focus (today it defaults to the owner's "upper body first"); a warning
