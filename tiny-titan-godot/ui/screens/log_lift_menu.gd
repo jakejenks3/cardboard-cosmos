@@ -147,6 +147,10 @@ static func open(ed, i: int) -> void:
 		for x in ed.exercises:
 			names.append(str(x.name))
 		var ways = swap_ways(nm, names, App.sessions())
+		# (at the day's gym: only the ways it has, GymKit)
+		var day_gym = App.day_gym(ed._day())
+		if day_gym != null:
+			ways = ways.filter(func(w): return Gyms.here(str(w.name), day_gym) == str(w.name))
 		if ways.is_empty():
 			s.box.add_child(Kit.muted_para("No other way of doing it is known yet.", 12))
 		for w in ways:
@@ -166,7 +170,7 @@ static func open(ed, i: int) -> void:
 		# (2026-11-30) Not this movement at all: the Today card's swap lists (SwapView), the same muscle or any lift.
 		var more = Kit.button("Another lift: same muscle or search", "secondary", func():
 			s.close()
-			SwapView.open_pick(nm, "", names, func(to): ed.swap_exercise(i, to)), "md", "repeat")
+			SwapView.open_pick(nm, "", names, func(to): ed.swap_exercise(i, to), ed._day()), "md", "repeat")
 		more.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		more.set_meta("swap_more", nm)
 		s.box.add_child(more)

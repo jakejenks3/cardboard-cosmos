@@ -30,7 +30,16 @@ static func list(settings: Dictionary) -> Array:
 		for x in g.get("gear", GEAR):
 			if GEAR.has(str(x)) and not gear.has(str(x)):
 				gear.append(str(x))
-		out.append({"id": str(g.id), "name": str(g.name).strip_edges(), "station": str(g.get("station", "")), "gear": gear})
+		var one = {"id": str(g.id), "name": str(g.name).strip_edges(), "station": str(g.get("station", "")), "gear": gear}
+		# (what it has, piece by piece, once set up: GymKit. Its cables and machines then come from it.)
+		if g.get(GymKit.KEY) is Array:
+			var kit = []
+			for k in g[GymKit.KEY]:
+				if GymKit.ids().has(str(k)) and not kit.has(str(k)):
+					kit.append(str(k))
+			one[GymKit.KEY] = kit
+			one["gear"] = GymKit.gear_of(kit)
+		out.append(one)
 	return out
 
 
@@ -96,6 +105,21 @@ static func with_gym(settings: Dictionary, gym, remove_id: String = "") -> Array
 ## What the gym has, in words: "Nautilus cables and machines", "Home cable", plus free weights.
 static func gear_words(g: Dictionary) -> String:
 	var st = str(g.get("station", ""))
+	# (set up piece by piece: what it has, the first few by name)
+	var kit = GymKit.kit_of(g)
+	if kit != null:
+		if kit.is_empty():
+			return "Nothing in it yet"
+		var names = []
+		for k in kit:
+			var nm = GymKit.item_name(str(k)).to_lower()
+			if str(k) == "cable" and st != "" and st != "Gym":
+				nm = ("home cable" if st == "Home" else "%s cables" % Stations.full_name(st))
+			names.append(nm)
+		var said = ", ".join(PackedStringArray(names.slice(0, 4)))
+		if names.size() > 4:
+			said += " and %d more" % (names.size() - 4)
+		return said.substr(0, 1).to_upper() + said.substr(1)
 	var kinds = []
 	if g.gear.has("cable"):
 		kinds.append("cable" if st == "Home" else "cables")
@@ -129,6 +153,10 @@ static func kind_of(lift_name: String) -> String:
 ## it does and the gym has that kind ("Chest Fly - Nautilus cable" at a gym of LF machines is "Chest Fly - LF cable"); "" when the gym
 ## does not have it (a machine at home).
 static func here(lift_name: String, gym: Dictionary) -> String:
+	# (a gym set up piece by piece, GymKit: everything the lift needs must be there; a dip needs dip bars)
+	var kit = GymKit.kit_of(gym)
+	if kit != null and not GymKit.has_all(lift_name, kit):
+		return ""
 	var k = kind_of(lift_name)
 	if k == "":
 		return lift_name
@@ -155,7 +183,9 @@ static func plain_here(lift_name: String, gym: Dictionary) -> String:
 	var st = str(gym.get("station", ""))
 	var words = LiftMatch.words(st) if st != "" else []
 	var v = LiftNames.canon(words + ([eq] if eq != "" else []), e)
-	return LiftNames.join(mv, v)
+	var out = LiftNames.join(mv, v)
+	var kit = GymKit.kit_of(gym)
+	return out if kit == null or GymKit.has_all(out, kit) else ""
 
 
 ## A way to do a lift, as Missions.options_for gives one, from the player's history.

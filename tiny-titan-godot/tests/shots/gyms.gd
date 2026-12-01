@@ -211,13 +211,18 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 		await ShotHelper.frames(tree, 3)
 	await ShotHelper.snap(tree, "gyms_3_prep_home")
 
-	# Edit: the gyms sheet, a gym added.
+	# Edit: the day's gym's room (GymRoomView); its + Gym opens the gyms sheet, where a gym is added.
 	var ed = _find("gym_edit", _sheet())
 	if ed != null:
 		await _tap(ed)
 		await ShotHelper.wait(tree, 0.8)
+	check(_sheet() != null and str(_sheet().get_meta("gym_room_sheet", "")) == "home", "Edit opens the day's gym's room (Home)")
+	var ga = _find("room_add", _sheet())
+	if ga != null:
+		await _tap(ga)
+		await ShotHelper.wait(tree, 0.8)
 	sh = _sheet()
-	check(sh != null and sh.has_meta("gyms_sheet") and _all("gym_row", sh).size() == 3, "Edit opens the gyms sheet with the three gyms")
+	check(sh != null and sh.has_meta("gyms_sheet") and _all("gym_row", sh).size() == 3, "its + Gym opens the gyms sheet with the three gyms")
 	var nb = _find("gym_name_box", sh) if sh != null else null
 	if nb != null:
 		nb.text = "Garage"

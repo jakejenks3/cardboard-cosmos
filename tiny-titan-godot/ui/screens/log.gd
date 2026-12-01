@@ -130,6 +130,8 @@ func _build_picker() -> void:
 	var plan_card = LogPlanCard.picker()
 	if plan_card != null:
 		add_child(plan_card)
+	# Your gyms (GymKit, 2026-11-30): each one's room in small, a tap opens it to see and change what is there.
+	add_child(GymRoomView.section())
 	# Miscellaneous: what is done now and then, in small keys at the end.
 	# Cycling (Misc.SIDE) and the activities outside the four disciplines
 	# (game/misc.gd: a weighted vest walk).

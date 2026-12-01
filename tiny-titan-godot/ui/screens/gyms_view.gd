@@ -36,7 +36,8 @@ static func picker(date: String, on_pick: Callable) -> Control:
 		k.set_meta("gym_on", on)
 		keys.append(k)
 	row.add_child(Kit.choice_track(keys))
-	var ed = LogWidgets.mini_chip("Edit", false, open.bind(on_pick.bind(cur_id)), Pal.LIFT, 8)
+	# (2026-11-30: the gym's room, its equipment piece by piece: GymRoomView)
+	var ed = LogWidgets.mini_chip("Edit", false, GymRoomView.open.bind(cur_id), Pal.LIFT, 8)
 	ed.tooltip_text = "Your gyms and what each has"
 	ed.set_meta("gym_edit", true)
 	row.add_child(Kit.vcenter(ed))

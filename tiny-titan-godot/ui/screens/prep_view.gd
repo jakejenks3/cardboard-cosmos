@@ -815,7 +815,7 @@ static func _open_swap(i: int) -> void:
 	if i < 0 or i >= _lifts.size():
 		return
 	var x = _lifts[i]
-	SwapView.open_pick(str(x.name), str(x.get("from", "")), _lifts.map(func(l): return str(l.name)), PrepView._swap_to.bind(i))
+	SwapView.open_pick(str(x.name), str(x.get("from", "")), _lifts.map(func(l): return str(l.name)), PrepView._swap_to.bind(i), _date)
 
 
 ## Lift `i` swapped for `to` (another movement, or another way of it): its place and superset kept, its sets the

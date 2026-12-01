@@ -37,7 +37,10 @@ sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish
 - [x] 2026-11-30: a lift's page as one scroll (LiftPage): record tiles (heaviest, best tonnage, most reps, days), today
   against last time, a tap-to-read bar chart, the reps at each weight, every day written out, extras folded; a History
   key on every exercise card in the Log tab. Ask how it reads on the phone. Open: "Bicep Curl - Reclined" has no
-  dumbbell word, so its weight moved counts once (ask whether it is two dumbbells).
+  dumbbell word, so its weight moved counts once (ask whether it is two dumbbells). Answered: two dumbbells (set).
+- [x] 2026-11-30: what each gym has, piece by piece (GymKit, GymRoomView): a pixel room per gym filled by tapping
+  tiles, YOUR GYMS on the Log tab, plans / preps / swaps at a set-up gym only offer what it has, a workout logged there
+  adds what it needed. Home set up from its workouts; the two gyms are the user's to set up.
 
 ## Ideas the user has seen and not yet picked (for giving the app to other people)
 First run that asks what they do and their focus (today it defaults to the owner's "upper body first"); a warning

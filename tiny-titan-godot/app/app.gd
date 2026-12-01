@@ -252,6 +252,71 @@ func save_gym(gym: Dictionary) -> void:
 	update_settings({Gyms.KEY: Gyms.with_gym(saved.settings, gym)})
 
 
+## The kit of a gym (GymKit: what it has, piece by piece) set by the player; [] is an empty gym, null not set up.
+func set_gym_kit(id: String, kit) -> void:
+	var g = Gyms.by_id(saved.settings, id)
+	if g == null:
+		return
+	var one = g.duplicate(true)
+	if kit is Array:
+		one[GymKit.KEY] = kit.duplicate()
+	else:
+		one.erase(GymKit.KEY)
+	update_settings({Gyms.KEY: Gyms.with_gym(saved.settings, one)})
+
+
+## Items of a gym's kit added by workouts since the gym's room was last looked at: shown NEW there.
+func gym_fresh(id: String) -> Array:
+	var f = saved.settings.get("gymFresh", {})
+	return Array(f.get(id, [])) if f is Dictionary else []
+
+
+func clear_gym_fresh(id: String) -> void:
+	var f = saved.settings.get("gymFresh", {})
+	if f is Dictionary and f.has(id):
+		var nf = f.duplicate()
+		nf.erase(id)
+		saved.settings["gymFresh"] = nf
+		saved.updatedAt = now_ms()
+		_write()
+
+
+## "Adding up as I go" (GymKit, 2026-11-30): a lift workout logged at a gym whose kit is set up adds what its lifts
+## needed and the kit lacked (the player clearly has it), marked NEW for the room, and says so. Not saved here: the
+## caller commits. Returns the names added.
+func _learn_gym_kit(sessions: Array) -> Array:
+	var said = []
+	var gyms = Gyms.list(saved.settings)
+	var changed = false
+	var fresh = saved.settings.get("gymFresh", {})
+	fresh = fresh.duplicate() if fresh is Dictionary else {}
+	for s in sessions:
+		if str(s.get("discipline", "")) != "lift":
+			continue
+		for g in gyms:
+			var kit = GymKit.kit_of(g)
+			if kit == null or not GymKit.at_gym(s, g, saved.settings):
+				continue
+			var add = []
+			for ex in s.get("exercises", []):
+				for k in GymKit.missing(str(ex.get("name", "")), kit):
+					if not add.has(k):
+						add.append(k)
+			if add.is_empty():
+				continue
+			for k in add:
+				kit = GymKit.with_item(kit, str(k), true)
+				said.append("%s: %s" % [str(g.name), GymKit.item_name(str(k))])
+			g[GymKit.KEY] = kit
+			fresh[str(g.id)] = Array(fresh.get(str(g.id), [])) + add
+			changed = true
+	if changed:
+		saved.settings[Gyms.KEY] = gyms
+		saved.settings["gymFresh"] = fresh
+		toast("Added to %s" % ", ".join(PackedStringArray(said)), "good", "plus")
+	return said
+
+
 func remove_gym(id: String) -> void:
 	var days = Gyms.with_day(saved.settings, "", "", today)
 	for d in days.keys():
@@ -1289,6 +1354,7 @@ func commit_sessions(new_sessions: Array, title: String) -> void:
 			saved.sessions.append(s)
 	if fresh.is_empty():
 		return
+	_learn_gym_kit(fresh)
 	if JSON.stringify([Pairs.marks(saved.settings), Sides.marks(saved.settings)]) != marks_was:
 		# The Log tab's ×2 or L+R key changed how this lift's older workouts count (Pairs): the reel compares with
 		# the old log counted the new way, so it shows what this workout did, not what the switch did to the others.

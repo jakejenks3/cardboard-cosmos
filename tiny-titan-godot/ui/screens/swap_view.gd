@@ -31,22 +31,30 @@ static var _hist: Dictionary = {}
 ## What a pick does: empty = today's plan (App.swap_lift); else called with the lift picked (the prep sheet's
 ## Swap key, `open_pick`: the prep being edited changes, and is saved with Save prep).
 static var _on_pick: Callable = Callable()
+## The gym of the day being swapped for (Gyms), or null: its lists offer only what is there (GymKit, 2026-11-30).
+static var _gym = null
 
 
 ## The Today card's Swap key: a lift of today's plan.
 static func open(lift_name: String, from: String = "") -> void:
-	_open(lift_name, from, App.plan().get("lifts", []).map(func(l): return str(l.name)), Callable())
+	_open(lift_name, from, App.plan().get("lifts", []).map(func(l): return str(l.name)), Callable(), App.today)
 
 
 ## The prep sheet's Swap key (2026-11-29, "Allow swap during prep area too, instead of having to go type it in"):
 ## the same lists for a lift of the prep being edited (`taken`: its lifts); a pick calls `on_pick` with the lift.
 ## No "Skip it today": the prep sheet takes a lift out with its own cross.
-static func open_pick(lift_name: String, from: String, taken: Array, on_pick: Callable) -> void:
-	_open(lift_name, from, taken, on_pick)
+static func open_pick(lift_name: String, from: String, taken: Array, on_pick: Callable, date: String = "") -> void:
+	_open(lift_name, from, taken, on_pick, date if date != "" else App.today)
 
 
-static func _open(lift_name: String, from: String, taken: Array, on_pick: Callable) -> void:
+## A lift as it is done at the day's gym, or "" when the gym does not have what it needs (no gym: the lift).
+static func _here(n: String) -> String:
+	return n if _gym == null else Gyms.here(n, _gym)
+
+
+static func _open(lift_name: String, from: String, taken: Array, on_pick: Callable, date: String = "") -> void:
 	Sfx.tap()
+	_gym = App.day_gym(date if date != "" else App.today)
 	_lift = lift_name
 	_from = from
 	_taken = taken.duplicate()
@@ -58,25 +66,37 @@ static func _open(lift_name: String, from: String, taken: Array, on_pick: Callab
 	_sheet.set_meta("swap_lift_sheet", lift_name)
 	var box = _sheet.box
 	box.add_child(Kit.muted_para("No equipment for it today? Pick what you'll do instead: the row becomes it, and it ticks when you log it.", 13))
+	if _gym != null:
+		var gl = Kit.clip("At %s: only what %s has." % [str(_gym.name), str(_gym.name)], 12, Pal.LIFT, true)
+		gl.set_meta("swap_gym", str(_gym.id))
+		box.add_child(gl)
 	if _from != "" and Xp.normalize_exercise(_from) != Xp.normalize_exercise(_lift):
 		var back = Kit.button("Back to %s" % Missions.short_name(_from), "secondary", SwapView._swap.bind(_from), "md", "repeat")
 		back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		back.set_meta("swap_back", _from)
 		box.add_child(back)
 	var shown = []
-	var ways = LogLiftMenu.swap_ways(_lift, _taken + ([_from] if _from != "" else []), App.sessions())
+	var ways = []
+	for w in LogLiftMenu.swap_ways(_lift, _taken + ([_from] if _from != "" else []), App.sessions()):
+		var wn = _here(str(w.name))
+		if wn != "" and not ways.has(wn) and Xp.normalize_exercise(wn) != Xp.normalize_exercise(_lift):
+			ways.append(wn)
 	if not ways.is_empty():
 		box.add_child(Kit.sub_head("SAME LIFT, OTHER EQUIPMENT", Pal.LIFT))
 		for w in ways:
-			box.add_child(_row(str(w.name)))
-			shown.append(str(w.name))
+			box.add_child(_row(str(w)))
+			shown.append(str(w))
 	var part = str(Missions.part_of(_lift))
 	if part != "" and part != "mobility" and part != "full":
-		var same = Prep.area_lifts([part], App.sessions(), _taken + shown + ([_from] if _from != "" else []), App.pt(), 6)
+		var same = []
+		for e in Prep.area_lifts([part], App.sessions(), _taken + shown + ([_from] if _from != "" else []), App.pt(), 10 if _gym != null else 6):
+			var en = _here(str(e.name))
+			if en != "" and not same.has(en) and not shown.has(en) and same.size() < 6:
+				same.append(en)
 		if not same.is_empty():
 			box.add_child(Kit.sub_head("SAME MUSCLE · " + LiftLibrary.part_name(part).to_upper(), JourneyLifts.part_color(part)))
-			for e in same:
-				box.add_child(_row(str(e.name)))
+			for en in same:
+				box.add_child(_row(str(en)))
 	box.add_child(Kit.sub_head("ANOTHER LIFT", Pal.SECOND))
 	var line = Kit.hbox(6)
 	var search = Kit.input("", "Search or type a lift")

@@ -1509,7 +1509,41 @@ is the Windows handoff.
     top (meta `log_gym`; `LogLiftEditor._on_gym_picked`: exercises with no set ticked switch, `_to_name`), and a lift
     added there is that gym's (`add_exercise`). With no gyms neither row is shown.
   - Set up on the user's save the same day: Home (cable) and their two gyms (Nautilus, and LF, both cables and
-    machines). Tests: `tests/gyms_test.gd`; walkthrough `tests/shots/gyms.gd` (made-up gyms; year data, also --fingers).
+    machines).
+  - WHAT EACH GYM HAS, PIECE BY PIECE (the same evening, the user: "Add an area that I can customize the equipment I
+    have at each gym with some cool animations/visuals. One to look at stuff I'm adding up as I go, also so I can
+    customize what's there. For example, I don't have a way to do dips at home but it's giving a lot of dip options for
+    my prep tomorrow"). `game/gym_kit.gd` (`GymKit`, pure): `ITEMS` (23 pieces: dumbbells, barbell & plates,
+    kettlebells, EZ bar, trap bar, bench, squat rack, pull-up bar, dip bars, landmine, box, cables, machines, Smith
+    machine, leg press, GHD, bands, rings, ab wheel, medicine ball, stability ball, foam roller, slant board; `GROUPS`),
+    `needs(lift)` (the variation's equipment words, `WORD_KIT`, else the movement's own equipment, plus `MOVE_NEEDS`:
+    a dip needs dip bars, a pull-up or toes-to-bar a bar, a box jump a box; `BAR_NEEDS`: a barbell bench press a bench
+    and a rack, a squat a rack; an incline / decline / seated free-weight lift a bench; a leg press, a Smith machine or
+    a GHD is that piece, not "machines"), `kit_of(gym)` (null = not set up), `has_all`, `missing`, `at_gym(session,
+    gym, settings)` (the day's gym, else a lift written with the gym's station), `learned` (what a gym's workouts show
+    it has), `starting_kit` (learned + its cable; everything for a gym with machines), `gear_of`, `with_item`.
+    STORED: a gym's `kit` = [item ids] (Gyms.list keeps it and derives `gear` from it); `settings.gymFresh` = {gym id:
+    [items a workout added]}.
+  - `Gyms.here` with a kit: every need must be in it, else "" (so `fit_lift`, the prep's `_ways`, the plan's extras and
+    "try something new" drop it); `plain_here` too. Without a kit nothing changed (cables and machines only).
+    `Gyms.gear_words` names a set-up gym's first pieces. SwapView filters its lists by the day's gym (`_here`;
+    `open_pick(..., date)` from the prep and the Log tab; line meta `swap_gym`), and so does the Log tab's More sheet.
+  - "Adding up as I go": `App._learn_gym_kit` (in `commit_sessions`): a lift workout at a set-up gym adds what its lifts
+    needed and the kit lacked, a toast says so, they are NEW (`App.gym_fresh`, cleared when the room is looked at).
+    `App.set_gym_kit(id, kit)`.
+  - Screens: `avatar/gym_room.gd` (`GymRoom`): the room 120 x 72 (home: wood floor and a window; a gym: rubber floor,
+    lights and a stripe in its brand's colour, `BRAND`), every piece a sprite of its own at its `SPOTS` place,
+    `draw_order`, `full(gym, kit)`. `ui/screens/gym_room_view.gd` (`GymRoomView.open(gym_id)`, sheet meta
+    `gym_room_sheet`): gym keys (`room_gym`), + Gym (`room_add`), the room at x3 (`gym_room`, pieces `room_item`; a
+    piece put in drops in with a bounce and a burst, one taken out shrinks away; NEW tags `room_new`), the count
+    (`kit_count`), one note of one height ("not set up yet" while a guess, meta `kit_guess`), tiles by group (`kit_tile`
+    = id, `kit_on`, "used ×N" from the workouts there), and the gym's details (`room_details`: GymsView's form). The
+    GYM row's Edit opens it on the day's gym; the Log tab's first page has YOUR GYMS (`GymRoomView.section()`, section
+    `log_gyms`, tiles `gym_tile` with each room small and "N new").
+  - On the user's save the same evening: Home's kit set up from what its workouts showed (dumbbells, barbell, bench,
+    pull-up bar, home cable, bands: no dip bars); their two gyms left "not set up" (everything offered) for them to fix.
+  - Tests: `tests/gym_kit_test.gd`; walkthrough `tests/shots/gymroom.gd` (made-up gyms; year data, also --fingers);
+    gyms walkthrough updated (Edit opens the room). Tests: `tests/gyms_test.gd`; walkthrough `tests/shots/gyms.gd` (made-up gyms; year data, also --fingers).
 - Overnight 2026-11-28/29: helper workflows ran into the 5-hour limit and took the weekly allowance from 51% to 97% while
   building little. Do not start agent fan-outs for this user unless they ask for one in so many words.
 - A `*_local*` file is never in a build (2026-11-28: the owner's one-off book repair, app/fixes_local.gd, had been
@@ -2976,6 +3010,7 @@ godot --headless --path . --script res://tests/optional_test.gd
 godot --headless --path . --script res://tests/photo_pick_test.gd
 godot --headless --path . --script res://tests/stations_test.gd
 godot --headless --path . --script res://tests/gyms_test.gd
+godot --headless --path . --script res://tests/gym_kit_test.gd
 godot --headless --path . --script res://tests/rpg_shell_test.gd
 godot --headless --path . --script res://tests/rpg_stats_test.gd
 godot --headless --path . --script res://tests/rpg_boosts_test.gd
@@ -3057,6 +3092,7 @@ editday (a past day of a lift edited from its page: the doubled-dumbbell hint, E
 newcomer (a first day with no workouts: the Today card's "Start with one workout" and its Log key; `fresh` data, also --fingers),
 stations (a cable or machine lift at different gyms: the Log tab's AT line, + Gym, saved by gym, the lift page by gym; year data, also --fingers),
 gyms (named gyms: the Log tab's GYM row switching a workout's cables, the prep sheet's row, the gyms sheet; year data, also --fingers),
+gymroom (a gym's equipment piece by piece: YOUR GYMS on the Log tab, the room filled tile by tile, no dips at home, a workout adding a piece; year data, also --fingers),
 swap (a lift of today swapped on the Today card: same lift other equipment, same muscle, typed; back; logged and ticked; skipped and put back; the prep sheet's Swap; year data, also --fingers),
 realdoc (the real Google Doc, see below). Demo data: fresh, new, week, year.
 
