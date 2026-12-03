@@ -319,11 +319,19 @@ func build(parent: Control) -> void:
 
 	_labels = _group_labels()
 	_plates = []
-	for i in range(exercises.size()):
+	var i = 0
+	while i < exercises.size():
+		# A superset shown as ROUNDS (2026-12-03): one card, a set of each lift in turn (_rounds_card).
+		var last = _rounds_end(i)
+		if last > i:
+			parent.add_child(_rounds_card(i, last))
+			i = last + 1
+			continue
 		if i > 0 and linked_next(i - 1):
 			parent.add_child(_superset_line(i - 1))
 		# (a card locked in is one green bar, in its place in the list: _closed_bar)
 		parent.add_child(_closed_bar(i) if is_closed(i) else _exercise_card(i))
+		i += 1
 
 	if plan_card != null and not exercises.is_empty():
 		parent.add_child(plan_card)
@@ -613,88 +621,11 @@ func _exercise_card(i: int) -> Card:
 	if label_name == "":
 		label_name = "Exercise %d" % (i + 1)
 	var fill = _band_fill(e) if banded else ""
-	var goal_on = _goal_shown(i)
 	for j in range(e.sets.size()):
-		var s = e.sets[j]
-		var is_goal = goal_on and bool(s.get("goal", false))
-		if bool(s.get("done", false)):
-			# A set locked in (2026-11-28): a slim green line of the same height, read only; a tap unlocks it.
-			var locked = _locked_row(i, j, label_name, is_goal)
-			c.add(locked.row)
-			slots.append(locked.slot)
-			wsteps.append(locked.row)
-			continue
-		var ref_set = _ref_set(lp, j)
-		var row = Kit.hbox(3 if Kit.fingers else 4)
-		# (the set set up for the goal: a gold wash and a star in its badge slot; every key of it works as usual)
-		var row_bg = _set_bg(false, is_goal)
-		row_bg.add_child(row)
-		row.add_child(_tick_key(i, j, label_name))
-		var reps_opts = {"placeholder": "–", "width": 32, "min": 0, "compact": true}
-		if ref_set != null:
-			reps_opts["base"] = int(ref_set.reps)
-		var rs = Kit.stepper(s.reps, 1.0, Callable(), reps_opts)
-		LogWidgets.slim_stepper(rs, "ex%d.s%d.reps" % [i, j]).tooltip_text = "%s reps for set %d" % [label_name, j + 1]
-		rs.changed.connect(_on_set_text.bind(i, j, "reps"))
-		row.add_child(rs)
-		var ws = null
-		if timed:
-			# A hold: how many times, and the seconds each one is held.
-			row.add_child(Kit.vcenter(Kit.label("×", 13, Pal.MUTED)))
-			var h_opts = {"placeholder": "sec", "width": 44, "min": 0, "compact": true, "base": 30}
-			if ref_set != null and int(ref_set.get("holdSec", 0)) > 0:
-				h_opts["base"] = int(ref_set.holdSec)
-			ws = Kit.stepper(str(s.get("hold", "")), 5.0, Callable(), h_opts)
-			LogWidgets.slim_stepper(ws, "ex%d.s%d.hold" % [i, j]).tooltip_text = "%s: seconds held in set %d" % [label_name, j + 1]
-			ws.changed.connect(_on_set_text.bind(i, j, "hold"))
-			row.add_child(ws)
-			row.add_child(Kit.vcenter(Kit.label("s", 11, Pal.MUTED)))
-		elif banded:
-			# A resistance band where the weight would be: lighter / the band /
-			# heavier (BandPicker). A tap changes it in place (_on_band). (No "×"
-			# on a phone: its keys take the room.)
-			if not Kit.fingers:
-				row.add_child(Kit.vcenter(Kit.label("×", 13, Pal.MUTED)))
-			if str(s.get("band", "")).strip_edges() == "":
-				s["band"] = fill
-			var bp = BandPicker.new()
-			bp.setup(str(s.band), "%s set %d" % [label_name, j + 1])
-			bp.set_meta("band_of", "%d:%d" % [i, j])
-			bp.changed.connect(_on_band.bind(i, j))
-			ws = bp
-			row.add_child(bp)
-		elif not e.bodyweight:
-			row.add_child(Kit.vcenter(Kit.label("×", 13, Pal.MUTED)))
-			var w_opts = {"placeholder": wu, "width": 54, "snap": true, "min": 0, "compact": true}
-			if ref_set != null and float(ref_set.weightKg) > 0.0:
-				w_opts["base"] = TTUtil.jsround(Fmt.kg_to_unit(float(ref_set.weightKg), wu) * 100.0) / 100.0
-			ws = Kit.stepper(s.weight, _step_for(e), Callable(), w_opts)
-			LogWidgets.slim_stepper(ws, "ex%d.s%d.weight" % [i, j]).tooltip_text = "%s weight for set %d" % [label_name, j + 1]
-			ws.changed.connect(_on_set_text.bind(i, j, "weight"))
-			row.add_child(ws)
-			# On a phone the keys take the room: the unit is in the chips below.
-			if not Kit.fingers:
-				row.add_child(Kit.vcenter(Kit.label(wu, 11, Pal.MUTED)))
-		else:
-			row.add_child(Kit.vcenter(Kit.label("reps", 11, Pal.MUTED)))
-		var slot = Kit.hbox(3)
-		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		slot.alignment = BoxContainer.ALIGNMENT_BEGIN
-		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		# (in a clipping box that asks for no width: a long badge is cut, it never widens the row and so the
-		# page; a phone's row has little room once its keys are finger-sized)
-		var clipper = Control.new()
-		clipper.clip_contents = true
-		clipper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		clipper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		slot.set_anchors_preset(Control.PRESET_FULL_RECT)
-		slot.offset_left = 2
-		clipper.add_child(slot)
-		row.add_child(clipper)
-		slots.append(slot)
-		wsteps.append(ws if ws != null else rs)
-		row.add_child(LogWidgets.quiet_icon("close", remove_set.bind(i, j), "Remove set %d" % (j + 1), 26))
-		c.add(row_bg)
+		var sr = _set_row(i, j, lp, label_name, fill)
+		c.add(sr.node)
+		slots.append(sr.slot)
+		wsteps.append(sr.ws)
 	_badges.append(slots)
 	_wsteps.append(wsteps)
 
@@ -756,6 +687,90 @@ func _exercise_card(i: int) -> Card:
 	_refresh_exercise(i)
 	_refresh_filed(i)
 	return c
+
+
+## One set's row (2026-12-03, out of _exercise_card, so a superset's rounds card builds the very same rows): the
+## tick key with its number, reps, the weight / band / seconds, the badge slot, the cross; a set locked in is its
+## green line. {"node", "slot" (the badge slot _refresh_exercise fills), "ws" (where a record bursts from)}.
+func _set_row(i: int, j: int, lp, label_name: String, fill: String) -> Dictionary:
+	var e = exercises[i]
+	var s = e.sets[j]
+	var timed = bool(e.get("timed", false))
+	var banded = bool(e.get("band", false)) and not timed
+	var is_goal = _goal_shown(i) and bool(s.get("goal", false))
+	if bool(s.get("done", false)):
+		# A set locked in (2026-11-28): a slim green line of the same height, read only; a tap unlocks it.
+		var locked = _locked_row(i, j, label_name, is_goal)
+		return {"node": locked.row, "slot": locked.slot, "ws": locked.row}
+	var ref_set = _ref_set(lp, j)
+	var row = Kit.hbox(3 if Kit.fingers else 4)
+	# (the set set up for the goal: a gold wash and a star in its badge slot; every key of it works as usual)
+	var row_bg = _set_bg(false, is_goal)
+	row_bg.add_child(row)
+	row.add_child(_tick_key(i, j, label_name))
+	var reps_opts = {"placeholder": "–", "width": 32, "min": 0, "compact": true}
+	if ref_set != null:
+		reps_opts["base"] = int(ref_set.reps)
+	var rs = Kit.stepper(s.reps, 1.0, Callable(), reps_opts)
+	LogWidgets.slim_stepper(rs, "ex%d.s%d.reps" % [i, j]).tooltip_text = "%s reps for set %d" % [label_name, j + 1]
+	rs.changed.connect(_on_set_text.bind(i, j, "reps"))
+	row.add_child(rs)
+	var ws = null
+	if timed:
+		# A hold: how many times, and the seconds each one is held.
+		row.add_child(Kit.vcenter(Kit.label("×", 13, Pal.MUTED)))
+		var h_opts = {"placeholder": "sec", "width": 44, "min": 0, "compact": true, "base": 30}
+		if ref_set != null and int(ref_set.get("holdSec", 0)) > 0:
+			h_opts["base"] = int(ref_set.holdSec)
+		ws = Kit.stepper(str(s.get("hold", "")), 5.0, Callable(), h_opts)
+		LogWidgets.slim_stepper(ws, "ex%d.s%d.hold" % [i, j]).tooltip_text = "%s: seconds held in set %d" % [label_name, j + 1]
+		ws.changed.connect(_on_set_text.bind(i, j, "hold"))
+		row.add_child(ws)
+		row.add_child(Kit.vcenter(Kit.label("s", 11, Pal.MUTED)))
+	elif banded:
+		# A resistance band where the weight would be: lighter / the band /
+		# heavier (BandPicker). A tap changes it in place (_on_band). (No "×"
+		# on a phone: its keys take the room.)
+		if not Kit.fingers:
+			row.add_child(Kit.vcenter(Kit.label("×", 13, Pal.MUTED)))
+		if str(s.get("band", "")).strip_edges() == "":
+			s["band"] = fill
+		var bp = BandPicker.new()
+		bp.setup(str(s.band), "%s set %d" % [label_name, j + 1])
+		bp.set_meta("band_of", "%d:%d" % [i, j])
+		bp.changed.connect(_on_band.bind(i, j))
+		ws = bp
+		row.add_child(bp)
+	elif not e.bodyweight:
+		row.add_child(Kit.vcenter(Kit.label("×", 13, Pal.MUTED)))
+		var w_opts = {"placeholder": wu, "width": 54, "snap": true, "min": 0, "compact": true}
+		if ref_set != null and float(ref_set.weightKg) > 0.0:
+			w_opts["base"] = TTUtil.jsround(Fmt.kg_to_unit(float(ref_set.weightKg), wu) * 100.0) / 100.0
+		ws = Kit.stepper(s.weight, _step_for(e), Callable(), w_opts)
+		LogWidgets.slim_stepper(ws, "ex%d.s%d.weight" % [i, j]).tooltip_text = "%s weight for set %d" % [label_name, j + 1]
+		ws.changed.connect(_on_set_text.bind(i, j, "weight"))
+		row.add_child(ws)
+		# On a phone the keys take the room: the unit is in the chips below.
+		if not Kit.fingers:
+			row.add_child(Kit.vcenter(Kit.label(wu, 11, Pal.MUTED)))
+	else:
+		row.add_child(Kit.vcenter(Kit.label("reps", 11, Pal.MUTED)))
+	var slot = Kit.hbox(3)
+	slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slot.alignment = BoxContainer.ALIGNMENT_BEGIN
+	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# (in a clipping box that asks for no width: a long badge is cut, it never widens the row and so the
+	# page; a phone's row has little room once its keys are finger-sized)
+	var clipper = Control.new()
+	clipper.clip_contents = true
+	clipper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clipper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slot.set_anchors_preset(Control.PRESET_FULL_RECT)
+	slot.offset_left = 2
+	clipper.add_child(slot)
+	row.add_child(clipper)
+	row.add_child(LogWidgets.quiet_icon("close", remove_set.bind(i, j), "Remove set %d" % (j + 1), 26))
+	return {"node": row_bg, "slot": slot, "ws": ws if ws != null else rs}
 
 
 ## What a name typed here will be saved as when the workout is finished:
@@ -1755,10 +1770,11 @@ func toggle_set_done(i: int, j: int) -> void:
 	_changed(true)
 
 
-## In a superset: "Next: Lateral Raise, set 2", the next lift of the pair with a set still to do.
+## In a superset: "Next: Lateral Raise, set 2", the next lift of the pair with a set still to do. Not when the
+## superset is shown as rounds: the next set is the next row there (2026-12-03).
 func _superset_next(i: int) -> String:
 	var g = exercises[i].get("ss")
-	if g == null:
+	if g == null or _in_rounds(i):
 		return ""
 	var n = exercises.size()
 	for step in range(1, n):
@@ -1952,6 +1968,290 @@ func _tidy_groups() -> void:
 			exercises[i].erase("ss")
 
 
+# ---------------------------------------------------------------------------
+# A superset as rounds (2026-12-03, the user: "Too much scrolling when doing a superset, any way to make that a bit
+# cleaner and easier during logging"). Two lifts done in turn were two full cards, one under the other: a set of the
+# first, scroll down, a set of the second, scroll up. Now a superset is ONE card: a short line per lift (its tag, its
+# name, last time and the aim, its volume note, More) and then ROUND 1, ROUND 2...: in each, the set of every lift of
+# that round, one under the other, so the next set to tick is always the next row. "+ Round" adds a set to every
+# lift, "Lock in" locks the whole superset. "Cards" shows the lifts as their full cards again (the mode keys, L+R,
+# PT, the TRY keys, up and down); the line between those cards has "Rounds" to come back. Kept in the draft as the
+# exercise's "cards"; never saved with the workout.
+# ---------------------------------------------------------------------------
+
+## Where a superset that starts at `i` ends when it is shown as rounds, else `i` (not a superset's first lift, a lift
+## of it locked in, one with no name yet, or the player asked for its cards).
+func _rounds_end(i: int) -> int:
+	if i < 0 or i >= exercises.size() or (i > 0 and linked_next(i - 1)) or not linked_next(i):
+		return i
+	var last = i
+	while linked_next(last):
+		last += 1
+	for k in range(i, last + 1):
+		var e = exercises[k]
+		if bool(e.get("closed", false)) or bool(e.get("cards", false)) or str(e.name).strip_edges() == "":
+			return i
+	return last
+
+
+## The letter of the superset an exercise is in ("A"), from its tag ("A1").
+func _group_letter(i: int) -> String:
+	var g = str(_labels[i]) if i < _labels.size() else ""
+	return g.substr(0, 1)
+
+
+## Is exercise `i` shown in a superset's rounds card?
+func _in_rounds(i: int) -> bool:
+	if i < 0 or i >= exercises.size() or exercises[i].get("ss") == null:
+		return false
+	var first = i
+	while first > 0 and linked_next(first - 1):
+		first -= 1
+	return _rounds_end(first) >= i and _rounds_end(first) > first
+
+
+## Show a superset's lifts as their full cards (`cards` true) or as rounds again.
+func set_cards_view(i: int, cards: bool) -> void:
+	if i < 0 or i >= exercises.size():
+		return
+	var first = i
+	while first > 0 and linked_next(first - 1):
+		first -= 1
+	var k = first
+	while k < exercises.size():
+		if cards:
+			exercises[k]["cards"] = true
+		else:
+			exercises[k].erase("cards")
+		if not linked_next(k):
+			break
+		k += 1
+	Sfx.tap()
+	_changed(true)
+
+
+## One more round: a set more for every lift of the superset (a copy of its last one, not ticked).
+func add_round(first: int, last: int) -> void:
+	for i in range(first, last + 1):
+		var sets = exercises[i].sets
+		var copy = sets[sets.size() - 1].duplicate() if not sets.is_empty() else {"reps": "", "weight": ""}
+		copy.erase("goal")
+		copy.erase("done")
+		sets.append(copy)
+		_touched(i)
+	Sfx.pop()
+	Sfx.buzz(1)
+	_changed(true)
+
+
+## Lock the whole superset in: every set with reps of every lift, and each lift folds into its bar.
+func lock_group(first: int, last: int) -> void:
+	var any = false
+	for i in range(first, last + 1):
+		var e = exercises[i]
+		var had = false
+		for s in e.sets:
+			if LogWidgets.num(s.reps) > 0.0:
+				s["done"] = true
+				had = true
+		if had:
+			e["closed"] = true
+			_touched(i)
+			_bar_cheer[_lock_anchor(i)] = true
+			any = true
+	if not any:
+		Sfx.error()
+		App.toast("Put in the reps of a set first, then lock it in", "info", "lock")
+		return
+	if started <= 0.0:
+		started = Time.get_unix_time_from_system()
+	Sfx.achievement()
+	Sfx.buzz(2)
+	if closed_count() == exercises.size():
+		App.toast("Every exercise locked in. Finish the session when you are ready.", "good", "check")
+	_changed(true)
+
+
+## The superset's card: its plate on the top edge ("SUPERSET A"), a line per lift, the rounds, "+ Round" and
+## "Lock in". Every list kept per exercise gets each lift's place in order, so _refresh_exercise works as for a card.
+func _rounds_card(first: int, last: int) -> Card:
+	var letter = _group_letter(first)
+	var c = Kit.card(4, Callable(), 10)
+	c.set_meta("superset_card", letter)
+	c.set_meta("superset_of", "%d:%d" % [first, last])
+	c.section_look(Pal.SECOND)
+	var p = PanelContainer.new()
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_theme_stylebox_override("panel", Kit.sign_box(Pal.SECOND))
+	var ph = Kit.hbox(6)
+	ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ph.add_child(Kit.vcenter(Icons.rect("repeat", 16, Pal.CREAM)))
+	ph.add_child(Kit.vcenter(PixelFont.rect("SUPERSET " + letter, 2, Pal.CREAM)))
+	p.add_child(ph)
+	var sign_row = SignRow.new()
+	sign_row.add_child(p)
+	c.with_head(sign_row, 10, 4)
+
+	var members = range(first, last + 1)
+	var rounds = 0
+	for i in members:
+		rounds = maxi(rounds, exercises[i].sets.size())
+	# The head: how it works in words, and the key to the full cards.
+	var head = Kit.hbox(6)
+	var said = Kit.clip("One set of each, in turn · %d round%s" % [rounds, "" if rounds == 1 else "s"], 12, Pal.MUTED, true)
+	said.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	said.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	said.set_meta("superset_words", rounds)
+	head.add_child(said)
+	var ck = LogWidgets.mini_chip("Cards", false, set_cards_view.bind(first, true), Pal.SECOND, 8)
+	ck.tooltip_text = "Superset %s as full cards (modes, L+R, PT, records to try, order)" % letter
+	ck.set_meta("superset_view", "cards")
+	head.add_child(Kit.vcenter(ck))
+	c.add(head)
+
+	# A line per lift: its tag, its name and variation, last time and the aim, its volume note, More.
+	var deltas = {}
+	for i in members:
+		var e = exercises[i]
+		var nm = str(e.name).strip_edges()
+		_built_names.append(nm)
+		var key = Xp.normalize_exercise(nm)
+		var lp = _last.get(key)
+		var row = Kit.row(Callable(), Pal.SECOND, null, 8, 2)
+		row.set_meta("superset_member", i)
+		var top = Kit.hbox(6)
+		var gt = Kit.tag(str(_labels[i]), Pal.SECOND, true, 11)
+		gt.set_meta("superset_tag", str(_labels[i]))
+		top.add_child(Kit.vcenter(gt))
+		var sq = Kit.squeeze(6)
+		sq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var sp = LiftNames.split(nm)
+		var mv = Kit.soft_name(str(sp.move), 14, Pal.TEXT, true, 200.0)
+		mv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sq.add_child(mv)
+		if str(sp.variation) != "":
+			sq.add_child(SessionView.variation_tag(str(sp.variation), 10, true))
+		top.add_child(sq)
+		var eff = str(e.get("effort", ""))
+		if eff != "":
+			var et = Kit.tag(LogLiftMenu.effort_word(eff).to_upper(), LogLiftMenu.effort_color(eff), true, 10)
+			et.set_meta("effort_tag", eff)
+			top.add_child(Kit.vcenter(et))
+		var delta = Kit.vbox(0)
+		delta.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(delta)
+		deltas[i] = delta
+		var more = LogWidgets.mini_chip("More", false, LogLiftMenu.open.bind(self, i), Pal.LIFT, 8)
+		more.tooltip_text = "More for %s: swap, superset, note, how hard" % nm
+		more.set_meta("more_key", i)
+		top.add_child(Kit.vcenter(more))
+		row.add(top)
+		var bits = []
+		if lp != null:
+			bits.append("Last " + LiftHistory.describe_sets(lp.sets, _fmt_w))
+		var aim = _aim_of(i)
+		if aim != null:
+			bits.append("Aim " + str(aim.words))
+		if not bits.is_empty():
+			var bl = Kit.clip(" · ".join(PackedStringArray(bits)), 11, Pal.MUTED)
+			bl.set_meta("superset_ref", i)
+			row.add(bl)
+		if _goal_shown(i):
+			var g = _goal_of(i)
+			var gl = Kit.clip("Goal: %s" % str(g.get("words", "")), 11, Pal.ACCENT, true)
+			gl.set_meta("superset_goal", i)
+			row.add(gl)
+		var note = App.lift_note(nm)
+		if note != "":
+			var nb = Kit.link("Note: " + note, LogLiftMenu.open.bind(self, i), 11, Pal.ACCENT2)
+			nb.clip_text = true
+			nb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			nb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			nb.set_meta("lift_note", note)
+			nb.tooltip_text = "Your note for %s (tap to change it)" % nm
+			row.add(nb)
+		c.add(row)
+
+	# The rounds: the set of every lift in turn.
+	var slots = {}
+	var steps = {}
+	for i in members:
+		slots[i] = []
+		steps[i] = []
+	for r in range(rounds):
+		var done = true
+		for i in members:
+			if r < exercises[i].sets.size() and not bool(exercises[i].sets[r].get("done", false)):
+				done = false
+		var rh = Kit.hbox(6)
+		rh.set_meta("superset_round", r)
+		var rl = Kit.label("ROUND %d" % (r + 1), 11, Pal.GOOD_DARK if done else Pal.MUTED, true)
+		rl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rh.add_child(rl)
+		if done:
+			rh.add_child(Kit.vcenter(Kit.tick_box(true, 14)))
+		c.add(Kit.pad(rh, 4, 4, 0, 0))
+		for i in members:
+			var e = exercises[i]
+			if r >= e.sets.size():
+				continue
+			var label_name = str(e.name).strip_edges()
+			var banded = bool(e.get("band", false)) and not bool(e.get("timed", false))
+			var sr = _set_row(i, r, _last.get(Xp.normalize_exercise(label_name)), label_name, _band_fill(e) if banded else "")
+			var line = Kit.hbox(4)
+			line.set_meta("round_row", "%d:%d" % [i, r])
+			var tg = Kit.tag(str(_labels[i]), Pal.SECOND, true, 10)
+			tg.custom_minimum_size.x = 26
+			line.add_child(Kit.vcenter(tg))
+			sr.node.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			line.add_child(sr.node)
+			c.add(line)
+			slots[i].append(sr.slot)
+			steps[i].append(sr.ws)
+
+	# + Round and Lock in (the whole superset). Their words never change: the screen finds them again after a rebuild.
+	var acts = Kit.hbox(6)
+	var addr = Kit.button("+ Round", "good", add_round.bind(first, last), "md")
+	addr.tooltip_text = "Superset %s: one more set of each lift" % letter
+	addr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	addr.set_meta("superset_add_round", letter)
+	acts.add_child(addr)
+	c.add(Kit.pad(acts, 0, 4, 0, 0))
+	if editing_id == null:
+		var all = true
+		var any = false
+		for i in members:
+			all = all and all_ticked(i)
+			any = any or exercises[i].sets.any(func(x): return bool(x.get("done", false)))
+		var lk = Kit.button("Lock in", "good" if all else "secondary", lock_group.bind(first, last), "md", "lock")
+		lk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lk.disabled = not any
+		lk.tooltip_text = "Lock in superset %s: every set with reps, and fold its cards" % letter
+		lk.set_meta("superset_lock", letter)
+		lk.set_meta("lock_ready", all)
+		# (the last lift's bar takes the key's place, so it is under the finger after the fold)
+		lk.set_meta("anchor_id", _lock_anchor(last))
+		if all:
+			Fx.shine(lk, 2.4, 0.2, 0.5)
+		c.add(Kit.pad(lk, 0, 2, 0, 0))
+
+	# Every list kept per exercise: each lift's place, in order.
+	for i in members:
+		_cards.append(null)
+		_titled.append(true)
+		_filed.append(null)
+		_try.append(null)
+		_goal_slots.append(null)
+		_badges.append(slots[i])
+		_wsteps.append(steps[i])
+		_deltas.append(deltas[i])
+		_plates.append(null)
+	for i in members:
+		_refresh_exercise(i)
+	return c
+
+
 ## The line between two linked cards: a blue tag in the middle and two blue rails that run from the card
 ## above into the card below. (2026-11-27 review: 10 px blue words straight on the dark planks, hard to
 ## read, and nothing joined the two cards)
@@ -1973,7 +2273,30 @@ func _superset_line(i: int) -> Control:
 	h.add_child(Kit.vcenter(Icons.rect("repeat", 16, Pal.CREAM)))
 	h.add_child(Kit.vcenter(Kit.tag_words("SUPERSET · ONE SET EACH IN TURN", 12, Pal.SECOND)))
 	tag.add_child(h)
-	rail.add_child(tag)
+	# (2026-12-03) Back to the rounds card, when every lift of it can be shown there.
+	var first = i
+	while first > 0 and linked_next(first - 1):
+		first -= 1
+	var could = bool(exercises[i].get("cards", false))
+	var k = first
+	while could and k < exercises.size():
+		var ek = exercises[k]
+		if bool(ek.get("closed", false)) or str(ek.name).strip_edges() == "":
+			could = false
+		if not linked_next(k):
+			break
+		k += 1
+	if could:
+		var row = Kit.hbox(6)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(tag)
+		var rk = LogWidgets.mini_chip("Rounds", false, set_cards_view.bind(i, false), Pal.SECOND, 8)
+		rk.tooltip_text = "Superset %s as rounds: a set of each lift in turn, in one card" % _group_letter(i)
+		rk.set_meta("superset_view", "rounds")
+		row.add_child(Kit.vcenter(rk))
+		rail.add_child(row)
+	else:
+		rail.add_child(tag)
 	return rail
 
 

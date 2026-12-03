@@ -129,7 +129,7 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	await _tap(link)
 	await ShotHelper.wait(tree, 0.5)
 	ed = _ed()
-	check(ed.group_label(0) == "A1" and ed.group_label(1) == "A2" and _one("superset_line") != null and _one("superset_tag", "A1") != null, "two lifts linked: A1 and A2 with the superset line between them")
+	check(ed.group_label(0) == "A1" and ed.group_label(1) == "A2" and _one("superset_card", "A") != null and _one("superset_tag", "A1") != null, "two lifts linked: A1 and A2, shown as one superset card of rounds")
 	# a tick of A1's next set says A2 is next
 	await _tap(_one("set_tick", "0:1"))
 	await ShotHelper.snap(tree, "logplus_3_superset")

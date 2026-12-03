@@ -1656,6 +1656,31 @@ is the Windows handoff.
   the whole pose kept (fronts about 1.2x, sides 1.7x, backs 1.3-1.5x); the relaxed reference's two points put back under
   the id it got when the user picked it again on the phone. The user's Jan 2025 back photo was not on the phone (the
   earlier photos file holds it; Restore -> Add photos). Walkthrough photoref checks every frame of a framed photo.
+- A SUPERSET IS LOGGED AS ROUNDS (2026-12-03, the user: "Too much scrolling when doing a superset, any way to make that
+  a bit cleaner and easier during logging"). Two linked lifts were two full cards: a set of the first, scroll down about
+  490 px, a set of the second, scroll back. `LogLiftEditor._rounds_card(first, last)` (built by `build` when
+  `_rounds_end(i)` > i: the first lift of a superset, none of its lifts locked in, none without a name, none with
+  `cards`): ONE card, plate "SUPERSET A" (meta `superset_card` = the letter, `superset_of`), "One set of each, in turn
+  · N rounds" and a "Cards" key (meta `superset_view` = cards); a slip per lift (meta `superset_member`: its tag, name and
+  variation, HOW HARD, its volume note (the `_deltas` slot), More; "Last ... · Aim ..." meta `superset_ref`; its goal
+  meta `superset_goal`; its note `lift_note`); then ROUND 1, 2... (meta `superset_round`, a tick once every set of it is
+  done) with every lift's set of that round, one under the other (meta `round_row` = "i:j", the lift's tag then the SAME
+  row a card has: `_set_row(i, j, lp, label_name, fill)`, taken out of `_exercise_card`); "+ Round" (meta
+  `superset_add_round`, `add_round`: a set more of each, a copy of its last) and "Lock in" (meta `superset_lock`,
+  `lock_group`: every lift's sets with reps, each folds into its bar; its anchor is the last lift's bar). Every list kept
+  per exercise (`_badges`, `_wsteps`, `_deltas`, `_cards`...) still gets each lift's place in order, so
+  `_refresh_exercise` works as for a card. "Cards" (`set_cards_view`, draft field `cards`, kept by the draft, never
+  saved) shows the full cards (mode keys, L+R, PT, TRY keys, up / down), and the superset line between them has a
+  "Rounds" key (meta `superset_view` = rounds). No "Next: ..." toast in the rounds card (`_in_rounds`: the next set is the
+  next row). A lift of it locked in by its own card shows the cards as before. Measured: A2's first set 34 px under A1's
+  (it was 490). Walkthrough `tests/shots/rounds.gd` (year data, also --fingers); logplus now expects the rounds card.
+- A tap on a number box REPLACES its number (2026-12-03, the user: "when you click in a box to change weight or reps,
+  have it automatically replace what's in the box instead of adding to it"). On the PC every `Kit.input` already had
+  `select_all_on_focus`; on the phone the typing bar (`web/tt.js` ttKb) put the cursor at the end. Now `kb.want` sets
+  `kb.pick` for a NUMBER box tapped anew (not a box rebuilt under the typing, not a second tap on the same box) and the
+  touchend that focuses the field selects all of it. Text boxes (a name, a note) keep the cursor at the end. Tried in
+  the phone build at phone size with made-up taps: reps "8" and weight "132.28" opened selected, typing replaced them, a
+  second tap kept what was typed. Not tried on an iPhone (Safari's selection).
 - Overnight 2026-11-28/29: helper workflows ran into the 5-hour limit and took the weekly allowance from 51% to 97% while
   building little. Do not start agent fan-outs for this user unless they ask for one in so many words.
 - A `*_local*` file is never in a build (2026-11-28: the owner's one-off book repair, app/fixes_local.gd, had been
@@ -3206,6 +3231,7 @@ stations (a cable or machine lift at different gyms: the Log tab's AT line, + Gy
 gyms (named gyms: the Log tab's GYM row switching a workout's cables, the prep sheet's row, the gyms sheet; year data, also --fingers),
 gymroom (a gym's equipment piece by piece: YOUR GYMS on the Log tab, the room filled tile by tile, no dips at home, a workout adding a piece; year data, also --fingers),
 gymplus (the Today card's GYM row, a gym's heaviest dumbbells capping the aim, the library's AT keys, a swap remembered, a first time at another gym's cable guessed, LAST WEEK; year data, also --fingers),
+rounds (a superset logged as rounds: one card, a set of each lift in turn, + Round under the finger, Cards and back, Lock in; year data, also --fingers),
 photoref (progress photos against a reference day: Days sheet, archive, THEN on the reference, the two-tap line-up, the check-in's reference tile and the ghost camera's options; year data, also --fingers),
 swap (a lift of today swapped on the Today card: same lift other equipment, same muscle, typed; back; logged and ticked; skipped and put back; the prep sheet's Swap; year data, also --fingers),
 realdoc (the real Google Doc, see below). Demo data: fresh, new, week, year.

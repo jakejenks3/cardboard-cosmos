@@ -198,7 +198,11 @@
   // it in (onSubmit), and the phone's own way of putting its keyboard away ends the
   // typing too (onClose). A tap anywhere else in the game ends it from the game's side
   // (release).
-  const kb = { active: false, fresh: false, onChange: null, onSubmit: null, onClose: null };
+  // pick: the field's text is selected when it opens, so what is typed replaces it (a number box: a weight, reps;
+  // 2026-12-03, the user: "when you click in a box to change weight or reps, have it automatically replace what's in
+  // the box instead of adding to it"). Set by want() for a number box tapped anew, never for a box rebuilt under the
+  // typing or a second tap on the same box (the player may be fixing one digit).
+  const kb = { active: false, fresh: false, pick: false, onChange: null, onSubmit: null, onClose: null };
   window.ttKb = kb;
   let bar = null, input = null, done = null;
 
@@ -257,6 +261,7 @@
     if (input.inputMode !== mode) input.inputMode = mode;
     kb.active = true;
     if (!keep) kb.fresh = true;
+    kb.pick = !keep && kind === 'number';
     bar.classList.add('on');
   };
 
@@ -269,6 +274,7 @@
     const was = kb.active;
     kb.active = false;
     kb.fresh = false;
+    kb.pick = false;
     bar.classList.remove('on');
     if (document.activeElement === input) input.blur();
     // An iPhone can leave the page pushed up after its keyboard has gone.
@@ -303,10 +309,13 @@
     // A finger that moved was scrolling, not asking to type.
     const t = e.changedTouches && e.changedTouches[0];
     if (t && downAt && Math.hypot(t.clientX - downAt[0], t.clientY - downAt[1]) > 10) return;
-    if (document.activeElement !== input) {
-      input.focus();
-      try { input.setSelectionRange(input.value.length, input.value.length); } catch (err) { /* number fields */ }
-    }
+    const had = document.activeElement === input;
+    if (!had) input.focus();
+    try {
+      if (kb.pick) input.setSelectionRange(0, input.value.length);
+      else if (!had) input.setSelectionRange(input.value.length, input.value.length);
+    } catch (err) { /* number fields */ }
+    kb.pick = false;
   }, false);
 
   // --- files ------------------------------------------------------------------------

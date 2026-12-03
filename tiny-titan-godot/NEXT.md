@@ -55,6 +55,9 @@ sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish
   check-in on 2025-01-01 (front, back, relaxed). Waiting: the user adding the photos file on the phone (Restore ->
   Add photos).
 - [x] 2026-12-02: two old body scans were added as check-ins and taken out again on the user's word (pictures only).
+- [x] 2026-12-03: a superset is logged as ROUNDS: one card, each round the set of every lift in turn, + Round, Lock in
+  for the whole superset; "Cards" for the full cards. Not tried on the iPhone.
+- [x] 2026-12-03: tapping a weight or reps box on the phone selects its number, so typing replaces it.
 - [x] 2026-12-02: every progress photo framed to the body (the stored line-up transform; pictures unchanged; tap shows
   all). Waiting: the Jan 2025 back photo still to be added on the phone (Restore -> Add photos from the earlier file).
 

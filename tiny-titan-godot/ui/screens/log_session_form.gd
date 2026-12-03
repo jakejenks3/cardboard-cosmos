@@ -192,6 +192,9 @@ func _take_draft() -> void:
 				one["effort"] = str(e.effort)
 			if e.get("ss") != null:
 				one["ss"] = int(e.ss)
+			# (a superset shown as its full cards, not as rounds: LogLiftEditor._rounds_card)
+			if bool(e.get("cards", false)):
+				one["cards"] = true
 			lift.exercises.append(one)
 	for c in cl:
 		if c is Dictionary and c.has("grade") and c.has("count"):
