@@ -51,6 +51,9 @@ sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish
   compare), every line-up undone (raw photos). The phone app's check-in opens a ghost camera: the Nov 15 photo faint over
   the live camera with two green rings on the body points, a timer, flip, Library. The line-up can be done by two taps
   per photo. Waiting: how the camera behaves on the real iPhone (permission, back camera in a mirror).
+- [x] 2026-12-02: a fourth photo kind, Relaxed (not posed; no XP of its own), and the user's three old pictures as a
+  check-in on 2025-01-01 (front, back, relaxed). Waiting: the user adding the photos file on the phone (Restore ->
+  Add photos).
 
 ## Ideas the user has seen and not yet picked (for giving the app to other people)
 First run that asks what they do and their focus (today it defaults to the owner's "upper body first"); a warning

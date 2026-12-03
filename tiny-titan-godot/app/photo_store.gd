@@ -299,7 +299,7 @@ static func owner_of(photo_id) -> Dictionary:
 	if photo_id == null:
 		return {}
 	for e in App.body():
-		for a in TT.PHOTO_ANGLES:
+		for a in TT.PHOTO_KINDS:
 			if PhotoPick.photo_of(e, a) == str(photo_id):
 				return {"entry": e, "angle": a}
 	return {}

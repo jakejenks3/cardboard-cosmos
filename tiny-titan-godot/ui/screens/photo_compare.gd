@@ -47,7 +47,7 @@ static func section(entries: Array, wu: String, rebuild: Callable) -> Control:
 	PhotoStore.prune_once()
 	var card = Kit.section("photos", "THEN & NOW", "camera", Pal.GOOD, null, Callable(), 10, 10)
 	var angles = Kit.hbox(6)
-	for a in TT.PHOTO_ANGLES:
+	for a in TT.PHOTO_KINDS:
 		var ch = Kit.chip(TT.PHOTO_ANGLE_NAMES[a], a == angle, _set_angle.bind(a, rebuild), Pal.ACCENT2)
 		ch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		angles.add_child(ch)
@@ -165,7 +165,7 @@ static func _fill_manage(sh, rebuild: Callable) -> void:
 	var gone = PhotoPick.archived(sts)
 	var days = PhotoPick.sorted(App.body()).filter(func(e): return PhotoPick.count(e) > 0)
 	var ref_ids = []
-	for a in TT.PHOTO_ANGLES:
+	for a in TT.PHOTO_KINDS:
 		var r = PhotoPick.ref_entry(App.body(), a, sts)
 		if not r.is_empty():
 			ref_ids.append(str(r.id))
@@ -179,7 +179,7 @@ static func _fill_manage(sh, rebuild: Callable) -> void:
 		r.set_meta("photo_day", eid)
 		var top = Kit.hbox(6)
 		var minis = Kit.hbox(3)
-		for a in TT.PHOTO_ANGLES:
+		for a in TT.PHOTO_KINDS:
 			var pid = PhotoPick.photo_of(e, a)
 			var pf = PhotoFrame.make(pid, Callable(), PhotoStore.ROW_SIDE)
 			pf.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

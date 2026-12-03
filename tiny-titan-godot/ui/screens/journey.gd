@@ -317,6 +317,14 @@ func _then_now() -> void:
 	if s.chronicle.is_empty():
 		return
 	var start = s.chronicle[0].date
+	# (2026-12-02) Day 1 is the first workout: a progress photo from before the game, added later as an old
+	# check-in, starts the story but not the training.
+	var first = ""
+	for x in App.sessions():
+		if first == "" or str(x.date) < first:
+			first = str(x.date)
+	if first != "" and first > str(start):
+		start = first
 	var days = Dates.days_between(start, App.today)
 	var profile = App.profile()
 	# (2026-11-27, the Workshop look: a window under a sign, the day count gold in a dark cap, the

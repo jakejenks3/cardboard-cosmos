@@ -1622,6 +1622,26 @@ is the Windows handoff.
     the Nov 15 photos' points from the landmarks measured before.
   - Tests: photo_pick_test (reference, archive, points, apply / unapply / from_points); walkthrough
     `tests/shots/photoref.gd` (made-up photos with marks; year data, also --fingers).
+- A RELAXED PHOTO, and old photos added later (2026-12-02, the user, with three old pictures: "add these pictures to a
+  date back at 1/1/25... 1 as front pose like normal and the back pose, and add a 3rd option for one that isn't posed,
+  just static").
+  - `TT.PHOTO_KINDS` = front, side, back, relaxed: what the SCREENS show and store (the check-in's four tiles,
+    `LogBodyForm.ANGLE_HINT` shortened to fit four across: "Facing you", "Not posed"; THEN & NOW's chips; the Photo days
+    sheet; Journey -> Body's check-in rows; `PhotoPick.count`; `PhotoStore.owner_of`; `POINT_WORDS.relaxed` = eyes /
+    belly button). `TT.PHOTO_ANGLES` stays front, side, back: what the RULES know (Derive pays a photo of each once a week,
+    counts a full set, photo milestones), so a relaxed photo pays no XP of its own and parity is untouched. The phone
+    note's pictures still fill front / side / back.
+  - THE REPLAY GOES BY `createdAt`, not by date: a check-in added today but dated long ago is replayed as today's step
+    (its photo-span trophies were not earned). An old check-in put in by hand is given `createdAt` = noon of its own
+    day, so it is replayed there: it is then the first step of the log and the Story begins with it. Journey's THEN &
+    NOW "Day 1" is the first WORKOUT when there is one (`JourneyScreen._then_now`), so an old photo does not make the
+    hero's journey two years long.
+  - On the user's save the same day: a check-in on 2025-01-01 with their front pose, back pose and a relaxed front
+    (trimmed of a screenshot's black bands, 960 x 1280), the relaxed photo's two points measured (it is the relaxed
+    reference); sent through the note's script (backup "2026-12-02 before Jan 2025 photos"). The phone gets the photos
+    from a backup file holding only those three (its log a minute older than the phone's, so Settings -> Restore offers
+    "Add photos" and keeps the log). It earned One Month On, Three Months On, A Year in Frames and Photo Album.
+  - Walkthrough photoref (the Relaxed tile, no XP for it, an old check-in not moving Day 1, the chip).
 - Overnight 2026-11-28/29: helper workflows ran into the 5-hour limit and took the weekly allowance from 51% to 97% while
   building little. Do not start agent fan-outs for this user unless they ask for one in so many words.
 - A `*_local*` file is never in a build (2026-11-28: the owner's one-off book repair, app/fixes_local.gd, had been

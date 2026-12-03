@@ -120,7 +120,7 @@ static func _photo(e: Dictionary, a: String):
 
 static func _photo_count(e: Dictionary) -> int:
 	var n = 0
-	for a in TT.PHOTO_ANGLES:
+	for a in TT.PHOTO_KINDS:
 		if _photo(e, a) != null:
 			n += 1
 	return n
@@ -146,7 +146,7 @@ static func _entry_row(e: Dictionary, xp: int, wu: String) -> Control:
 	if TTUtil.truthy(e.get("note")):
 		card.tooltip_text = Icons.strip_emoji(e.note)
 	row.add_child(main)
-	for a in TT.PHOTO_ANGLES:
+	for a in TT.PHOTO_KINDS:
 		var pid = _photo(e, a)
 		if pid == null:
 			continue

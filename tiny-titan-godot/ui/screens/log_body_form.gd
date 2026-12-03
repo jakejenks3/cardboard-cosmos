@@ -1,13 +1,14 @@
 class_name LogBodyForm
 extends RefCounted
 ## Body check-in form (new or editing): weight stepper that starts from your
-## last weigh-in, body fat, front / side / back photos, note, date.
+## last weigh-in, body fat, front / side / back photos and a relaxed one (not posed), note, date.
 ##
 ## Photos are copied into the game as soon as they are picked
 ## (App.import_photo); files nobody refers to are pruned by App on the next
 ## body update / delete.
 
-const ANGLE_HINT = {"front": "Facing the camera", "side": "Turned 90°", "back": "Facing away"}
+## (four tiles to a row since the relaxed photo, 2026-12-02: short words)
+const ANGLE_HINT = {"front": "Facing you", "side": "Turned 90°", "back": "Facing away", "relaxed": "Not posed"}
 
 var screen = null  # LogScreen
 var editing = null
@@ -44,7 +45,7 @@ func _init(owner_screen, entry = null) -> void:
 		note = str(TTUtil.get_or(entry, "note", ""))
 		var ph = entry.get("photos")
 		if ph is Dictionary:
-			for a in TT.PHOTO_ANGLES:
+			for a in TT.PHOTO_KINDS:
 				if ph.get(a) != null and str(ph[a]) != "":
 					photos[a] = str(ph[a])
 
@@ -155,14 +156,14 @@ func build(parent: Control) -> void:
 
 	# The photos and the note in one window under a sign (2026-11-27 review: the note was a dark box on the
 	# dark planks, its edge lost; the photo tiles sat loose on the wood).
-	var shown = Kit.label("%d/3" % photos.size(), 12, Pal.TEXT, true)
+	var shown = Kit.label("%d/%d" % [photos.size(), TT.PHOTO_KINDS.size()], 12, Pal.TEXT, true)
 	var pics = Kit.section("body_photos", "PROGRESS PHOTOS", "camera", Pal.SECOND, shown, Callable(), 8, 10)
 	# (said in words: a phone shows no tooltips; 2026-11-29)
 	var tips = Kit.para("Same spot, same light, same time of day, so the photos can be compared. They stay on this device.", 12, Pal.MUTED)
 	tips.set_meta("photo_tips", true)
 	pics.add(tips)
-	var slots = Kit.hbox(8)
-	for a in TT.PHOTO_ANGLES:
+	var slots = Kit.hbox(6)
+	for a in TT.PHOTO_KINDS:
 		slots.add_child(_photo_slot(a))
 	pics.add(slots)
 	pics.add(LogWidgets.text_area(note, "Note: how are you feeling?", "note", func(t): note = t, 2))
@@ -248,8 +249,11 @@ func _photo_slot(angle: String) -> Control:
 			mini.custom_minimum_size = Vector2(27, 36)
 			mini.keep_ratio = false
 			ref.add_child(mini)
-			var lw = Kit.clip("%s: %s" % ["match" if bool(last.get("ref", false)) else "last", Dates.format_date(str(last.date), {"month": "short", "day": "numeric"})], 11, Pal.MUTED)
+			# (two short lines: with four tiles to a row "match: Nov 15" on one line was cut off, 2026-12-02)
+			var lw = Kit.vbox(0)
 			lw.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			lw.add_child(Kit.clip("match" if bool(last.get("ref", false)) else "last", 10, Pal.MUTED))
+			lw.add_child(Kit.clip(Dates.format_date(str(last.date), {"month": "short", "day": "numeric"}), 11, Pal.MUTED, true))
 			ref.add_child(Kit.vcenter(lw))
 			v.add_child(ref)
 	return v
@@ -281,7 +285,7 @@ func refresh() -> void:
 		if body_fat() != null:
 			probe["bodyFatPct"] = body_fat()
 		var xp = int(Derive.body_entry_reward(flags, probe).xp)
-		var tip = "Weekly check-in bonus: weight 60 · body fat 20 · 15 per photo, each paid once per week."
+		var tip = "Weekly check-in bonus: weight 60 · body fat 20 · 15 per front, side and back photo, each paid once per week."
 		if weight_kg() == null and body_fat() == null and photos.is_empty():
 			# Nothing entered yet: show what this week's check-in can still pay.
 			var full = {"weightKg": 80.0, "bodyFatPct": 20.0, "photos": {"front": "x", "side": "x", "back": "x"}}

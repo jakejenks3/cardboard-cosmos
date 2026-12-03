@@ -59,7 +59,7 @@ static func photo_of(e, angle: String):
 ## How many photos a check-in has.
 static func count(e) -> int:
 	var n = 0
-	for a in TT.PHOTO_ANGLES:
+	for a in TT.PHOTO_KINDS:
 		if photo_of(e, a) != null:
 			n += 1
 	return n
@@ -454,6 +454,7 @@ const POINT_WORDS = {
 	"front": [["between your eyes", "eyes"], ["your belly button", "belly button"]],
 	"side": [["the back of your shoulder", "shoulder"], ["the front of your waistband", "waistband"]],
 	"back": [["the back of your neck, at the hairline", "neck"], ["the middle of your waistband", "waistband"]],
+	"relaxed": [["between your eyes", "eyes"], ["your belly button", "belly button"]],
 }
 
 

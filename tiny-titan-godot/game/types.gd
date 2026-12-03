@@ -50,8 +50,13 @@ const DISCIPLINE_META = {
 	"misc": {"name": "Misc", "verb": "Log", "icon": "🦺", "color": "#f272b8", "stat": "MISC", "statName": "Misc"},
 }
 
+## The poses the RULES know (Derive pays a photo of each once a week and counts a full set; parity-locked).
 const PHOTO_ANGLES = ["front", "side", "back"]
-const PHOTO_ANGLE_NAMES = {"front": "Front", "side": "Side", "back": "Back"}
+## What the SCREENS show and store (2026-12-02, the user: "add a 3rd option for one that isn't posed, just static"):
+## the three poses and a relaxed front, standing as you are. A relaxed photo is kept, compared and backed up like
+## the others; it pays no XP of its own (the rules above do not know it).
+const PHOTO_KINDS = ["front", "side", "back", "relaxed"]
+const PHOTO_ANGLE_NAMES = {"front": "Front", "side": "Side", "back": "Back", "relaxed": "Relaxed"}
 
 const SLOTS = ["head", "face", "body", "hands", "legs", "feet", "back", "accessory", "aura"]
 const SLOT_NAMES = {

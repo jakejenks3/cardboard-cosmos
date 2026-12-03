@@ -4,7 +4,8 @@ extends RefCounted
 ## first made the reference and the middle one archived from the "Days" sheet; THEN starts on the reference, the
 ## archived day is hidden and comes back with its chip; the line-up by TWO TAPS (the reference's two points once, then
 ## the new photo's), the marks landing on each other, saved; the check-in form's empty tile showing the reference, and
-## what the ghost camera would be handed. Prints CHECK lines.
+## what the ghost camera would be handed; a relaxed photo (the fourth tile, no XP, its own chip; an old check-in does
+## not move Day 1). Prints CHECK lines.
 
 var main: Node
 var tree: SceneTree
@@ -261,4 +262,44 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 		check(str(o2.ghost) == "" and o2.points.is_empty(), "no back photo yet: no ghost")
 	else:
 		check(false, "the check-in form is open")
+
+	# --- a relaxed photo (2026-12-02): the fourth tile, no XP of its own, its own chip in the compare -------------
+	var tiles = []
+	for n in ShotHelper.walk(main):
+		if n is Control and n.is_visible_in_tree() and str(n.tooltip_text).ends_with("photo (not posed)"):
+			tiles.append(n)
+	check(tiles.size() == 1, "the check-in has a Relaxed tile beside Front, Side and Back")
+	App.go("journey", "body")
+	await ShotHelper.wait(tree, 0.6)
+	var xp0 = int(App.state.xp.hero)
+	var old_day = Dates.add_days(App.today, -800)
+	# (logged as of that day, as an old photo added later is: the replay goes by createdAt, so it is the first step)
+	# (the demo's log times start at 1.7e12, years before its dates: an earlier one is needed here)
+	var old_at = 1600000000000.0
+	App.commit_body({"id": "pr_old", "date": old_day, "createdAt": old_at, "photos": {"relaxed": _photo(0, "relaxed")}})
+	await _dismiss_reels()
+	check(int(App.state.xp.hero) == xp0, "a relaxed photo pays no XP of its own (the rules know front, side and back)")
+	App.go("journey", "stats")
+	await ShotHelper.wait(tree, 0.7)
+	var start_tip = ""
+	for n in ShotHelper.walk(main):
+		if n is Control and str(n.tooltip_text).begins_with("Day 1: "):
+			start_tip = str(n.tooltip_text)
+	check(str(App.state.chronicle[0].date) == old_day, "the story now begins with that old check-in")
+	check(start_tip != "" and not start_tip.contains(Dates.format_date(old_day, {"month": "short", "day": "numeric", "year": "numeric"})), "an old photo check-in does not move Day 1 (%s)" % start_tip)
+	App.go("journey", "body")
+	await ShotHelper.wait(tree, 0.6)
+	PhotoCompare.angle = "relaxed"
+	PhotoCompare.then_id = null
+	PhotoCompare.now_id = null
+	App.changed.emit()
+	await ShotHelper.wait(tree, 0.7)
+	var rchip = ShotHelper.find_button(main, "Relaxed")
+	check(rchip != null, "THEN & NOW has a Relaxed chip")
+	var rr = _find("photo_ref_row")
+	if rr != null:
+		ShotHelper.reveal(rr)
+		await ShotHelper.frames(tree, 3)
+	await ShotHelper.snap(tree, "photoref_8_relaxed")
+	PhotoCompare.angle = "front"
 	print("PHOTOREF WALK %s" % ("ok" if fails == 0 else "%d FAILED" % fails))
