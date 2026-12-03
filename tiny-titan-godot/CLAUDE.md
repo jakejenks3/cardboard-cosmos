@@ -1645,6 +1645,17 @@ is the Windows handoff.
   - Also 2026-12-02: two old gym body scans were put in as check-ins and TAKEN OUT AGAIN the same day at the user's word
     ("Don't worry about adding the body comp check ins at all actually, just the pictures"); synced rev 57 has neither.
     Do not add body scans unless asked again.
+- PHOTOS FRAMED TO THE BODY (2026-12-02, the user: "look at all pictures and do some simple cropping, more of just body in
+  picture vs surrounding so it's easier to see without clicking into picture"). The crop is the line-up transform
+  (settings.photoAlign), never a change to the picture: `PhotoFrame.framed` (on by default) draws a photo with
+  `PhotoStore.align_of(id)` unless `align` is set by hand after make(), so every list, tile and compare shows the
+  body big (the check-in tiles and the recap poster now use PhotoFrame too); the viewer (`contain`) shows the whole
+  picture; Line up changes a crop, Reset undoes it. THEN & NOW says "Framed: drawn cropped and lined up. Tap a photo to
+  see all of it". On the user's save (rev 59, backup "2026-12-02 before photo crops (phone copy rev 58)"): all 15 photos
+  framed from a box read off each picture (top of the hair, waistband, outer arms): a 3:4 crop with a little room,
+  the whole pose kept (fronts about 1.2x, sides 1.7x, backs 1.3-1.5x); the relaxed reference's two points put back under
+  the id it got when the user picked it again on the phone. The user's Jan 2025 back photo was not on the phone (the
+  earlier photos file holds it; Restore -> Add photos). Walkthrough photoref checks every frame of a framed photo.
 - Overnight 2026-11-28/29: helper workflows ran into the 5-hour limit and took the weekly allowance from 51% to 97% while
   building little. Do not start agent fan-outs for this user unless they ask for one in so many words.
 - A `*_local*` file is never in a build (2026-11-28: the owner's one-off book repair, app/fixes_local.gd, had been

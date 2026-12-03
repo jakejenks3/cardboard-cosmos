@@ -148,13 +148,11 @@ static func _names(list: Array, limit: int = 3) -> String:
 
 static func _photo(id: String, caption: String) -> Control:
 	var box = Kit.vbox(3)
-	var tr = TextureRect.new()
-	tr.texture = App.photo_texture(id)
-	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	# (drawn with its framing, the body big: PhotoFrame, 2026-12-02)
+	var tr = PhotoFrame.make(id)
+	tr.keep_ratio = false
+	tr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	tr.custom_minimum_size = Vector2(132, 176)
-	tr.clip_contents = true
 	box.add_child(_well(tr, Pal.LINE, 3))
 	var cap = Kit.clip(caption, 11, Pal.MUTED, true)
 	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

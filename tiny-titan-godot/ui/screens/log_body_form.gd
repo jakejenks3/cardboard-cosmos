@@ -190,15 +190,11 @@ func _photo_slot(angle: String) -> Control:
 	c.tooltip_text = "%s photo (%s)" % [TT.PHOTO_ANGLE_NAMES[angle], ANGLE_HINT[angle].to_lower()]
 	if tex != null:
 		c.tint(Pal.WELL, Pal.ACCENT)
-		var img = TextureRect.new()
-		img.texture = tex
-		img.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		# (drawn with its framing, the body big: PhotoFrame, 2026-12-02)
+		var img = PhotoFrame.make(id, Callable(), PhotoStore.TILE_SIDE)
+		img.keep_ratio = false
 		img.custom_minimum_size = Vector2(0, 110)
 		img.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		img.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		img.clip_contents = true
 		c.add(img)
 		c.clip_contents = true
 	else:

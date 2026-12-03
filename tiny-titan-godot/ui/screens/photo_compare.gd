@@ -113,7 +113,7 @@ static func section(entries: Array, wu: String, rebuild: Callable) -> Control:
 		card.add(row)
 		var lw = PhotoPick.align_words(PhotoStore.align_of(PhotoPick.photo_of(now_e, angle)))
 		if lw != "As it comes" or not PhotoPick.is_plain(PhotoStore.align_of(PhotoPick.photo_of(then_e, angle))):
-			card.add(Kit.clip("Lined up: the photos are drawn moved and zoomed to match", 11, Pal.MUTED))
+			card.add(Kit.clip("Framed: drawn cropped and lined up. Tap a photo to see all of it", 11, Pal.MUTED))
 	return card
 
 

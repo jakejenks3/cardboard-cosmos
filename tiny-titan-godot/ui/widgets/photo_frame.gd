@@ -13,6 +13,11 @@ extends Control
 ##                                        ghost of the line-up sheet); `set_over_alpha` fades it
 ##   f.contain = true                     the whole picture, not cropped (the viewer)
 ##
+## FRAMED (2026-12-02, the user: "do some simple cropping, more of just body in picture vs surrounding so it's easier to
+## see without clicking into picture"): a frame draws its photo with the photo's STORED transform (settings.photoAlign,
+## PhotoStore.align_of) unless `framed` is off or `align` is set by hand after make(). So every list, tile and compare
+## shows the body big; the viewer (`contain`) still shows the whole picture, and the picture itself is never changed.
+##
 ## A tap acts when the finger LIFTS on the frame, not when it lands (a scroll that starts on a photo used to
 ## open the viewer). A photo is drawn smooth (LINEAR); a pixel frame round it belongs to a NEAREST parent.
 ## A striped tile stands for a photo that is not on this device.
@@ -20,6 +25,8 @@ extends Control
 var photo_id = null
 var tex = null
 var align: Dictionary = {}
+## Draw with the photo's stored framing (see above).
+var framed: bool = true
 var over_id = null
 var over_tex = null
 var over_align: Dictionary = {}
@@ -67,6 +74,8 @@ func set_photo(id) -> void:
 	photo_id = null if id == null or str(id) == "" else str(id)
 	tex = null
 	_waiting = false
+	if framed:
+		align = PhotoStore.align_of(photo_id) if photo_id != null else {}
 	if photo_id != null:
 		if side <= 0:
 			tex = PhotoStore.full(photo_id)
@@ -82,6 +91,8 @@ func set_photo(id) -> void:
 func set_over(id, alpha: float = 0.5) -> void:
 	over_id = null if id == null or str(id) == "" else str(id)
 	over_tex = null
+	if framed:
+		over_align = PhotoStore.align_of(over_id) if over_id != null else {}
 	if over_id != null:
 		over_tex = PhotoStore.full(over_id) if side <= 0 else PhotoStore.thumb(over_id, side)
 	over_alpha = clampf(alpha, 0.0, 1.0)

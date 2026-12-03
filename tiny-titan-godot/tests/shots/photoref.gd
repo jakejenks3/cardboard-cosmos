@@ -232,6 +232,14 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 		await ShotHelper.wait(tree, 0.7)
 	var new_pid = PhotoPick.photo_of(App.body().filter(func(e): return str(e.id) == ids[2])[0], "front")
 	check(not PhotoPick.is_plain(PhotoStore.align_of(new_pid)) and PhotoPick.is_plain(PhotoStore.align_of(ref_pid)), "saved for the new photo; the reference stays as it comes")
+	# (2026-12-02) Every frame of that photo, the check-in rows' small ones too, draws it with its framing.
+	App.changed.emit()
+	await ShotHelper.wait(tree, 0.6)
+	var frames = []
+	for n in ShotHelper.walk(main):
+		if n is PhotoFrame and str(n.photo_id) == str(new_pid) and not n.contain:
+			frames.append(n)
+	check(frames.size() >= 2 and frames.all(func(f): return not PhotoPick.is_plain(f.align)), "every picture of it on the page is drawn framed (%d)" % frames.size())
 	PhotoCompare.view = "overlay"
 	App.changed.emit()
 	await ShotHelper.wait(tree, 0.7)

@@ -55,6 +55,8 @@ sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish
   check-in on 2025-01-01 (front, back, relaxed). Waiting: the user adding the photos file on the phone (Restore ->
   Add photos).
 - [x] 2026-12-02: two old body scans were added as check-ins and taken out again on the user's word (pictures only).
+- [x] 2026-12-02: every progress photo framed to the body (the stored line-up transform; pictures unchanged; tap shows
+  all). Waiting: the Jan 2025 back photo still to be added on the phone (Restore -> Add photos from the earlier file).
 
 ## Ideas the user has seen and not yet picked (for giving the app to other people)
 First run that asks what they do and their focus (today it defaults to the owner's "upper body first"); a warning
