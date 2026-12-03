@@ -1642,9 +1642,9 @@ is the Windows handoff.
     from a backup file holding only those three (its log a minute older than the phone's, so Settings -> Restore offers
     "Add photos" and keeps the log). It earned One Month On, Three Months On, A Year in Frames and Photo Album.
   - Walkthrough photoref (the Relaxed tile, no XP for it, an old check-in not moving Day 1, the chip).
-  - Also 2026-12-02: two old gym body scans put in as check-ins (2025-01-16 196.2 lb 13.3%, 2025-11-10 194.9 lb 11.5%;
-    the scan's other numbers in the note), logged as of their own day and time; backup "2026-12-02 before body scans
-    (phone copy rev 55)". The first weigh-in is now 2025-01-16; the latest is untouched.
+  - Also 2026-12-02: two old gym body scans were put in as check-ins and TAKEN OUT AGAIN the same day at the user's word
+    ("Don't worry about adding the body comp check ins at all actually, just the pictures"); synced rev 57 has neither.
+    Do not add body scans unless asked again.
 - Overnight 2026-11-28/29: helper workflows ran into the 5-hour limit and took the weekly allowance from 51% to 97% while
   building little. Do not start agent fan-outs for this user unless they ask for one in so many words.
 - A `*_local*` file is never in a build (2026-11-28: the owner's one-off book repair, app/fixes_local.gd, had been
