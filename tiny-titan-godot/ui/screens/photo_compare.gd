@@ -113,7 +113,7 @@ static func section(entries: Array, wu: String, rebuild: Callable) -> Control:
 		card.add(row)
 		var lw = PhotoPick.align_words(PhotoStore.align_of(PhotoPick.photo_of(now_e, angle)))
 		if lw != "As it comes" or not PhotoPick.is_plain(PhotoStore.align_of(PhotoPick.photo_of(then_e, angle))):
-			card.add(Kit.clip("Framed: drawn cropped and lined up. Tap a photo to see all of it", 11, Pal.MUTED))
+			card.add(Kit.clip("Framed: drawn cropped. Tap a photo to see all of it or to frame it", 11, Pal.MUTED))
 	return card
 
 
@@ -484,6 +484,97 @@ static func _fill_viewer(sh, pid: String, own: Dictionary) -> void:
 	nxt.disabled = i < 0 or i >= list.size() - 1
 	row.add_child(nxt)
 	sh.box.add_child(row)
+	# (2026-12-03) How this photo is cut wherever it is shown small: the framing sheet.
+	var fk = Kit.button("Adjust framing", "secondary", open_framing.bind(pid, func(): _fill_viewer(sh, pid, own)), "md", "target")
+	fk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fk.tooltip_text = "Move and zoom how this photo is cut in its small pictures"
+	fk.set_meta("photo_frame_key", pid)
+	sh.box.add_child(fk)
+
+
+# ---------------------------------------------------------------------------
+# Framing one photo by hand (2026-12-03, the user: "Add a way for me to shift the preview in the body area, still not
+# cropped well in preview"). How a photo is cut in every small picture, tile and compare is its line-up transform
+# (settings.photoAlign, PhotoFrame.framed). The sheet shows it as the small pictures do (a 3:4 frame) with a drag to
+# move it (a finger too: TouchScroll's `tt_pan`), +/- to zoom, the arrows for a pixel at a time, Turn left / right,
+# "As taken" and Save. The move is kept so the picture covers the frame (PhotoPick.covered): no dark band at an edge.
+# ---------------------------------------------------------------------------
+
+static func open_framing(pid, after: Callable = Callable()) -> void:
+	if pid == null:
+		return
+	Sfx.tap()
+	var sh = Kit.sheet("Frame this photo")
+	sh.set_meta("photo_framing", str(pid))
+	var full = PhotoStore.full(str(pid))
+	var tex = Vector2(full.get_width(), full.get_height()) if full != null else Vector2(3, 4)
+	var st = {"t": PhotoPick.covered(PhotoStore.align_of(str(pid)), Vector2(3, 4), tex)}
+	sh.box.add_child(Kit.para("Drag the photo to move it, + and − to zoom. This is how it shows in the small pictures and the compare; tapping a photo still shows all of it.", 12, Pal.MUTED))
+	var wrap = CenterContainer.new()
+	var f = PhotoFrame.make(str(pid))
+	f.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	f.keep_ratio = false
+	f.custom_minimum_size = Vector2(270, 360)
+	f.guides = true
+	f.align = st.t
+	f.set_meta("photo_framing_frame", true)
+	wrap.add_child(f)
+	sh.box.add_child(wrap)
+	# The words, and the photo as small as in the check-in list.
+	var under = Kit.hbox(8)
+	under.alignment = BoxContainer.ALIGNMENT_CENTER
+	var mini = PhotoFrame.make(str(pid), Callable(), PhotoStore.ROW_SIDE)
+	mini.framed = false
+	mini.keep_ratio = false
+	mini.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mini.custom_minimum_size = Vector2(30, 40)
+	mini.align = st.t
+	mini.set_meta("photo_framing_mini", true)
+	under.add_child(mini)
+	var words = Kit.clip(PhotoPick.align_words(st.t), 12, Pal.TEXT, true)
+	words.set_meta("photo_framing_words", true)
+	under.add_child(Kit.vcenter(words))
+	sh.box.add_child(under)
+	var show = func(t: Dictionary):
+		st.t = t
+		f.set_align(t)
+		mini.set_align(t)
+		words.text = PhotoPick.align_words(t)
+	f.set_pannable(func(d: Vector2, _done: bool): show.call(PhotoPick.panned(st.t, d, Vector2(3, 4), tex)))
+	var nudge = func(dir: String):
+		# zoom a little faster than the line-up's keys: 4% a tap
+		show.call(PhotoPick.covered(PhotoPick.nudge(st.t, dir, 2 if dir == "in" or dir == "out" else 1), Vector2(3, 4), tex))
+	var pad = Kit.hbox(6)
+	pad.alignment = BoxContainer.ALIGNMENT_CENTER
+	for d in [["arrow_left", "left", "Move left"], ["arrow_up", "up", "Move up"], ["arrow_down", "down", "Move down"], ["arrow_right", "right", "Move right"], ["minus", "out", "Smaller"], ["plus", "in", "Bigger"]]:
+		var k = RepeatKey.make(str(d[0]), "", nudge.bind(str(d[1])), str(d[2]))
+		k.set_meta("photo_framing_nudge", str(d[1]))
+		pad.add_child(k)
+	sh.box.add_child(pad)
+	var tilt = Kit.hbox(6)
+	tilt.alignment = BoxContainer.ALIGNMENT_CENTER
+	for d in [["ccw", "Turn left"], ["cw", "Turn right"]]:
+		var tk = RepeatKey.make("", str(d[1]), nudge.bind(str(d[0])), str(d[1]), true, 110, 40)
+		tk.set_meta("photo_framing_nudge", str(d[0]))
+		tilt.add_child(tk)
+	sh.box.add_child(tilt)
+	var row = Kit.hbox(8)
+	var reset = Kit.button("As taken", "ghost", func(): show.call(PhotoPick.clean_align(null)), "sm")
+	reset.set_meta("photo_framing_reset", true)
+	row.add_child(reset)
+	var save = Kit.button("Save", "good", func():
+		var ch = {}
+		ch[str(pid)] = st.t
+		PhotoStore.set_aligns(ch)
+		Sfx.pop()
+		sh.close()
+		if after.is_valid():
+			after.call(), "sm", "check")
+	save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save.set_meta("photo_framing_save", true)
+	row.add_child(save)
+	sh.box.add_child(row)
+	sh.open()
 
 
 # ---------------------------------------------------------------------------

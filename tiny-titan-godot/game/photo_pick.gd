@@ -426,6 +426,29 @@ static func align_words(t) -> String:
 	return " · ".join(PackedStringArray(bits))
 
 
+## The transform with its move kept so the picture still covers the whole frame (no dark band at an edge): at zoom 1
+## a 3:4 photo cannot move at all, zoomed in it can move as far as it overhangs (2026-12-03, framing by hand). The
+## turn is left out of the sum (a few degrees).
+static func covered(t, frame: Vector2 = Vector2(3, 4), tex: Vector2 = Vector2(3, 4)) -> Dictionary:
+	var c = clean_align(t)
+	var r0 = dest_rect(tex, frame, {"x": 0.0, "y": 0.0, "zoom": c.zoom})
+	var mx = maxf(0.0, (r0.size.x - frame.x) / 2.0) / frame.x
+	var my = maxf(0.0, (r0.size.y - frame.y) / 2.0) / frame.y
+	c.x = clampf(float(c.x), -mx, mx)
+	c.y = clampf(float(c.y), -my, my)
+	return c
+
+
+## The transform after a finger moved the picture by `d` (shares of the frame), turned back by the picture's own turn
+## so it follows the finger, and kept covering the frame.
+static func panned(t, d: Vector2, frame: Vector2 = Vector2(3, 4), tex: Vector2 = Vector2(3, 4)) -> Dictionary:
+	var c = clean_align(t)
+	var m = d.rotated(-deg_to_rad(float(c.rot)))
+	c.x = float(c.x) + m.x
+	c.y = float(c.y) + m.y
+	return covered(c, frame, tex)
+
+
 ## Where a picture of `tex_size` is drawn in a frame of `frame` with transform `t`: cropped to fill the
 ## frame, made `zoom` times bigger about the frame's middle, moved by x and y shares of the frame. (The
 ## frame clips what falls outside it; a photo moved far shows the frame's own dark ground at its edge.)

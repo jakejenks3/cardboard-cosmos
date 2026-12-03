@@ -41,6 +41,10 @@ var on_click: Callable = Callable()
 ## (2026-11-30, the two-tap line-up) A tap calls this with the point of the PHOTO tapped ([x, y], shares of the
 ## picture), instead of on_click.
 var on_point: Callable = Callable()
+## (2026-12-03) A drag on the frame moves its picture: called with (the move in shares of the frame, done). A mouse
+## drag here; a finger drag through TouchScroll (meta `tt_pan`, `pan_by`), which would otherwise scroll the page.
+var on_pan: Callable = Callable()
+var _pan_from = null
 ## Points of this frame's own photo (shares of the picture), drawn as dots where the photo puts them.
 var pins: Array = []
 ## Points of the frame (shares of the frame): rings, where the pins should land.
@@ -147,6 +151,19 @@ func tex_size() -> Vector2:
 	return Vector2(3, 4)
 
 
+## A drag of `px` screen pixels (TouchScroll for a finger, _gui_input for a mouse).
+func pan_by(px: Vector2, done: bool) -> void:
+	if on_pan.is_valid() and size.x > 0.0 and size.y > 0.0:
+		on_pan.call(Vector2(px.x / size.x, px.y / size.y), done)
+
+
+func set_pannable(cb: Callable) -> void:
+	on_pan = cb
+	set_meta("tt_pan", true)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_default_cursor_shape = Control.CURSOR_MOVE
+
+
 func set_marks(p_pins: Array, p_targets: Array) -> void:
 	pins = p_pins
 	targets = p_targets
@@ -154,6 +171,23 @@ func set_marks(p_pins: Array, p_targets: Array) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if on_pan.is_valid():
+		# A click TouchScroll made from a finger: the finger's drag comes through pan_by, not as mouse motion (its
+		# release far off screen would read as a jump).
+		if event is InputEventMouse and event.device == TouchScroll.MY_DEVICE:
+			accept_event()
+			return
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				_pan_from = event.position
+			elif _pan_from != null:
+				_pan_from = null
+				pan_by(Vector2.ZERO, true)
+			accept_event()
+		elif event is InputEventMouseMotion and _pan_from != null and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+			pan_by(event.relative, false)
+			accept_event()
+		return
 	if on_point.is_valid() and tex != null:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:

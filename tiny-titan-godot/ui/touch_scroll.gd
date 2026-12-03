@@ -194,6 +194,10 @@ func _finger_up(event: InputEventScreenTouch) -> void:
 	var t = _t
 	_t = null
 	holding = false
+	if t.get("pan") != null:
+		if is_instance_valid(t.pan):
+			t.pan.pan_by(Vector2.ZERO, true)
+		return
 	if t.drag:
 		var v = _speed(t)
 		if absf(v) > MIN_SPEED * 4.0 and is_instance_valid(t.sc):
@@ -224,9 +228,28 @@ func _finger_moved(event: InputEventScreenDrag) -> void:
 	_t.pos = event.position
 	if _t.dead:
 		return
+	if _t.get("pan") != null:
+		# (2026-12-03) A control that pans (a photo being framed, meta `tt_pan`) follows the finger itself.
+		if is_instance_valid(_t.pan):
+			_t.pan.pan_by(event.position - _t.last, false)
+		_t.last = event.position
+		return
 	if not _t.drag:
 		var d = event.position - _t.start
 		if d.length() < SLOP:
+			return
+		var pc = _control_at(get_tree().root, _t.start)
+		while pc != null and not (pc.has_meta("tt_pan") and pc.has_method("pan_by")):
+			pc = pc.get_parent() as Control
+		if pc != null:
+			if _t.pressed:
+				_cancel_press()
+				_t.pressed = false
+				holding = false
+			_t.drag = true
+			_t["pan"] = pc
+			_t["last"] = event.position
+			pc.pan_by(event.position - _t.start, false)
 			return
 		var axis = 1 if absf(d.y) >= absf(d.x) else 0
 		var sc = _scroller_at(_t.start, axis)

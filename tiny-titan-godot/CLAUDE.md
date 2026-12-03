@@ -1656,6 +1656,19 @@ is the Windows handoff.
   the whole pose kept (fronts about 1.2x, sides 1.7x, backs 1.3-1.5x); the relaxed reference's two points put back under
   the id it got when the user picked it again on the phone. The user's Jan 2025 back photo was not on the phone (the
   earlier photos file holds it; Restore -> Add photos). Walkthrough photoref checks every frame of a framed photo.
+- FRAMING A PHOTO BY HAND (2026-12-03, the user: "Add a way for me to shift the preview in the body area, still not
+  cropped well in preview"). The viewer (a tap on any photo) has "Adjust framing" (meta `photo_frame_key` = the photo
+  id) -> `PhotoCompare.open_framing(pid, after)` (sheet meta `photo_framing`): the photo in a 3:4 frame as the small
+  pictures cut it (meta `photo_framing_frame`), a DRAG moves it, arrows a step, - / + zoom 4% a tap, Turn left / right
+  (metas `photo_framing_nudge` = left | right | up | down | in | out | ccw | cw), a small copy and the words beside it
+  (metas `photo_framing_mini`, `photo_framing_words`), "As taken" (meta `photo_framing_reset`) and Save (meta
+  `photo_framing_save`: `PhotoStore.set_aligns`, the same settings.photoAlign every PhotoFrame reads). The move is kept so
+  the picture covers the frame (`PhotoPick.covered`: no dark band; at zoom 1 a 3:4 photo cannot move), `PhotoPick.panned`
+  (a drag turned back by the photo's own turn). DRAGS: `PhotoFrame.set_pannable(cb)` (meta `tt_pan`, `pan_by(px, done)`);
+  a mouse drags it in `_gui_input`; a finger through TouchScroll, which hands a drag that starts on a `tt_pan` control to
+  it instead of scrolling (`_t.pan`; a press under way is called off; no glide), and the frame ignores the clicks
+  TouchScroll makes (`MY_DEVICE`). Any control can be made draggable the same way. THEN & NOW's line says "Tap a photo to
+  see all of it or to frame it". Walkthrough `tests/shots/framing.gd` (year data, also --fingers). Not tried on an iPhone.
 - A SUPERSET IS LOGGED AS ROUNDS (2026-12-03, the user: "Too much scrolling when doing a superset, any way to make that
   a bit cleaner and easier during logging"). Two linked lifts were two full cards: a set of the first, scroll down about
   490 px, a set of the second, scroll back. `LogLiftEditor._rounds_card(first, last)` (built by `build` when
@@ -3231,6 +3244,7 @@ stations (a cable or machine lift at different gyms: the Log tab's AT line, + Gy
 gyms (named gyms: the Log tab's GYM row switching a workout's cables, the prep sheet's row, the gyms sheet; year data, also --fingers),
 gymroom (a gym's equipment piece by piece: YOUR GYMS on the Log tab, the room filled tile by tile, no dips at home, a workout adding a piece; year data, also --fingers),
 gymplus (the Today card's GYM row, a gym's heaviest dumbbells capping the aim, the library's AT keys, a swap remembered, a first time at another gym's cable guessed, LAST WEEK; year data, also --fingers),
+framing (a photo framed by hand: the viewer's Adjust framing, zoom, a mouse drag and a finger drag, kept covering the frame, Save used by the small pictures; year data, also --fingers),
 rounds (a superset logged as rounds: one card, a set of each lift in turn, + Round under the finger, Cards and back, Lock in; year data, also --fingers),
 photoref (progress photos against a reference day: Days sheet, archive, THEN on the reference, the two-tap line-up, the check-in's reference tile and the ghost camera's options; year data, also --fingers),
 swap (a lift of today swapped on the Today card: same lift other equipment, same muscle, typed; back; logged and ticked; skipped and put back; the prep sheet's Swap; year data, also --fingers),
