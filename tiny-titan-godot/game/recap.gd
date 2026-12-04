@@ -229,6 +229,19 @@ static func build(kind: String, key: String, state: Dictionary, sessions: Array,
 			if rec.crushed:
 				bounties.crushed += 1
 	r["bounties"] = bounties
+	# The weekly boss (WeeklyBoss, 2026-12-04), the same way: a week belongs to the period its Monday falls in.
+	var wb = {"won": 0, "crushed": 0, "weeks": []}
+	var bs = state.get("boss")
+	if bs is Dictionary:
+		for rec2 in bs.history:
+			if not _in(rec2.week, from, to):
+				continue
+			wb.weeks.append(rec2)
+			if bool(rec2.defeated):
+				wb.won += 1
+			if bool(rec2.crushed):
+				wb.crushed += 1
+	r["wbosses"] = wb
 	for x in sessions:
 		if _in(x.date, from, to):
 			coins += Wallet.xp_coins(state.sessionXp.get(x.id, 0))

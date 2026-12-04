@@ -96,7 +96,8 @@ func _init() -> void:
 
 	# --- bounty gear and trophies unlock on the day of the win --------------------------------
 	ok(s3.items.has("bounty_cap") and s3.items.bounty_cap.at == "2026-10-06" and s3.items.has("bounty_cloak") and not s3.items.has("bounty_gauntlets"), "the cap at the first win, the cloak at the third", s3.items.keys())
-	ok(s3.achievements.has("bounty_1") and s3.achievements.has("bounty_crush_1") and not s3.achievements.has("bounty_5"), "Bounty Hunter and Overkill earned, Monster of the Week not yet")
+	# (since 2026-12-04 the "bounty_*" trophies count weekly BOSSES felled, WeeklyBoss: the old bounty earns none)
+	ok(not s3.achievements.has("bounty_1") and not s3.achievements.has("bounty_crush_1"), "the old bounty's wins earn no boss trophy")
 	var story = Bounty.chronicle(s3)
 	ok(story.size() == 3 and story[0].kind == "bounty" and story[0].date == "2026-10-06", "three wins for the Story page")
 

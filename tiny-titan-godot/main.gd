@@ -28,6 +28,10 @@ const SCREENS = {
 ## key, the one tapped most, did not move by a pixel when the Realm tab came:
 ## 86.4, 86.4, 86.4, 57.6, 57.6, 57.6 of the bar's 432 on a phone.
 const TAB_STRETCH = {"home": 3, "adventure": 3, "log": 3, "journey": 2, "armory": 2, "realm": 2}
+## The tabs on the bar: the Armory only while gear is on the screens (Items.ON_SCREEN) and the Realm only while
+## it is (RpgDefs.ON_SCREEN); since 2026-12-04 neither, so four tabs share the bar equally.
+static func shown_tabs() -> Array:
+	return TABS.filter(func(t): return (str(t.id) != "armory" or Items.ON_SCREEN) and (str(t.id) != "realm" or RpgDefs.ON_SCREEN))
 ## A tab's least width: the wide ones, and the narrow ones on the right.
 const TAB_MIN_W = 56.0
 const TAB_MIN_W_NARROW = 48.0
@@ -492,7 +496,7 @@ func _build_nav() -> void:
 	Kit.clear(_nav_row)
 	var claimable = App.claimable_quests() if App.has_profile() else 0
 	_realm_dot = _chest_waiting()
-	for t in TABS:
+	for t in shown_tabs():
 		_nav_row.add_child(_nav_button(t, t.id == App.tab, claimable if t.id == "adventure" else 0, _realm_dot and t.id == "realm"))
 
 
@@ -501,7 +505,7 @@ func _build_nav() -> void:
 ## the bar is built.
 func _chest_waiting() -> bool:
 	# (Not before the Realm's hub can open one: RealmScreen.hub_ready.)
-	return RealmScreen.hub_ready and App.has_profile() and RpgBoosts.chest_waiting(App.state, App.reading(), App.rpg(), App.today)
+	return RpgDefs.ON_SCREEN and RealmScreen.hub_ready and App.has_profile() and RpgBoosts.chest_waiting(App.state, App.reading(), App.rpg(), App.today)
 
 
 ## The Realm's own save changed (App.set_rpg: a chest opened, a fight won).
@@ -537,7 +541,7 @@ func _nav_button(t: Dictionary, active: bool, badge: int, dot: bool = false) -> 
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# The bar's width by shares (TAB_STRETCH): the Log key stays where it was.
-	var share = int(TAB_STRETCH.get(t.id, 3))
+	var share = int(TAB_STRETCH.get(t.id, 3)) if shown_tabs().size() > 4 else 3
 	b.size_flags_stretch_ratio = float(share)
 	b.custom_minimum_size = Vector2(TAB_MIN_W if share >= 3 else TAB_MIN_W_NARROW, NAV_H)
 	b.set_meta("tab", str(t.id))

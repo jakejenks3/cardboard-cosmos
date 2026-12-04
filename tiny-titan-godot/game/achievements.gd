@@ -166,6 +166,54 @@ static func by_id(id):
 	return _by_id.get(id)
 
 
+## Whether a trophy is shown on any screen (2026-12-04, "take realm out completely for now and the equipment"): gear,
+## companions and the shop are off the screens (Items.ON_SCREEN) and so is the campaign (Campaign.ON_SCREEN). Their
+## trophies still unlock in the replay (the rules and parity are untouched) but no list, count, goal or reel card names
+## them. The "campaign" group's bounty_* trophies count weekly bosses now (WeeklyBoss) and stay.
+static func shown(a) -> bool:
+	if not (a is Dictionary):
+		return false
+	var g = str(a.get("group", ""))
+	if g == "collection" and not Items.ON_SCREEN:
+		return false
+	if g == "campaign" and not Campaign.ON_SCREEN and not str(a.get("id", "")).begins_with("bounty_"):
+		return false
+	return true
+
+
+## The trophies the screens list (`shown`), in catalog order.
+static func shown_all() -> Array:
+	return all().filter(func(a): return shown(a))
+
+
+## The groups the trophy screen offers: only those with a trophy shown, the campaign's named for the weekly boss while
+## the campaign is off the screens.
+static func shown_groups() -> Array:
+	var has = {}
+	for a in shown_all():
+		has[str(a.group)] = true
+	var out = []
+	for g in groups():
+		if not has.has(str(g.id)):
+			continue
+		var row = g.duplicate()
+		if str(g.id) == "campaign" and not Campaign.ON_SCREEN:
+			row.name = "Weekly boss"
+		out.append(row)
+	return out
+
+
+## How many shown trophies are earned, and their points.
+static func shown_earned(s: Dictionary) -> Dictionary:
+	var n = 0
+	var pts = 0
+	for a in shown_all():
+		if s.achievements.has(a.id):
+			n += 1
+			pts += int(a.xp)
+	return {"count": n, "points": pts}
+
+
 ## Sum of the XP of every unlocked trophy.
 static func trophy_points(s: Dictionary) -> int:
 	var total: int = 0
@@ -333,14 +381,14 @@ static func _build() -> Array:
 			_g("zone_6", "Titan Ascendant", "Defeat The Old You and clear Titan's Summit.", "👑", 2500, "campaign", func(s): return PlayerState.defeated_count(s), 24),
 			_g("damage_100k", "Heavy Hitter", "Deal 100,000 total damage.", "💥", 500, "campaign", func(s): return s.campaign.totalDamage, 100000),
 			# Weekly bounties (s.weekly, see Bounty): outside the parity fixtures.
-			_g("bounty_1", "Bounty Hunter", "Win a weekly bounty.", "🪙", 100, "campaign", func(s): return Bounty.wins(s), 1),
-			_g("bounty_5", "Monster of the Week", "Win 5 weekly bounties.", "🪙", 250, "campaign", func(s): return Bounty.wins(s), 5),
-			_g("bounty_15", "Pest Control", "Win 15 weekly bounties.", "🪙", 500, "campaign", func(s): return Bounty.wins(s), 15),
-			_g("bounty_30", "Scourge of Mondays", "Win 30 weekly bounties.", "👑", 1000, "campaign", func(s): return Bounty.wins(s), 30),
-			_g("bounty_streak_4", "On a Roll", "Win 4 weekly bounties in a row.", "🔥", 300, "campaign", func(s): return Bounty.best_streak(s), 4, "weeks"),
-			_g("bounty_streak_10", "Unshakeable", "Win 10 weekly bounties in a row.", "🔥", 800, "campaign", func(s): return Bounty.best_streak(s), 10, "weeks"),
-			_g("bounty_crush_1", "Overkill", "Crush a weekly bounty: deal 150% of its HP.", "💥", 150, "campaign", func(s): return Bounty.crushes(s), 1),
-			_g("bounty_crush_10", "No Survivors", "Crush 10 weekly bounties.", "💥", 600, "campaign", func(s): return Bounty.crushes(s), 10),
+			_g("bounty_1", "Boss Hunter", "Fell a weekly boss: break all its parts.", "⚔️", 100, "campaign", func(s): return WeeklyBoss.wins(s), 1),
+			_g("bounty_5", "Monster of the Week", "Fell 5 weekly bosses.", "⚔️", 250, "campaign", func(s): return WeeklyBoss.wins(s), 5),
+			_g("bounty_15", "Pest Control", "Fell 15 weekly bosses.", "⚔️", 500, "campaign", func(s): return WeeklyBoss.wins(s), 15),
+			_g("bounty_30", "Scourge of Mondays", "Fell 30 weekly bosses.", "👑", 1000, "campaign", func(s): return WeeklyBoss.wins(s), 30),
+			_g("bounty_streak_4", "On a Roll", "Fell 4 weekly bosses in a row.", "🔥", 300, "campaign", func(s): return WeeklyBoss.best_streak(s), 4, "weeks"),
+			_g("bounty_streak_10", "Unshakeable", "Fell 10 weekly bosses in a row.", "🔥", 800, "campaign", func(s): return WeeklyBoss.best_streak(s), 10, "weeks"),
+			_g("bounty_crush_1", "Overkill", "Crush a weekly boss: every part to 1.5 times its number.", "💥", 150, "campaign", func(s): return WeeklyBoss.crushes(s), 1),
+			_g("bounty_crush_10", "No Survivors", "Crush 10 weekly bosses.", "💥", 600, "campaign", func(s): return WeeklyBoss.crushes(s), 10),
 
 			# --- body --------------------------------------------------------------
 			_g("body_first", "Baseline", "Log your body weight for the first time.", "⚖️", 100, "body", func(s): return s.body.weightEntries, 1),

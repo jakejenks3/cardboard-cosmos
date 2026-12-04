@@ -1739,6 +1739,57 @@ is the Windows handoff.
     meta `deck_next`; a tap is `DeckView.open(m, true)`, sheet meta `deck_sheet_ahead`, nothing to claim). The cards
     are `App.tomorrow_deck()` = `Missions.daily(tomorrow)`'s deck, cached in `quests()` (key "tomorrowDeck"): the same
     cards the day will deal unless the log or the prep changes.
+- FOCUS ON TRAINING: NO REALM, NO GEAR, A NEW WEEKLY BOSS, A NEW DECK (2026-12-04, the user: "Take realm out completely
+  for now and the equipment stuff. Want to focus on exercise, logging, progression, challenges. 2. Your challenge
+  additions didn't really do anything, all they were was 'be better'... Get more creative with them, do some research
+  and look at video games... 3. Weekly boss things need reworked, they don't give me any incentive to actually look at
+  them... Want to have a reason to train maybe more reps or higher weight or new exercises etc to chip away at them.
+  Reset them completely and start ground up").
+  - OFF THE SCREENS, NOT DELETED: `RpgDefs.ON_SCREEN` false (no Realm tab, nothing drawn, saved.rpg kept) and
+    `Items.ON_SCREEN` false (no Armory tab, the hero drawn in the starting clothes with no companion: `App.shown_loadout`
+    / `shown_pet`; no gear / companion / coin / bounty card in the reel, no coin pill or "+N coins" anywhere, no gear goal
+    in Almost there, `App.open_shop` does nothing, `App.go` to a hidden tab goes Home). `main.tabs()` leaves both tabs
+    off the bar (four tabs). The rules still run (parity, coins, loot, the old Bounty): true brings each back.
+    `Achievements.shown(a)` / `shown_all` / `shown_groups` / `shown_earned`: the trophy cabinet, its counts and points,
+    the trophy room (no companions' floor), Almost there and the reel's trophy cards leave out the "collection" group
+    (gear, companions, the shop) and the campaign's own trophies; the "campaign" group is called "Weekly boss". Walkthroughs
+    of hidden screens (armory, shop, realm, battle, and the other Realm ones) do not work while the flags are off.
+  - THE WEEKLY BOSS (`game/weekly_boss.gd`, `WeeklyBoss`, pure; its head comment is the contract): from START 2026-11-30
+    (this week is the first) a monster a Monday-week with PARTS_A_WEEK 4 breakable PARTS, each broken by ONE kind of
+    training said in words with a number (KINDS: muscle "<Chest> armor" working sets, heavy "Horns" heavier sets than
+    ever, reps "Eyes" rep records, beat "Claws" lifts that beat last time, new "Wings" lifts never logged, volume
+    "Shell" weight moved, days "Tail" lifting days, low "Fangs" sets of 1-6, pump "Hide" sets of 15+, climb "Crest",
+    run "Heart"). XP and levels do NOT hurt it. The muscle part comes first (the focus's muscle furthest short last
+    week), then the monster's two weaknesses (WEAK), then one by the seed; every number from the four weeks before
+    (`_need`: a little more than usual). Parts are decided before the week and do not move. Felled = every part broken;
+    crushed = every part at CRUSH 1.5x. Rewards are claimed missions (`missions(rec, claims)`, ids
+    `boss:<wk>:<part|down|crush>`: PART_XP 100 a part, DOWN_XP 400, CRUSH_XP 200), in `App.claimable_quests` and
+    "Collect all"; last week's unclaimed ones show in the section until claimed (`App.boss_rewards()` {now, last}).
+    `settle` (end of Derive) fills `s.boss` {wins, crushes, streak, bestStreak, history, current}; the trophies
+    `bounty_*` (now sword icons) count WEEKLY BOSSES felled, so the old bounty wins no longer earn them (trophy XP from
+    them left the replay: the user asked for a reset). `chronicle(s)` (kind "wboss") is in Journey's story. The old
+    `Bounty` still runs unseen (coins).
+  - Screens: `ui/screens/weekly_boss_view.gd` (`WeeklyBossView`). The Hero tab's WEEKLY BOSS section right under
+    CHALLENGES (section `weekly_boss`; head `boss_head` opens the sheet `boss_sheet`); a slip a part (`boss_part` = id,
+    `boss_part_done`, `boss_words`, `boss_progress`) with a "TODAY:" line (`boss_tip`, `tip_for`: the day's planned lifts
+    that would hit it, e.g. "Bench Press at 170 lb", in the lift's own step and the player's unit; "TO CRUSH:" once
+    broken), its reward or Claim key in one slot (`DeckView._slot`), then FELL IT / CRUSH IT. The Adventure tab's first
+    page ("Boss") is the section, YOUR RECORD (`boss_record`) and the bosses before (`boss_past`). The reel's "wboss" card
+    (`ResultsOverlay._wboss_card`, `reel_wboss` = parts hit, rows `reel_wboss_part`): the HP bar dropping, each part
+    hit with its progress and BROKEN, "BOSS FELLED" / "CRUSHED" (`App._boss_events`, added before the records so it
+    comes after them). The recap says bosses felled / parts broken; the morning message has "Weekly boss, <name>: ..."
+    (`Missions.morning_text(..., boss)`). `WeeklyBoss.TRIM_FROM` 2026-12-07: from that Monday the weekly missions
+    Record week, Explore and a muscle's week are left out (the boss asks the same).
+  - THE DECK, REMADE (`DayDeck`, its head comment lists every card): 30 cards in 8 families, none asks to beat last
+    time or a record: poker (Full House, Straight, Four of a Kind, Blackjack, Flush), bullseye (Hundred Club, Half
+    Century, Lucky Sevens, Copycat: exact, over is a bust), rule (Free Weight Day, One Side at a Time, Iron Twins, Odd
+    Squad, By the Book), explore (Explorer, New Angle, Old Friend, Wild Card), combo (Push-Pull Combo, Giant Set, Combo
+    Chain), shape (Pyramid, Back-Off Set, Drop Set, Five by Five), endurance (Century, Deep Water, Full Coverage), hunt
+    (Boss Hunt, Part Breaker: the weekly boss). `deal(..., claims, boss)`; colours by family in `DeckView.color_of`.
+    Researched from Balatro, darts, Hitman, fighting-game combos, Slay the Spire's daily runs, Monster Hunter.
+  - Tests: `tests/weekly_boss_test.gd`, `tests/day_deck_test.gd` (rewritten), bounty_test; walkthrough
+    `tests/shots/boss.gd` (year data, also --fingers): the section, the sheet, a workout made to hit it, the reel card,
+    a claim in place, the Adventure page. home, adventure, bounty, misc walkthroughs updated.
 - Overnight 2026-11-28/29: helper workflows ran into the 5-hour limit and took the weekly allowance from 51% to 97% while
   building little. Do not start agent fan-outs for this user unless they ask for one in so many words.
 - A `*_local*` file is never in a build (2026-11-28: the owner's one-off book repair, app/fixes_local.gd, had been
@@ -3207,6 +3258,7 @@ godot --headless --path . --script res://tests/stations_test.gd
 godot --headless --path . --script res://tests/gyms_test.gd
 godot --headless --path . --script res://tests/gym_kit_test.gd
 godot --headless --path . --script res://tests/day_deck_test.gd
+godot --headless --path . --script res://tests/weekly_boss_test.gd
 godot --headless --path . --script res://tests/rpg_shell_test.gd
 godot --headless --path . --script res://tests/rpg_stats_test.gd
 godot --headless --path . --script res://tests/rpg_boosts_test.gd
@@ -3292,6 +3344,7 @@ gymroom (a gym's equipment piece by piece: YOUR GYMS on the Log tab, the room fi
 gymplus (the Today card's GYM row, a gym's heaviest dumbbells capping the aim, the library's AT keys, a swap remembered, a first time at another gym's cable guessed, LAST WEEK; year data, also --fingers),
 framing (a photo framed by hand: the viewer's Adjust framing, zoom, a mouse drag and a finger drag, kept covering the frame, Save used by the small pictures; year data, also --fingers),
 rounds (a superset logged as rounds: one card, a set of each lift in turn, + Round under the finger, Cards and back, Lock in; year data, also --fingers),
+boss (the weekly boss: the Hero section and its TODAY lines, the sheet, a workout that hits it, the reel card, a claim in place, the Adventure page; year data, also --fingers),
 deck (the Hero tab's challenge deck: Today holds the lifts, CHALLENGES under it, cards tick by themselves and keep their size, a claim in place; year data, also --fingers),
 photoref (progress photos against a reference day: Days sheet, archive, THEN on the reference, the two-tap line-up, the check-in's reference tile and the ghost camera's options; year data, also --fingers),
 swap (a lift of today swapped on the Today card: same lift other equipment, same muscle, typed; back; logged and ticked; skipped and put back; the prep sheet's Swap; year data, also --fingers),

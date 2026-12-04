@@ -40,7 +40,7 @@ func build() -> void:
 	add_child(Kit.h1("Adventure"))
 	var quests_label = "Missions" if claimable == 0 else "Missions (%d)" % claimable
 	var tabs = Kit.sub_tabs([
-		{"value": "campaign", "label": "Campaign" if Campaign.ON_SCREEN else "Bounty"},
+		{"value": "campaign", "label": "Campaign" if Campaign.ON_SCREEN else "Boss"},
 		{"value": "quests", "label": quests_label},
 		{"value": "trophies", "label": "Trophies"},
 	], App.adventure_tab, App.set_adventure_tab)
@@ -55,7 +55,8 @@ func build() -> void:
 			if Campaign.ON_SCREEN:
 				_campaign(state)
 			else:
-				_bounty(state)
+				# The weekly boss (WeeklyBossView, 2026-12-04; the bounty page it replaced is `_bounty`, unused).
+				WeeklyBossView.page(self)
 
 
 # ---------------------------------------------------------------------------
@@ -359,7 +360,8 @@ func _quests(q: Dictionary) -> void:
 	top.add_child(_quest_ring("WEEKLY", q.weekly, "calendar"))
 	add_child(top)
 	# (2026-11-29 polish) Every finished mission of the page at once, when two or more are (its place stays).
-	var ca = Parts.collect_all(q.get("yesterday", []) + q.daily + q.weekly, "adventure")
+	var br = App.boss_rewards()
+	var ca = Parts.collect_all(q.get("yesterday", []) + q.daily + q.weekly + br.now + br.last, "adventure")
 	if ca != null:
 		add_child(ca)
 
@@ -435,9 +437,11 @@ func _quest_list(list: Array) -> Control:
 # ---------------------------------------------------------------------------
 
 func _trophies(state: Dictionary) -> void:
-	var all = Achievements.all()
-	var unlocked = state.achievements.size()
-	var points = Achievements.trophy_points(state)
+	# Only the trophies the screens show (Achievements.shown: no gear, companion, shop or campaign trophies).
+	var all = Achievements.shown_all()
+	var earned = Achievements.shown_earned(state)
+	var unlocked = int(earned.count)
+	var points = int(earned.points)
 	var max_points = 0
 	var tiers = {"bronze": [0, 0], "silver": [0, 0], "gold": [0, 0], "platinum": [0, 0]}
 	for a in all:
@@ -488,7 +492,7 @@ func _trophies(state: Dictionary) -> void:
 	var chips = Kit.flow(6)
 	chips.add_child(Kit.chip("All", _filter == "all", _set_filter.bind("all")))
 	# Cycling's trophies are still there to earn; its chip goes last (Misc.SIDE).
-	var groups = Achievements.groups()
+	var groups = Achievements.shown_groups()
 	groups = groups.filter(func(g): return not Misc.SIDE.has(str(g.id))) + groups.filter(func(g): return Misc.SIDE.has(str(g.id)))
 	for g in groups:
 		var ch = Kit.chip(g.name, _filter == g.id, _set_filter.bind(g.id))

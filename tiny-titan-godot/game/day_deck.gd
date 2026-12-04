@@ -18,20 +18,31 @@ extends RefCounted
 ## a tile), "heat" 1-3; its XP is by heat (XP). Progress is worked out from today's sets, so it ticks by itself.
 ## Estimated one-rep maxes are said to be estimates in the words.
 ##
-## Families and cards (CARDS):
-##   mix       Mixed Bag (two kinds of lift mission), Double <kind> (the same kind on two lifts), Hat Trick (three
-##             lift missions), Clean Sweep (every lift mission), Called Shot (the goals picked in the prep)
-##   tonnage   Tonnage Target (the lifts' last times added up + 5%), Bigger <Push> Day (more than the last day of
-##             that kind in a split)
-##   strength  Strength Surge (a new best est. 1RM), Double Surge (two), Power Total (est. 1RMs added up)
-##   volume    Rep River (reps), Set Stacker (sets), Bodyweight Blitz (bodyweight reps)
-##   order     Fast Start (the first lift beats last time), Strong Finish (the last), Tag Team (both lifts of a
-##             superset), Hold the Line (no lift worse than last time)
-##   records   Record Hunter (a record), Record Double (on two lifts), Record Spree (three)
-##   shape     Pyramid (three sets climbing), Back-Off Set (lighter after the top set, more reps), Straight Shooter
-##             (two lifts as straight sets)
-##   complete  By the Book (every prepped lift with all its sets), Beat 'Em All (every lift beats last time), Full
-##             Coverage (3 sets for each of the day's muscles)
+## THE CARDS, REMADE (2026-12-04, the user: "Your challenge additions didn't really do anything, all they were was
+## 'be better', which is already what daily missions are for individual ones. Get more creative with them, do some
+## research and look at video games etc as examples"). No card asks to beat last time, a record or an estimate any
+## more: every lift's own mission does that. Each card asks for a SHAPE of workout, the way a game gives a run a
+## twist: Balatro's poker hands and boss rules, darts' exact scores, Hitman's discoveries, a fighting game's combos,
+## Slay the Spire's daily modifiers, Monster Hunter's parts (the weekly boss). Families and cards (CARDS):
+##   poker      the rep counts of the day's sets as hands: Full House (3 sets of one rep count and 2 of another on
+##              a lift), Straight (five rep counts in a row across the day), Four of a Kind (four sets at one weight
+##              and one rep count), Blackjack (a lift's reps add up to exactly 21), Flush (three lifts, every set
+##              at the same rep count)
+##   bullseye   exact numbers, over is a bust: Hundred Club (exactly 100 reps in the workout), Half Century (one
+##              lift, exactly 50 reps), Lucky Sevens (a set of 7 on three lifts), Copycat (a lift exactly as last time)
+##   rule       a rule for the day: Free Weight Day (four lifts with free weights or the body), One Side at a Time
+##              (a single-arm or single-leg lift), Iron Twins (two lifts at the same top weight), Odd Squad (nine
+##              sets of an odd number of reps), By the Book (the prep as written)
+##   explore    Explorer (a movement never done), New Angle (a new variation of one done), Old Friend (a lift not
+##              done in OLD_DAYS), Wild Card (a lift not on today's plan)
+##   combo      supersets: Push-Pull Combo, Giant Set (three lifts in one), Combo Chain (two supersets)
+##   shape      Pyramid (three sets climbing), Back-Off Set, Drop Set (three sets going lighter, reps holding),
+##              Five by Five
+##   endurance  Century (100 reps of one movement), Deep Water (a set of 20+), Full Coverage (3 sets a muscle)
+##   hunt       the weekly boss (WeeklyBoss): Boss Hunt (hit two of its parts today), Part Breaker (break one today)
+## What can be drawn still depends only on the plan and the log before today (and the boss's parts as the day
+## began). Progress is read from today's sets; an exact card (Hundred Club, Half Century, Blackjack) shows how close
+## it is and goes back to 0 once it is over (a bust).
 
 ## The first day with a deck (2026-12-03, the user, after it was published mid-day: "Just make sure it doesn't
 ## override my workout from today, have it start that way and allow me to prep for tomorrow for it"). A day before
@@ -47,50 +58,58 @@ const HOT_MAX = 1
 const XP = {1: 150, 2: 200, 3: 300}
 ## [family, name, icon, heat, vibe]
 const CARDS = {
-	"mixed_bag": ["mix", "Mixed Bag", "dice", 2, "Variety is the spice: mix up your challenges."],
-	"specialist": ["mix", "Specialist", "target", 2, "Pick your weapon and use it twice."],
-	"hat_trick": ["mix", "Hat Trick", "crown", 2, "Three missions down in one session."],
-	"clean_sweep": ["mix", "Clean Sweep", "star", 3, "Leave nothing on the board."],
-	"called_shot": ["mix", "Called Shot", "target", 2, "You picked the goal. Now hit it."],
-	"tonnage": ["tonnage", "Tonnage Target", "lift", 1, "Move more iron than last time."],
-	"bigger_day": ["tonnage", "Bigger Day", "rocket", 2, "Outlift your last day of this kind."],
-	"surge": ["strength", "Strength Surge", "bolt", 2, "Stronger than ever, on paper."],
-	"double_surge": ["strength", "Double Surge", "bolt", 3, "Two lifts stronger than ever (estimated)."],
-	"power_total": ["strength", "Power Total", "muscle", 2, "Your lifts' strength added up, beaten."],
-	"rep_river": ["volume", "Rep River", "wave", 1, "Let the reps flow: more than last time."],
-	"set_stacker": ["volume", "Set Stacker", "plus", 1, "Two more working sets than last time."],
-	"bw_blitz": ["volume", "Bodyweight Blitz", "flame", 1, "Your own body is the weight: more reps."],
-	"fast_start": ["order", "Fast Start", "arrow_up", 1, "Open strong: beat last time on the first lift."],
-	"strong_finish": ["order", "Strong Finish", "flame", 1, "Save some for the end."],
-	"tag_team": ["order", "Tag Team", "repeat", 2, "Both halves of your superset, better than last time."],
-	"hold_line": ["order", "Hold the Line", "shield", 2, "No step back on any lift today."],
-	"record_hunter": ["records", "Record Hunter", "trophy", 1, "Any record, any lift."],
-	"record_double": ["records", "Record Double", "medal", 2, "Twice the bests, twice the bragging."],
-	"record_spree": ["records", "Record Spree", "crown", 3, "A rampage of new bests."],
+	"full_house": ["poker", "Full House", "crown", 2, "Poker night: three sets of one rep count, two of another."],
+	"straight": ["poker", "Straight", "road", 2, "Five rep counts in a row today, like 6, 7, 8, 9, 10."],
+	"four_kind": ["poker", "Four of a Kind", "gem", 1, "Four sets on one lift, one weight, one rep count."],
+	"blackjack": ["poker", "Blackjack", "dice", 1, "A lift's reps add up to exactly 21. Over is a bust."],
+	"flush": ["poker", "Flush", "star", 2, "Three lifts, every set at one rep count."],
+	"hundred": ["bullseye", "Hundred Club", "target", 3, "Exactly 100 reps in the whole workout. Not 99, not 101."],
+	"half_century": ["bullseye", "Half Century", "target", 2, "One lift, exactly 50 reps. Plan the last set."],
+	"sevens": ["bullseye", "Lucky Sevens", "star", 1, "A set of exactly 7 reps on three different lifts."],
+	"copycat": ["bullseye", "Copycat", "repeat", 1, "One lift done exactly as last time: every weight, every rep."],
+	"free_weights": ["rule", "Free Weight Day", "lift", 2, "Today's rule: dumbbells, barbells, kettlebells and your body."],
+	"one_side": ["rule", "One Side at a Time", "body", 1, "Today's rule: one lift done one arm or one leg at a time."],
+	"iron_twins": ["rule", "Iron Twins", "scale", 2, "Two different lifts at the same top weight."],
+	"odd_squad": ["rule", "Odd Squad", "dice", 1, "Odd numbers only: 5, 7, 9 reps a set."],
+	"by_the_book": ["rule", "By the Book", "book", 2, "Your prep, done as written."],
+	"explorer": ["explore", "Explorer", "map", 2, "A movement you have never done. Go find one."],
+	"new_angle": ["explore", "New Angle", "globe", 1, "A new variation of a movement you know."],
+	"old_friend": ["explore", "Old Friend", "heart", 1, "Bring back a lift you have not done in a month."],
+	"wild_card": ["explore", "Wild Card", "question", 1, "Go off script: a lift that is not on today's plan."],
+	"push_pull": ["combo", "Push-Pull Combo", "repeat", 1, "Superset a push with a pull."],
+	"giant_set": ["combo", "Giant Set", "rocket", 2, "Three lifts in one superset, round after round."],
+	"combo_chain": ["combo", "Combo Chain", "flame", 2, "Two supersets in one workout."],
 	"pyramid": ["shape", "Pyramid", "mountain", 1, "Climb: three sets, each heavier than the last."],
 	"back_off": ["shape", "Back-Off Set", "arrow_down", 1, "After your top set, go lighter and beat its reps."],
-	"straight_sets": ["shape", "Straight Shooter", "target", 1, "Same weight, same reps, every set: on two lifts."],
-	"by_the_book": ["complete", "By the Book", "book", 2, "Your prep, done as written."],
-	"beat_em_all": ["complete", "Beat 'Em All", "sword", 3, "No lift left behind."],
-	"full_coverage": ["complete", "Full Coverage", "muscle", 1, "No muscle of the day left short."],
+	"drop_set": ["shape", "Drop Set", "wave", 1, "Three sets going lighter, the reps holding or climbing."],
+	"five_by_five": ["shape", "Five by Five", "plate", 2, "The classic: five sets of five at one weight."],
+	"century": ["endurance", "Century", "medal", 2, "100 reps of one movement today."],
+	"deep_water": ["endurance", "Deep Water", "wave", 1, "One long set: 20 reps or more."],
+	"full_coverage": ["endurance", "Full Coverage", "muscle", 1, "No muscle of the day left short."],
+	"boss_hunt": ["hunt", "Boss Hunt", "sword", 2, "Chip two parts of this week's boss today."],
+	"boss_break": ["hunt", "Part Breaker", "skull", 3, "Break a part of this week's boss today."],
 }
-const FAMILIES = ["mix", "tonnage", "strength", "volume", "order", "records", "shape", "complete"]
-## Tonnage Target asks for this much more than the last times added up; Rep River this share more.
-const TONNAGE_MORE = 1.05
-const REPS_MORE = 1.1
+const FAMILIES = ["poker", "bullseye", "rule", "explore", "combo", "shape", "endurance", "hunt"]
 ## A Back-Off Set is this much lighter than the top set, at least.
 const BACK_OFF = 0.85
 ## Full Coverage: working sets a muscle of the day needs.
 const COVER_SETS = 3
+## Old Friend: a lift last done this many days ago or more (and done at least twice).
+const OLD_DAYS = 30
+## Words in a lift's name that say it is done one arm or one leg at a time.
+const ONE_SIDE_WORDS = ["single", "one arm", "one-arm", "1 arm", "one leg", "split squat", "lunge", "step-up", "step up", "bulgarian", "pistol", "unilateral", "kickstand", "staggered"]
+## What a lift needs (GymKit) that makes it no free-weight lift.
+const NOT_FREE = ["cable", "machines", "smith", "leg_press", "ghd"]
 
 
 ## The day's deck and the cards that were not drawn (the free swap takes from these first):
 ## {"deck": [missions], "spare": [missions]}. `lift_missions`: the day's lift challenge missions
 ## (Missions.daily's, with "options", "hit", "goal").
-static func deal(today: String, plan: Dictionary, sessions: Array, marks: Dictionary, settings: Dictionary, lift_missions: Array, claims: Array) -> Dictionary:
+## `boss`: the weekly boss's record of today's week (WeeklyBoss.record), or null: the hunt cards need it.
+static func deal(today: String, plan: Dictionary, sessions: Array, marks: Dictionary, settings: Dictionary, lift_missions: Array, claims: Array, boss = null) -> Dictionary:
 	if not dealt_on(today):
 		return {"deck": [], "spare": []}
-	var ctx = context(today, plan, sessions, marks, settings, lift_missions)
+	var ctx = context(today, plan, sessions, marks, settings, lift_missions, boss)
 	if ctx.rows.is_empty():
 		return {"deck": [], "spare": []}
 	var all = []
@@ -129,7 +148,7 @@ static func _seed(today: String, slug: String) -> int:
 
 
 ## What the cards are worked out from: the plan's strength lifts as rows, today's exercises, the log before today.
-static func context(today: String, plan: Dictionary, sessions: Array, marks: Dictionary, settings: Dictionary, lift_missions: Array) -> Dictionary:
+static func context(today: String, plan: Dictionary, sessions: Array, marks: Dictionary, settings: Dictionary, lift_missions: Array, boss = null) -> Dictionary:
 	var before = sessions.filter(func(s): return str(s.get("date", "")) < today)
 	var st = LiftLibrary.stats(before)
 	var wu = str(settings.get("weightUnit", "kg"))
@@ -160,9 +179,19 @@ static func context(today: String, plan: Dictionary, sessions: Array, marks: Dic
 			var real = LiftTrend.real_sets(e.get("sets", []))
 			if real.is_empty():
 				continue
-			ex.append({"name": en, "sets": Sides.tag_sets(real, Sides.n(settings, en)), "pairs": Pairs.n_ex(e), "hist": _hist(st, settings, en)})
+			var ss = str(e.get("superset", ""))
+			ex.append({"name": en, "sets": Sides.tag_sets(real, Sides.n(settings, en)), "pairs": Pairs.n_ex(e), "hist": _hist(st, settings, en),
+				"group": ("%s|%s" % [str(s.get("id", "")), ss]) if ss != "" else ""})
+	# What was done before today: every lift's last day and times, every movement.
+	var known = {}
+	var moves = {}
+	for k in st:
+		var row = st[k]
+		known[k] = {"name": str(row.name), "last": str(row.last), "count": int(row.count)}
+		moves[Xp.normalize_exercise(Missions.move_of(str(row.name)))] = true
 	return {"today": today, "plan": plan, "rows": rows, "ex": ex, "sessions": sessions, "before": before, "marks": marks,
-		"settings": settings, "wu": wu, "missions": lift_missions.filter(func(m): return not (m.get("options", []) as Array).is_empty())}
+		"settings": settings, "wu": wu, "missions": lift_missions.filter(func(m): return not (m.get("options", []) as Array).is_empty()),
+		"known": known, "moves": moves, "boss": boss}
 
 
 static func _hist(st: Dictionary, settings: Dictionary, nm: String) -> Array:
@@ -285,7 +314,7 @@ static func card(slug: String, ctx: Dictionary, claims: Array):
 	var rows: Array = ctx.rows
 	var had = rows.filter(func(r): return not (r.hist as Array).is_empty())
 	var heavy = had.filter(func(r): return str(r.mode) == "kg")
-	var lm: Array = ctx.missions
+	var ex: Array = ctx.ex
 	var title = str(CARDS[slug][1])
 	var heat = int(CARDS[slug][3])
 	var ask = ""
@@ -293,237 +322,113 @@ static func card(slug: String, ctx: Dictionary, claims: Array):
 	var target = 1.0
 	var progress = 0.0
 	var unit = ""
+	var planned_sets = 0
+	var planned_reps = 0
+	for r in had:
+		var last = LiftTrend.real_sets(r.hist[0].get("sets", []))
+		planned_sets += last.size()
+		if str(r.mode) != "sec":
+			planned_reps += int(LiftTrend.day(last).reps)
 	match slug:
-		"mixed_bag":
-			var offered = {}
-			for m in lm:
-				for o in m.options:
-					offered[str(o.type)] = true
-			if lm.size() < 2 or offered.size() < 2:
+		"full_house":
+			if had.is_empty():
 				return null
-			var hit = {}
-			for m in lm:
-				for ht in m.get("hit", []):
-					if str(ht) != "other":
-						hit[str(ht)] = true
-			var two = offered.keys().slice(0, 2).map(func(t): return str(Challenges.NAMES.get(str(t), t)))
-			target = 2
-			progress = mini(2, hit.size())
-			ask = "2 kinds of lift mission"
-			desc = "Finish lift missions of two different kinds: say a %s on one lift and a %s on another." % [two[0], two[1]]
-		"specialist":
-			var per = {}
-			for m in lm:
-				var seen = {}
-				for o in m.options:
-					var ot = str(o.type)
-					if not seen.has(ot):
-						seen[ot] = true
-						per[ot] = int(per.get(ot, 0)) + 1
-			var types = per.keys().filter(func(k): return int(per[k]) >= 2)
-			if types.is_empty():
+			progress = 1 if ex.any(func(e): return full_house(e.sets)) else 0
+			ask = "3 sets of one rep count + 2 of another"
+			desc = "On one lift: three sets of one rep count and two of another, like 8, 8, 8 and then 6, 6 (heavier for the last two)."
+		"straight":
+			if planned_sets < 5:
 				return null
-			types.sort()
-			var t = str(types[_seed(today, "specialist") % types.size()])
-			var nm = str(Challenges.NAMES.get(t, t))
-			var on = lm.filter(func(m): return (m.options as Array).any(func(o): return str(o.type) == t))
-			title = "Double %s" % nm
-			heat = 3 if int(Challenges.HEAT.get(t, 2)) >= 3 else 2
-			target = 2
-			progress = mini(2, on.filter(func(m): return (m.get("hit", []) as Array).has(t)).size())
-			ask = "%s on 2 lifts" % nm
-			desc = "Do the %s challenge on two lifts. It is offered on %s." % [nm, ", ".join(PackedStringArray(on.map(func(m): return Missions.short_name(str(m.lift)))))]
-		"hat_trick":
-			if lm.size() < 3:
-				return null
-			target = 3
-			progress = mini(3, lm.filter(func(m): return bool(m.done)).size())
-			ask = "3 lift missions done"
-			desc = "Finish three of today's lift missions (any record of each)."
-		"clean_sweep":
-			if lm.size() < 4:
-				return null
-			target = lm.size()
-			progress = lm.filter(func(m): return bool(m.done)).size()
-			ask = "All %d lift missions" % lm.size()
-			desc = "Finish every lift mission of the day: all %d." % lm.size()
-		"called_shot":
-			var goals = lm.filter(func(m): return m.get("goal") is Dictionary and not (m.goal as Dictionary).is_empty())
-			if goals.is_empty():
-				return null
-			heat = 2 if goals.size() == 1 else 3
-			target = goals.size()
-			progress = goals.filter(func(m): return (m.get("hit", []) as Array).has(str(m.goal.get("type", "")))).size()
-			ask = "Hit your goal" if goals.size() == 1 else "Hit your %d goals" % goals.size()
-			desc = "Hit the goal%s you picked in your prep: %s." % ["" if goals.size() == 1 else "s", "; ".join(PackedStringArray(goals.map(func(m): return "%s, %s" % [Missions.short_name(str(m.lift)), str(m.goal.get("words", m.goal.get("title", "")))])))]
-		"tonnage":
-			var planned = 0.0
-			for r in heavy:
-				planned += lifted(LiftTrend.real_sets(r.hist[0].get("sets", [])), Pairs.n_of(str(r.name)))
-			if planned < 300.0:
-				return null
-			var step = 500.0 if Fmt.kg_to_unit(planned, str(ctx.wu)) >= 5000.0 else 100.0
-			target = _round_up(planned * TONNAGE_MORE, str(ctx.wu), step)
-			for e in ctx.ex:
-				progress += lifted(e.sets, int(e.pairs))
-			unit = "kg"
-			ask = "Lift %s in all" % _w(ctx, target)
-			desc = "Lift %s in all today: last time's sets of %s added up, and 5%% more. Bars, plates, dumbbells and stacks count; your body weight does not." % [_w(ctx, target), _names(heavy)]
-		"bigger_day":
-			var kind = str(ctx.plan.get("kind", ""))
-			var cycle = ctx.plan.get("cycle", [])
-			if kind == "" or not (cycle is Array) or cycle.is_empty():
-				return null
-			var by_day = {}
-			for s in ctx.before:
-				if str(s.get("discipline", "")) == "lift":
-					var d = str(s.get("date", ""))
-					if not by_day.has(d):
-						by_day[d] = []
-					by_day[d].append_array(s.get("exercises", []))
-			var days = by_day.keys()
-			days.sort()
-			days.reverse()
-			var last_day = ""
-			var moved = 0.0
-			for d in days:
-				if Missions.kind_of_day(by_day[d], cycle, ctx.marks) == kind:
-					for e in by_day[d]:
-						if not Dosage.is_mobility(e, ctx.marks):
-							moved += lifted(LiftTrend.real_sets(e.get("sets", [])), Pairs.n_ex(e))
-					last_day = str(d)
-					break
-			if last_day == "" or moved < 300.0:
-				return null
-			title = "Bigger %s" % str(Missions.KIND_NAMES.get(kind, "Day")).capitalize()
-			target = _round_up(moved + 1.0, str(ctx.wu), 10.0)
-			for e in ctx.ex:
-				progress += lifted(e.sets, int(e.pairs))
-			unit = "kg"
-			ask = "Over %s" % _w(ctx, target)
-			desc = "Lift more than your last %s (%s: %s in all). Bars, plates, dumbbells and stacks count." % [str(Missions.KIND_NAMES.get(kind, "day")).to_lower(), Dates.format_date(last_day, {"weekday": "short", "month": "short", "day": "numeric"}), _w(ctx, moved)]
-		"surge", "double_surge":
-			var need = 1 if slug == "surge" else 2
-			if heavy.size() < (1 if need == 1 else 3):
-				return null
-			var n = 0
-			for r in heavy:
-				var b = best_e1rm(r.dhist)
-				if b > 0.0 and float(LiftTrend.day(r.sets).e1rm) > b + 0.01:
-					n += 1
-			target = need
-			progress = mini(need, n)
-			ask = "New best est. 1RM" if need == 1 else "2 new best est. 1RMs"
-			desc = ("A new best estimated one-rep max on %s of today's lifts (%s). It is worked out from a set's weight and reps: an estimate, not a lift." %
-				["one" if need == 1 else "two", _names(heavy)])
-		"power_total":
-			if heavy.size() < 2:
-				return null
-			var three = heavy.slice(0, 3)
-			var last_sum = 0.0
-			for r in three:
-				last_sum += float(LiftTrend.day(r.hist[0].get("sets", [])).e1rm)
-			if last_sum <= 0.0:
-				return null
-			target = _round_up(last_sum + 0.5, str(ctx.wu), 1.0)
-			for r in three:
-				progress += float(LiftTrend.day(r.sets).e1rm)
-			unit = "kg"
-			ask = "Est. 1RMs over %s" % _w(ctx, target)
-			desc = "Estimated one-rep maxes of %s added up: more than last time's %s. Estimates from your sets' weight and reps, not lifts." % [_names(three), _w(ctx, last_sum)]
-		"rep_river":
-			var planned_r = 0
-			for r in had:
-				if str(r.mode) != "sec":
-					planned_r += int(LiftTrend.day(r.hist[0].get("sets", [])).reps)
-			if planned_r < 30:
-				return null
-			target = ceilf(planned_r * REPS_MORE / 5.0) * 5.0
-			for e in ctx.ex:
-				for one in e.sets:
-					if not LiftTrend.is_hold(one):
-						progress += float(one.get("reps", 0))
-			unit = "reps"
-			ask = "%d reps in all" % int(target)
-			desc = "Do %d reps in all today: last time's reps on these lifts, and 10%% more." % int(target)
-		"set_stacker":
-			var planned_s = 0
-			for r in had:
-				planned_s += int(LiftTrend.day(r.hist[0].get("sets", [])).sets)
-			if planned_s < 6:
-				return null
-			target = planned_s + 2
-			for e in ctx.ex:
-				progress += float(e.sets.size())
-			unit = "sets"
-			ask = "%d working sets" % int(target)
-			desc = "Do %d working sets today, two more than last time's on these lifts." % int(target)
-		"bw_blitz":
-			var bw = had.filter(func(r): return str(r.mode) == "bw")
-			if bw.is_empty():
-				return null
-			var last_r = 0
-			for r in bw:
-				last_r += _bw_reps(LiftTrend.real_sets(r.hist[0].get("sets", [])))
-			target = last_r + 5
-			for e in ctx.ex:
-				progress += float(_bw_reps(e.sets))
-			unit = "reps"
-			ask = "%d bodyweight reps" % int(target)
-			desc = "Do %d bodyweight reps today (%s): five more than last time." % [int(target), _names(bw)]
-		"fast_start", "strong_finish":
-			if had.size() < 2:
-				return null
-			var r = had[0] if slug == "fast_start" else had[had.size() - 1]
-			progress = 1 if beat(r) else 0
-			ask = "Beat %s" % Missions.short_name(str(r.name))
-			desc = ("Beat last time on your first lift, %s: more weight, more reps or a record." if slug == "fast_start" else "Beat last time on your last lift, %s: finish strong.") % Missions.short_name(str(r.name))
-		"tag_team":
-			var pair = []
-			for i in range(had.size() - 1):
-				if int(had[i].ss) > 0 and int(had[i].ss) == int(had[i + 1].ss):
-					pair = [had[i], had[i + 1]]
-					break
-			if pair.is_empty():
-				return null
-			target = 2
-			progress = pair.filter(func(r): return beat(r)).size()
-			ask = "Both beat last time"
-			desc = "Beat last time on both lifts of your superset: %s and %s." % [Missions.short_name(str(pair[0].name)), Missions.short_name(str(pair[1].name))]
-		"hold_line":
-			if had.size() < 3:
-				return null
-			target = had.size()
-			progress = had.filter(func(r): return held(r)).size()
-			ask = "All %d at last time or better" % had.size()
-			desc = "No step back: every lift today (%s) as good as last time or better." % _names(had)
-		"record_hunter", "record_double", "record_spree":
-			var need_r = {"record_hunter": 1, "record_double": 2, "record_spree": 3}[slug]
-			if had.size() < {"record_hunter": 1, "record_double": 3, "record_spree": 4}[slug]:
-				return null
-			var n_r = 0
-			for e in ctx.ex:
-				if Challenges.any_record(e.sets, e.hist):
-					n_r += 1
-			target = need_r
-			progress = mini(need_r, n_r)
-			ask = "A record" if need_r == 1 else "Records on %d lifts" % need_r
-			desc = ("Set any record today: heavier than ever, or more reps at a weight than ever, on any lift." if need_r == 1
-				else "Set a record on %d different lifts today: heavier than ever, or more reps at a weight than ever." % need_r)
-		"pyramid", "back_off":
+			target = 5
+			progress = mini(5, run_of_reps(ex))
+			ask = "5 rep counts in a row"
+			desc = "Across today's sets, five rep counts in a row: 6, 7, 8, 9 and 10 reps, or 4 to 8, or 10 to 14. Any lifts, any order."
+		"four_kind":
 			if heavy.is_empty():
 				return null
-			progress = 1 if ctx.ex.any(func(e): return climbs(e.sets) if slug == "pyramid" else backs_off(e.sets)) else 0
-			ask = "3 sets climbing" if slug == "pyramid" else "A back-off set"
-			desc = ("On any lift, three sets in a row, each heavier than the one before." if slug == "pyramid"
-				else "After your heaviest set on a lift, drop the weight by 15% or more and do more reps than that set.")
-		"straight_sets":
-			if heavy.size() < 3:
+			progress = 1 if ex.any(func(e): return of_a_kind(e.sets) >= 4) else 0
+			ask = "4 sets, one weight, one rep count"
+			desc = "Four sets on one lift at the same weight and the same reps: 4 x 8 at one weight, say."
+		"blackjack":
+			if had.is_empty():
 				return null
-			target = 2
-			progress = mini(2, ctx.ex.filter(func(e): return straight(e.sets)).size())
-			ask = "2 lifts as straight sets"
-			desc = "Two lifts done as straight sets: three sets or more, all at one weight and one number of reps."
+			target = 21
+			progress = _closest(ex, 21)
+			unit = "reps"
+			ask = "A lift's reps add to exactly 21"
+			desc = "Pick a lift and make its reps add up to exactly 21: 7, 7, 7, or 10, 6, 5. Over 21 is a bust."
+		"flush":
+			if had.size() < 3:
+				return null
+			target = 3
+			progress = mini(3, flush_count(ex))
+			ask = "3 lifts, every set one rep count"
+			desc = "Three lifts where every set has the same number of reps, and the same number on all three: all 8s, or all 10s."
+		"hundred":
+			if planned_reps < 60 or planned_reps > 220:
+				return null
+			target = 100
+			var total = 0
+			for e in ex:
+				total += _reps(e.sets)
+			progress = total if total <= 100 else 0
+			unit = "reps"
+			ask = "Exactly 100 reps in all"
+			desc = "Exactly 100 reps in the whole workout (holds aside). Count as you go and make the last set land it. Over 100 is a bust."
+		"half_century":
+			if had.is_empty():
+				return null
+			target = 50
+			progress = _closest(ex, 50)
+			unit = "reps"
+			ask = "One lift, exactly 50 reps"
+			desc = "Make one lift's reps add up to exactly 50: 5 sets of 10, or 12, 12, 10, 8, 8. Over is a bust."
+		"sevens":
+			if had.size() < 3:
+				return null
+			target = 3
+			progress = mini(3, ex.filter(func(e): return (e.sets as Array).any(func(one): return int(one.get("reps", 0)) == 7 and not LiftTrend.is_hold(one))).size())
+			ask = "A set of 7 on 3 lifts"
+			desc = "A set of exactly 7 reps on three different lifts."
+		"copycat":
+			var cands = had.filter(func(r): return str(r.mode) == "kg" or str(r.mode) == "bw")
+			if cands.is_empty():
+				return null
+			progress = 1 if cands.any(func(r): return same_sets(r.sets, LiftTrend.real_sets(r.dhist[0].get("sets", [])) if not (r.dhist as Array).is_empty() else [])) else 0
+			ask = "A lift exactly as last time"
+			desc = "Do one lift exactly as last time: as many sets, every weight and every rep the same. Control, not more. (%s)" % _names(cands)
+		"free_weights":
+			if rows.size() < 3:
+				return null
+			target = 4
+			progress = mini(4, ex.filter(func(e): return is_free(str(e.name))).size())
+			ask = "4 free-weight lifts"
+			desc = "Four lifts with dumbbells, barbells, kettlebells or your body weight today. Cables and machines do not count (swap one for its free-weight way)."
+		"one_side":
+			if had.is_empty():
+				return null
+			progress = 1 if ex.any(func(e): return one_sided(str(e.name), ctx.settings)) else 0
+			ask = "A one-arm or one-leg lift"
+			desc = "One lift done one side at a time: a single-arm row or press, a lunge, a split squat, a step-up, a single-leg RDL..."
+		"iron_twins":
+			if heavy.size() < 2:
+				return null
+			progress = 1 if twins(ex) else 0
+			ask = "2 lifts at one top weight"
+			desc = "Two different lifts whose heaviest set is the same weight (each dumbbell as typed)."
+		"odd_squad":
+			if planned_sets < 9:
+				return null
+			target = 9
+			var odd = 0
+			for e in ex:
+				for one in e.sets:
+					if int(one.get("reps", 0)) % 2 == 1 and not LiftTrend.is_hold(one):
+						odd += 1
+			progress = mini(9, odd)
+			unit = "sets"
+			ask = "9 sets of odd reps"
+			desc = "Nine sets of an odd number of reps today: 5, 7, 9, 11..."
 		"by_the_book":
 			if not bool(ctx.plan.get("prepped", false)) or rows.size() < 2:
 				return null
@@ -531,13 +436,95 @@ static func card(slug: String, ctx: Dictionary, claims: Array):
 			progress = rows.filter(func(r): return (r.sets as Array).size() >= maxi(1, LiftTrend.real_sets(r.aim if r.aim is Array else []).size())).size()
 			ask = "All %d prepped lifts" % rows.size()
 			desc = "Every lift of your prep, with all its sets: %s." % _names(rows)
-		"beat_em_all":
-			if had.size() < 3:
+		"explorer":
+			if rows.is_empty():
 				return null
-			target = had.size()
-			progress = had.filter(func(r): return beat(r)).size()
-			ask = "All %d beat last time" % had.size()
-			desc = "Beat last time on every lift today: %s." % _names(had)
+			progress = 1 if ex.any(func(e): return not ctx.moves.has(Xp.normalize_exercise(Missions.move_of(str(e.name))))) else 0
+			ask = "A movement never done"
+			var nw = ctx.plan.get("new")
+			desc = "A movement you have never logged%s. Any variation counts." % ((", like %s" % Missions.short_name(str(nw.name))) if nw is Dictionary and str(nw.get("name", "")) != "" else "")
+		"new_angle":
+			if had.is_empty():
+				return null
+			progress = 1 if ex.any(func(e): return ctx.moves.has(Xp.normalize_exercise(Missions.move_of(str(e.name)))) and not ctx.known.has(Xp.normalize_exercise(str(e.name)))) else 0
+			ask = "A new variation"
+			desc = "A movement you know, done a way you have never logged: another grip, angle, bench, cable or dumbbell. %s" % _ways_hint(had)
+		"old_friend":
+			var olds = old_friends(ctx)
+			if olds.is_empty():
+				return null
+			var keys = olds.map(func(o): return Xp.normalize_exercise(str(o.name)))
+			progress = 1 if ex.any(func(e): return keys.has(Xp.normalize_exercise(str(e.name)))) else 0
+			ask = "A lift from a month ago"
+			desc = "Bring back a lift you have not done in %d days or more: %s." % [OLD_DAYS, ", ".join(PackedStringArray(olds.slice(0, 3).map(func(o): return "%s (%s)" % [Missions.short_name(str(o.name)), Dates.format_date(str(o.last), {"month": "short", "day": "numeric"})])))]
+		"wild_card":
+			if rows.size() < 2:
+				return null
+			var planned = {}
+			for r in rows:
+				planned[Xp.normalize_exercise(Missions.move_of(str(r.name)))] = true
+				for o in r.lift.get("options", []):
+					planned[Xp.normalize_exercise(Missions.move_of(str(o.name)))] = true
+			progress = 1 if ex.any(func(e): return not planned.has(Xp.normalize_exercise(Missions.move_of(str(e.name))))) else 0
+			ask = "A lift not on the plan"
+			desc = "Add a lift that is not on today's plan, nor a way of one: something you feel like, or what the gym has free."
+		"push_pull", "giant_set", "combo_chain":
+			var need = {"push_pull": 2, "giant_set": 3, "combo_chain": 4}[slug]
+			if had.size() < need:
+				return null
+			var groups = supersets(ex)
+			if slug == "push_pull":
+				progress = 1 if groups.any(func(g): return g.any(func(n): return Missions.kind_of(str(n)) == "push") and g.any(func(n): return Missions.kind_of(str(n)) == "pull")) else 0
+				ask = "Superset a push and a pull"
+				desc = "A superset with a push lift and a pull lift, one set of each in turn (link them with the card's More key in the Log tab)."
+			elif slug == "giant_set":
+				progress = 1 if groups.any(func(g): return g.size() >= 3) else 0
+				ask = "3 lifts in one superset"
+				desc = "Three lifts linked in one superset, a set of each in turn (link them with the card's More key in the Log tab)."
+			else:
+				target = 2
+				progress = mini(2, groups.size())
+				ask = "2 supersets"
+				desc = "Two supersets in one workout (link lifts with the card's More key in the Log tab)."
+		"pyramid", "back_off", "drop_set", "five_by_five":
+			if heavy.is_empty():
+				return null
+			match slug:
+				"pyramid":
+					progress = 1 if ex.any(func(e): return climbs(e.sets)) else 0
+					ask = "3 sets climbing"
+					desc = "On any lift, three sets in a row, each heavier than the one before."
+				"back_off":
+					progress = 1 if ex.any(func(e): return backs_off(e.sets)) else 0
+					ask = "A back-off set"
+					desc = "After your heaviest set on a lift, drop the weight by 15% or more and do more reps than that set."
+				"drop_set":
+					progress = 1 if ex.any(func(e): return drops(e.sets)) else 0
+					ask = "3 sets going lighter"
+					desc = "On any lift, three sets in a row, each lighter than the one before, with the reps holding or climbing."
+				_:
+					progress = 1 if ex.any(func(e): return five_fives(e.sets)) else 0
+					ask = "5 x 5 at one weight"
+					desc = "One lift done five sets of five at one weight. Pick a weight you can keep for all five."
+		"century":
+			if had.is_empty():
+				return null
+			target = 100
+			var by_move = {}
+			for e in ex:
+				var mk = Xp.normalize_exercise(Missions.move_of(str(e.name)))
+				by_move[mk] = int(by_move.get(mk, 0)) + _reps(e.sets)
+			for mk in by_move:
+				progress = maxf(progress, float(by_move[mk]))
+			unit = "reps"
+			ask = "100 reps of one movement"
+			desc = "100 reps of one movement today, in as many sets as it takes: push-ups, curls, raises, any variations of it."
+		"deep_water":
+			if had.is_empty():
+				return null
+			progress = 1 if ex.any(func(e): return (e.sets as Array).any(func(one): return int(one.get("reps", 0)) >= 20 and not LiftTrend.is_hold(one))) else 0
+			ask = "A set of 20 reps"
+			desc = "One set of 20 reps or more, on any lift: a lighter weight, all the way."
 		"full_coverage":
 			var parts = []
 			for r in rows:
@@ -547,15 +534,261 @@ static func card(slug: String, ctx: Dictionary, claims: Array):
 			if parts.size() < 2:
 				return null
 			var got = {}
-			for e in ctx.ex:
+			for e in ex:
 				var p2 = Dose.main_part(str(e.name))
 				got[p2] = int(got.get(p2, 0)) + (e.sets as Array).size()
 			target = parts.size()
 			progress = parts.filter(func(p): return int(got.get(p, 0)) >= COVER_SETS).size()
 			ask = "%d sets for each muscle" % COVER_SETS
 			desc = "At least %d working sets for each of today's muscles: %s." % [COVER_SETS, ", ".join(PackedStringArray(parts.map(func(p): return Dose.part_name(str(p)).to_lower())))]
+		"boss_hunt", "boss_break":
+			var rec = ctx.get("boss")
+			if not (rec is Dictionary):
+				return null
+			var start = boss_start(rec, today)
+			var open = []
+			for p in rec.parts:
+				if float(start.get(str(p.id), 0.0)) < float(p.need) - 0.0001:
+					open.append(p)
+			if open.size() < (2 if slug == "boss_hunt" else 1):
+				return null
+			var names = ", ".join(PackedStringArray(open.map(func(p): return str(p.name))))
+			if slug == "boss_hunt":
+				target = 2
+				progress = mini(2, boss_hit_today(rec, today).size())
+				ask = "Hit 2 parts of the boss"
+				desc = "Hit two parts of %s today (still standing: %s). Each part says what breaks it in WEEKLY BOSS." % [str(rec.name), names]
+			else:
+				progress = open.filter(func(p): return bool(p.done)).size()
+				progress = mini(1, int(progress))
+				ask = "Break a boss part"
+				desc = "Break one more part of %s today (still standing: %s). Each part says what breaks it in WEEKLY BOSS." % [str(rec.name), names]
 		_:
 			return null
 	return Missions._mission("t:%s:deck:%s" % [today, slug], "daily", today, title, desc, str(CARDS[slug][2]), "lift",
 		target, progress, unit, int(XP.get(heat, 200)), claims,
 		{"deck": true, "card": slug, "family": str(CARDS[slug][0]), "name": str(CARDS[slug][1]), "vibe": str(CARDS[slug][4]), "ask": ask, "heat": heat})
+
+
+# ---------------------------------------------------------------------------
+# What today's sets make
+# ---------------------------------------------------------------------------
+
+## Reps of a lift's sets (holds aside).
+static func _reps(sets: Array) -> int:
+	var n = 0
+	for one in sets:
+		if not LiftTrend.is_hold(one):
+			n += int(one.get("reps", 0))
+	return n
+
+
+## The lift whose reps come closest to `n` without going over (0 when every lift is over: a bust).
+static func _closest(ex: Array, n: int) -> float:
+	var best = 0
+	for e in ex:
+		var r = _reps(e.sets)
+		if r <= n and r > best:
+			best = r
+	return float(best)
+
+
+## Three sets of one rep count and two of another (a lift's sets, holds aside).
+static func full_house(sets: Array) -> bool:
+	var count = {}
+	for one in sets:
+		if not LiftTrend.is_hold(one) and int(one.get("reps", 0)) > 0:
+			count[int(one.reps)] = int(count.get(int(one.reps), 0)) + 1
+	var three = -1
+	for r in count:
+		if int(count[r]) >= 3:
+			three = int(r)
+	if three < 0:
+		return false
+	for r in count:
+		if int(r) != three and int(count[r]) >= 2:
+			return true
+	return false
+
+
+## The longest run of rep counts in a row among all of today's sets (6, 7, 8 is 3).
+static func run_of_reps(ex: Array) -> int:
+	var have = {}
+	for e in ex:
+		for one in e.sets:
+			if not LiftTrend.is_hold(one) and int(one.get("reps", 0)) > 0:
+				have[int(one.reps)] = true
+	var best = 0
+	for r in have:
+		if have.has(int(r) - 1):
+			continue
+		var n = 0
+		while have.has(int(r) + n):
+			n += 1
+		best = maxi(best, n)
+	return best
+
+
+## The most sets of a lift at one weight and one rep count.
+static func of_a_kind(sets: Array) -> int:
+	var best = 0
+	for a in sets:
+		if LiftTrend.is_hold(a):
+			continue
+		var n = 0
+		for b in sets:
+			if int(b.get("reps", 0)) == int(a.get("reps", 0)) and absf(float(b.get("weightKg", 0)) - float(a.get("weightKg", 0))) <= LiftTrend.SAME_KG and str(b.get("band", "")) == str(a.get("band", "")):
+				n += 1
+		best = maxi(best, n)
+	return best
+
+
+## The most lifts (of two sets or more) whose every set has the same rep count, that count shared.
+static func flush_count(ex: Array) -> int:
+	var by = {}
+	for e in ex:
+		var sets = (e.sets as Array).filter(func(one): return not LiftTrend.is_hold(one))
+		if sets.size() < 2:
+			continue
+		var r = int(sets[0].get("reps", 0))
+		if sets.all(func(one): return int(one.get("reps", 0)) == r):
+			by[r] = int(by.get(r, 0)) + 1
+	var best = 0
+	for r in by:
+		best = maxi(best, int(by[r]))
+	return best
+
+
+## The same sets as `last`: as many, each at the same weight (or band) and reps, in order.
+static func same_sets(sets: Array, last: Array) -> bool:
+	if sets.is_empty() or sets.size() != last.size():
+		return false
+	for i in range(sets.size()):
+		if int(sets[i].get("reps", 0)) != int(last[i].get("reps", 0)) or absf(float(sets[i].get("weightKg", 0)) - float(last[i].get("weightKg", 0))) > LiftTrend.SAME_KG or str(sets[i].get("band", "")) != str(last[i].get("band", "")):
+			return false
+	return true
+
+
+## A lift with free weights or the body: nothing it needs is a cable or a machine.
+static func is_free(lift: String) -> bool:
+	for n in GymKit.needs(lift):
+		if NOT_FREE.has(str(n)):
+			return false
+	return true
+
+
+## A lift done one arm or one leg at a time (its words, or reps logged as both sides added up).
+static func one_sided(lift: String, settings: Dictionary) -> bool:
+	if Sides.n(settings, lift) > 1:
+		return true
+	var low = lift.to_lower()
+	for w in ONE_SIDE_WORDS:
+		if low.contains(w):
+			return true
+	return false
+
+
+## Two different lifts whose heaviest set is the same weight.
+static func twins(ex: Array) -> bool:
+	var tops = []
+	for e in ex:
+		var t = 0.0
+		for one in e.sets:
+			t = maxf(t, float(one.get("weightKg", 0.0)))
+		if t > 0.0:
+			tops.append([Xp.normalize_exercise(str(e.name)), t])
+	for i in range(tops.size()):
+		for j in range(i + 1, tops.size()):
+			if tops[i][0] != tops[j][0] and absf(float(tops[i][1]) - float(tops[j][1])) <= LiftTrend.SAME_KG:
+				return true
+	return false
+
+
+## Three sets in a row, each lighter than the one before, the reps the same or more.
+static func drops(sets: Array) -> bool:
+	var run = 1
+	for i in range(1, sets.size()):
+		var lighter = float(sets[i].get("weightKg", 0)) < float(sets[i - 1].get("weightKg", 0)) - LiftTrend.SAME_KG and float(sets[i].get("weightKg", 0)) > 0.0
+		if lighter and int(sets[i].get("reps", 0)) >= int(sets[i - 1].get("reps", 0)):
+			run += 1
+			if run >= 3:
+				return true
+		else:
+			run = 1
+	return false
+
+
+## Five sets of five at one weight (over nothing).
+static func five_fives(sets: Array) -> bool:
+	var by = {}
+	for one in sets:
+		var w = float(one.get("weightKg", 0))
+		if int(one.get("reps", 0)) == 5 and w > 0.0:
+			var k = snappedf(w, 0.05)
+			by[k] = int(by.get(k, 0)) + 1
+	for k in by:
+		if int(by[k]) >= 5:
+			return true
+	return false
+
+
+## Today's supersets: a list of lift names per superset (two lifts or more).
+static func supersets(ex: Array) -> Array:
+	var by = {}
+	for e in ex:
+		if str(e.get("group", "")) == "":
+			continue
+		if not by.has(e.group):
+			by[e.group] = []
+		by[e.group].append(str(e.name))
+	return by.values().filter(func(g): return g.size() >= 2)
+
+
+## Lifts last done OLD_DAYS or more before today, done twice or more, not on today's plan: the most done first.
+static func old_friends(ctx: Dictionary) -> Array:
+	var cut = Dates.add_days(str(ctx.today), -OLD_DAYS)
+	var planned = {}
+	for r in ctx.rows:
+		planned[Xp.normalize_exercise(Missions.move_of(str(r.name)))] = true
+	var out = []
+	for k in ctx.known:
+		var row = ctx.known[k]
+		if str(row.last) > cut or int(row.count) < 2 or Pt.is_pt(ctx.marks, str(row.name)) or Dosage.is_mobility({"name": str(row.name), "sets": [{"reps": 1, "weightKg": 1.0}]}, ctx.marks):
+			continue
+		if planned.has(Xp.normalize_exercise(Missions.move_of(str(row.name)))):
+			continue
+		out.append(row)
+	out.sort_custom(func(a, b): return int(a.count) > int(b.count) or (int(a.count) == int(b.count) and str(a.name) < str(b.name)))
+	return out
+
+
+## A line naming a lift whose movement has other ways, for New Angle.
+static func _ways_hint(had: Array) -> String:
+	for r in had:
+		var opts = r.lift.get("options", [])
+		if opts is Array and opts.size() > 1:
+			return "%s has other ways on its row." % Missions.short_name(str(r.name))
+	return ""
+
+
+## The boss's parts as today began: {part id: what it had before today's workouts}.
+static func boss_start(rec: Dictionary, today: String) -> Dictionary:
+	var out = {}
+	for p in rec.parts:
+		out[str(p.id)] = float(p.have)
+	for h in rec.hits:
+		if str(h.date) == today:
+			for id in h.parts:
+				out[str(id)] = float(out.get(str(id), 0.0)) - float(h.parts[id])
+	return out
+
+
+## The boss's parts hit by today's workouts (their ids).
+static func boss_hit_today(rec: Dictionary, today: String) -> Array:
+	var out = []
+	for h in rec.hits:
+		if str(h.date) == today:
+			for id in h.parts:
+				if not out.has(str(id)):
+					out.append(str(id))
+	return out

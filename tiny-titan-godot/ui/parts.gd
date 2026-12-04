@@ -134,7 +134,8 @@ static func _claim(q: Dictionary, from: Control) -> void:
 	# (2026-11-29 polish: the reward rises from the key the thumb is on; the toast at the top was far away)
 	if is_instance_valid(from):
 		Kit.floater(from, "+%s XP" % Xp.fmt_int(q.xp), Pal.ACCENT, 0.0, 2)
-		Kit.floater(from, "+%s coins" % Xp.fmt_int(Wallet.xp_coins(q.xp)), Pal.ACCENT, 0.3, 1)
+		if Items.ON_SCREEN:
+			Kit.floater(from, "+%s coins" % Xp.fmt_int(Wallet.xp_coins(q.xp)), Pal.ACCENT, 0.3, 1)
 	App.claim_quest(q)
 
 
@@ -190,7 +191,8 @@ static func _collect(open: Array, scope: String, xp: int, from: Control) -> void
 		var coins = 0
 		for m in open:
 			coins += Wallet.xp_coins(m.xp)
-		Kit.floater(from, "+%s coins" % Xp.fmt_int(coins), Pal.ACCENT, 0.3, 1)
+		if Items.ON_SCREEN:
+			Kit.floater(from, "+%s coins" % Xp.fmt_int(coins), Pal.ACCENT, 0.3, 1)
 	collected[scope] = {"day": App.today, "xp": xp}
 	App.claim_quests(open)
 

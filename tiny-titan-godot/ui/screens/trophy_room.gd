@@ -31,9 +31,9 @@ static func open() -> void:
 static func _title() -> Control:
 	var h = Kit.hbox(8)
 	h.add_child(Kit.vcenter(Icons.rect("trophy", 32)))
-	var n = App.state.achievements.size()
+	var n = int(Achievements.shown_earned(App.state).count)
 	h.add_child(Kit.vcenter(Kit.tag("%d earned" % n, Pal.ACCENT, true, 13)))
-	h.add_child(Kit.vcenter(Kit.clip("of %d trophies" % Achievements.all().size(), 13, Pal.MUTED, true)))
+	h.add_child(Kit.vcenter(Kit.clip("of %d trophies" % Achievements.shown_all().size(), 13, Pal.MUTED, true)))
 	return h
 
 
@@ -58,7 +58,7 @@ static func _plank(h: int = 5) -> Control:
 
 ## Shelves of the newest trophies: a row of framed slots on a wooden plank.
 static func _shelves() -> Control:
-	var ids = App.state.achievements.keys()
+	var ids = App.state.achievements.keys().filter(func(id): return Achievements.shown(Achievements.by_id(str(id))))
 	ids.sort_custom(func(a, b): return str(App.state.achievements[a].get("at", "")) > str(App.state.achievements[b].get("at", "")))
 	var wall = PanelContainer.new()
 	wall.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -146,7 +146,8 @@ static func _plaques() -> Control:
 ## navy strip in typed colours, the old look; now the shelves' dark wall with a wooden plank to walk on.)
 static func _pets_floor():
 	var owned = App.state.get("pets", {}).keys()
-	if owned.is_empty():
+	# (companions are off the screens, Items.ON_SCREEN: no floor at all, not an empty one)
+	if owned.is_empty() or not Items.ON_SCREEN:
 		return null
 	var floor = Control.new()
 	floor.custom_minimum_size = Vector2(0, 76)
@@ -166,7 +167,7 @@ static func _pets_floor():
 	boards.offset_bottom = 72
 	floor.add_child(boards)
 	var i = 0
-	for id in owned.slice(0, 6):
+	for id in (owned if Items.ON_SCREEN else []).slice(0, 6):
 		var pv = PetView.new()
 		pv.setup(str(id), 44.0, true)
 		pv.position = Vector2(10 + i * 58, 18)

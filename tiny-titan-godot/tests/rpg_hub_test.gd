@@ -227,6 +227,11 @@ func _init() -> void:
 
 func _run() -> void:
 	await process_frame
+	# (2026-12-04) The Realm is off the screens (RpgDefs.ON_SCREEN): no tab to open, nothing of this to test.
+	if not RpgDefs.ON_SCREEN:
+		print("RPG HUB: skipped, the Realm is off the screens (RpgDefs.ON_SCREEN)")
+		quit(0)
+		return
 	app = root.get_node_or_null("App")
 	if app == null:
 		print("FAIL  no App autoload")

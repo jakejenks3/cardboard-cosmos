@@ -137,17 +137,16 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	var row = _one("try_row", 0)
 	check(row != null and _all("try_key", row).size() == m.options.size(), "its card has a TRY key for each record (%d)" % (_all("try_key", row).size() if row != null else 0))
 	await ShotHelper.snap(tree, "challenges_2_log")
-	var rep_opt = null
-	for o in m.options:
-		if str(o.type) == "reps":
-			rep_opt = o
-	var key = _one("try_key", "reps")
+	# The record of the day's deck (its first option: heavier, a rep record or a best for N, by the date).
+	var rep_opt = m.options[0]
+	var rt = str(rep_opt.type)
+	var key = _one("try_key", rt)
 	await _press(key)
 	f = _ed()
 	var e = f.lift.exercises[0]
 	var lj = e.sets.size() - 1
 	check(int(str(e.sets[lj].reps)) == int(rep_opt.reps) and is_equal_approx(float(e.sets[lj].weight), Fmt.kg_to_unit(float(rep_opt.kg), App.weight_unit())) and bool(e.sets[lj].get("goal", false)) and not (e.get("goal", {}) as Dictionary).is_empty(), "a tap makes it the goal: the last set goes for it: %s" % str(rep_opt.words))
-	var lit = _one("try_key", "reps")
+	var lit = _one("try_key", rt)
 	check(lit != null and bool(lit.get_meta("try_hit")), "and its key lights up: the set does it")
 	await ShotHelper.snap(tree, "challenges_3_hit")
 
@@ -162,7 +161,7 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 		ShotHelper.press(yes)
 	await _dismiss_reels()
 	var after = App.quests().daily.filter(func(x): return str(x.id) == str(m.id))
-	check(not after.is_empty() and bool(after[0].done) and (after[0].hit as Array).has("reps"), "the challenge is done by the rep record")
+	check(not after.is_empty() and bool(after[0].done) and (after[0].hit as Array).has(rt), "the challenge is done by the record (%s)" % rt)
 	App.go("home")
 	await ShotHelper.wait(tree, 1.0)
 	var claim = _one("challenge_claim", str(m.id), _section("today"))

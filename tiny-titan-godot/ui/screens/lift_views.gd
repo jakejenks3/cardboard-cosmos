@@ -636,7 +636,7 @@ static func _ghost_card(g: Dictionary, mode: String, wu: String) -> Card:
 	var weeks = maxi(1, int(round(float(g.days) / 7.0)))
 	c.add(_card_head("sword", "GHOST DUEL", Pal.SECOND, "you vs you, %d week%s ago" % [weeks, "" if weeks == 1 else "s"]))
 	var row = Kit.hbox(10)
-	var tex = Art.hero_texture(App.state, App.profile(), App.loadout())
+	var tex = Art.hero_texture(App.state, App.profile(), App.shown_loadout())
 	var me = PixelRect.make(tex, 1.0)
 	me.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(me)

@@ -28,7 +28,7 @@ func fill() -> void:
 	if p != null:
 		var hero = _card("HERO", null, "shield", Pal.tab("home"))
 		var row = Kit.hbox(14)
-		var pic = PixelRect.make(Art.hero_texture(App.state, p, App.loadout()), 2.0)
+		var pic = PixelRect.make(Art.hero_texture(App.state, p, App.shown_loadout()), 2.0)
 		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(pic)
 		var right = Kit.vbox(10)

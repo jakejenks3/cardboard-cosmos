@@ -252,7 +252,7 @@ func run(m: Node, t: SceneTree) -> void:
 	RecapSheet.open("month", App.today.substr(0, 7))
 	await ShotHelper.wait(tree, 0.6)
 	await _close_sheets()
-	BountyView.open()
+	WeeklyBossView.open()
 	await ShotHelper.wait(tree, 0.6)
 	await _close_sheets()
 

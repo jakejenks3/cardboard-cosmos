@@ -332,7 +332,7 @@ func _then_now() -> void:
 	var card = Kit.section("then_now", "THEN & NOW", "journey", Pal.GOOD, null, Callable(), 12, 10)
 	var heroes = Kit.hbox(0)
 	var then_tex = Art.hero_texture(Art.state_with_levels(s, LEVEL_ONE), profile, THEN_LOADOUT)
-	var now_tex = Art.hero_texture(s, profile, App.loadout())
+	var now_tex = Art.hero_texture(s, profile, App.shown_loadout())
 	var sc = _hero_scale(maxi(then_tex.get_width(), now_tex.get_width()))
 	heroes.add_child(_hero_fig(then_tex, "DAY 1", 1, false, "Day 1: " + Dates.format_date(start, {"month": "short", "day": "numeric", "year": "numeric"}), sc))
 	var mid = Kit.vbox(6)
@@ -816,12 +816,20 @@ func _set_chron_filter(id: String) -> void:
 ## The Story page's chips as they are shown: CHRONICLE_FILTERS, with the "boss"
 ## chip turned into "Bounties" (kind bounty only) while the campaign is off the
 ## screens (Campaign.ON_SCREEN).
+## (2026-12-04) With gear off the screens (Items.ON_SCREEN) there is no Loot chip, and the boss chip is the weekly
+## boss's ("Weekly bosses", kind wboss; the old bounty's wins only while gear and coins are shown).
 static func chronicle_filters() -> Array:
-	if Campaign.ON_SCREEN:
+	if Campaign.ON_SCREEN and Items.ON_SCREEN:
 		return CHRONICLE_FILTERS
 	var out = []
 	for f in CHRONICLE_FILTERS:
-		out.append({"id": "boss", "label": "Bounties", "kinds": ["bounty"]} if f.id == "boss" else f)
+		if f.id == "loot" and not Items.ON_SCREEN:
+			continue
+		if f.id == "boss":
+			var kinds = ["wboss"] + (["bounty"] if Items.ON_SCREEN else []) + (["boss"] if Campaign.ON_SCREEN else [])
+			out.append({"id": "boss", "label": "Bosses" if Campaign.ON_SCREEN else "Weekly bosses", "kinds": kinds})
+			continue
+		out.append(f)
 	return out
 
 
@@ -830,7 +838,13 @@ static func chronicle_filters() -> Array:
 ## chronicle). A campaign boss going down is no moment while the campaign is
 ## off the screens; the trophies and gear it brought stay, in their own words.
 static func story(s: Dictionary) -> Array:
-	var chron = s.chronicle + Bounty.chronicle(s)
+	# (the weekly boss's moments since 2026-12-04; the old bounty's only while the gear and coins are shown)
+	var chron = s.chronicle + WeeklyBoss.chronicle(s) + (Bounty.chronicle(s) if Items.ON_SCREEN else [])
+	# Nothing of what is off the screens: gear and companions found (Items.ON_SCREEN), a trophy no screen shows
+	# (Achievements.shown), a campaign boss going down (Campaign.ON_SCREEN).
+	if not Items.ON_SCREEN:
+		chron = chron.filter(func(e): return str(e.kind) != "item" and str(e.kind) != "pet")
+	chron = chron.filter(func(e): return str(e.kind) != "achievement" or Achievements.shown(Achievements.by_id(str(e.get("ref", "")))))
 	if Campaign.ON_SCREEN:
 		return chron
 	return chron.filter(func(e): return str(e.kind) != "boss")
@@ -845,7 +859,7 @@ static func _moment_color(kind: String) -> Color:
 	match kind:
 		"boss":
 			return Pal.HP
-		"bounty":
+		"bounty", "wboss":
 			return Pal.BOUNTY
 		"stage", "level", "start":
 			return Pal.ACCENT
@@ -866,7 +880,7 @@ func _build_chronicle() -> void:
 	var s = App.state
 	var chron = JourneyScreen.story(s)
 	if chron.is_empty():
-		add_child(Kit.empty("book", "An empty page", "Levels, %s, trophies and records land here." % ("bosses" if Campaign.ON_SCREEN else "bounties")))
+		add_child(Kit.empty("book", "An empty page", "Levels, %s, trophies and records land here." % ("bosses" if Campaign.ON_SCREEN else "weekly bosses")))
 		return
 	var filters = JourneyScreen.chronicle_filters()
 	var kinds = null

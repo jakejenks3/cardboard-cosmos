@@ -1,6 +1,7 @@
 extends SceneTree
 ## Unit test for game/day_deck.gd: the day's challenge deck drawn from the lifts planned (a prep here), what each
-## card counts from today's sets, the draw (by the date, a family once, one hard card at most, a claimed card kept),
+## card counts from today's sets (the cards remade 2026-12-04: poker hands of rep counts, exact numbers, rules,
+## exploring, supersets, set shapes, endurance, the weekly boss), the draw (by the date, a family once, one hard card at most, a claimed card kept),
 ## and how it sits in Missions.daily (in place of Show up; the free swap takes a card not drawn). Made-up data.
 ##   godot --headless --path . --script res://tests/day_deck_test.gd
 ## Prints DECK: X/Y passed and exits with 1 when anything fails.
@@ -70,39 +71,77 @@ func _init() -> void:
 		var m = DayDeck.card(str(slug), ctx, [])
 		if m != null:
 			cards[slug] = m
-	ok(DayDeck.CARDS.size() >= 25 and DayDeck.FAMILIES.size() == 8 and DayDeck.CARDS.keys().all(func(k): return DayDeck.FAMILIES.has(str(DayDeck.CARDS[k][0])) and Icons.has_icon(str(DayDeck.CARDS[k][2]))), "26 cards in 8 families, each with an icon", DayDeck.CARDS.size())
-	for slug in ["tonnage", "surge", "double_surge", "power_total", "rep_river", "set_stacker", "bw_blitz", "fast_start", "strong_finish", "tag_team", "hold_line", "record_hunter", "record_double", "record_spree", "pyramid", "back_off", "straight_sets", "by_the_book", "beat_em_all", "full_coverage"]:
+	ok(DayDeck.CARDS.size() >= 28 and DayDeck.FAMILIES.size() == 8 and DayDeck.CARDS.keys().all(func(k): return DayDeck.FAMILIES.has(str(DayDeck.CARDS[k][0])) and Icons.has_icon(str(DayDeck.CARDS[k][2]))), "30 cards in 8 families, each with an icon", DayDeck.CARDS.size())
+	# (2026-12-04, the user: the cards were all "be better") No card is about beating last time, a record or an estimate.
+	var words = ""
+	for k in DayDeck.CARDS:
+		words += " " + str(DayDeck.CARDS[k][1]) + " " + str(DayDeck.CARDS[k][4])
+	for slug in cards:
+		words += " " + str(cards[slug].desc) + " " + str(cards[slug].ask)
+	ok(not words.to_lower().contains("beat last time") and not words.to_lower().contains("record") and not words.contains("1RM"), "no card asks to beat last time, for a record or an estimate")
+	for slug in ["full_house", "straight", "four_kind", "blackjack", "flush", "hundred", "half_century", "sevens", "copycat", "free_weights", "one_side", "iron_twins", "odd_squad", "by_the_book", "explorer", "new_angle", "wild_card", "push_pull", "giant_set", "combo_chain", "pyramid", "back_off", "drop_set", "five_by_five", "century", "deep_water", "full_coverage"]:
 		ok(cards.has(slug), "the day allows %s" % slug)
-	ok(not cards.has("called_shot") and not cards.has("bigger_day") and not cards.has("mixed_bag"), "no goal picked, no split, no lift missions given: none of those", cards.keys())
+	ok(not cards.has("old_friend") and not cards.has("boss_hunt") and not cards.has("boss_break"), "no lift a month old, no boss given: none of those", cards.keys())
 	ok(cards.values().all(func(m): return not bool(m.done) and float(m.progress) == 0.0 and str(m.ask) != "" and str(m.vibe) != "" and str(m.id) == "t:%s:deck:%s" % [TODAY, m.card] and bool(m.deck) and int(m.xp) == int(DayDeck.XP[int(m.heat)])), "nothing done yet; every card says what it asks, has a vibe, its id and the XP of its heat")
-	var ton = cards.tonnage
-	ok(str(ton.unit) == "kg" and is_equal_approx(float(ton.target), 3400.0) and str(ton.ask) == "Lift 3,400 kg in all", "Tonnage Target: last times added up (3,228 kg) + 5%, up to the next 100", [ton.target, ton.ask])
-	ok(int(cards.set_stacker.target) == 14 and int(cards.rep_river.target) == 130 and int(cards.bw_blitz.target) == 29, "two sets more than 12; 114 reps + 10% up to 5; 24 pull-ups + 5", [cards.set_stacker.target, cards.rep_river.target, cards.bw_blitz.target])
-	ok(str(cards.fast_start.desc).contains("Bench Press") and str(cards.strong_finish.desc).contains("Pull-up") and str(cards.tag_team.desc).contains("Bench Press") and str(cards.tag_team.desc).contains("Bent Over Row"), "the first lift, the last, the superset by name")
-	ok(str(cards.surge.desc).contains("estimate") and str(cards.power_total.desc).contains("Estimate") and str(cards.power_total.ask).begins_with("Est. 1RMs"), "estimated one-rep maxes are said to be estimates")
+	ok(int(cards.hundred.target) == 100 and str(cards.hundred.unit) == "reps" and int(cards.blackjack.target) == 21 and int(cards.straight.target) == 5 and int(cards.odd_squad.target) == 9, "exact and counted targets")
 	ok(int(cards.full_coverage.target) == 3 and str(cards.full_coverage.desc).contains("chest") and str(cards.full_coverage.desc).contains("back"), "Full Coverage: chest, back, side delts", cards.full_coverage.desc)
-	ok(int(cards.by_the_book.target) == 4 and int(cards.hold_line.target) == 4 and int(cards.beat_em_all.target) == 4, "every prepped lift")
-	var lb = settings.duplicate(true)
-	lb.weightUnit = "lb"
-	var ton_lb = DayDeck.card("tonnage", DayDeck.context(TODAY, plan, log, {}, lb, []), [])
-	var lb_v = Fmt.kg_to_unit(float(ton_lb.target), "lb")
-	ok(str(ton_lb.ask).ends_with("lb in all") and absf(lb_v - roundf(lb_v / 500.0) * 500.0) < 0.01, "in pounds for a pounds player, a round number of them", [ton_lb.ask, lb_v])
+	ok(int(cards.by_the_book.target) == 4, "every prepped lift")
 
 	# --- the workout -------------------------------------------------------------------------------------------------
-	var done = log + [lift(TODAY, {"Bench Press - Barbell": [[8, 60], [8, 62.5], [6, 65]], "Bent Over Row - Barbell": three(10, 50),
-		"Lateral Raise - Dumbbell": [[12, 8], [12, 8], [15, 6]], "Pull-up": [[9, 0], [8, 0], [8, 0]]})]
+	_n += 1
+	var today_s = {"id": "s%d" % _n, "discipline": "lift", "date": TODAY, "createdAt": 1700000000000 + _n, "source": "manual", "exercises": [
+		{"name": "Bench Press - Barbell", "superset": "A", "sets": sets_of([[8, 60], [8, 62.5], [6, 65], [10, 50]])},
+		{"name": "Bent Over Row - Barbell", "superset": "A", "sets": sets_of(three(10, 50))},
+		{"name": "Lateral Raise - Dumbbell", "sets": sets_of(three(7, 8))},
+		{"name": "Pull-up", "sets": sets_of([[9, 0], [8, 0], [8, 0], [8, 0], [9, 0]])},
+		{"name": "Bulgarian Split Squat - Dumbbell", "sets": sets_of([[7, 50], [7, 50], [7, 50], [7, 50]])}]}
+	var done = log + [today_s]
 	var ctx2 = DayDeck.context(TODAY, plan, done, {}, settings, [])
 	var after = {}
 	for slug in cards:
 		after[slug] = DayDeck.card(str(slug), ctx2, [])
 	ok(after.keys().all(func(k): return after[k] != null), "the same cards are allowed after the workout (it depends on the plan and the days before)")
-	ok(is_equal_approx(float(after.tonnage.progress), 3152.0) and not after.tonnage.done, "Tonnage: 3,152 kg lifted, short of 3,400", after.tonnage.progress)
-	ok(after.pyramid.done and after.back_off.done and not after.straight_sets.done and int(after.straight_sets.progress) == 1, "a bench pyramid, a back-off raise, one lift as straight sets (the row)")
-	ok(after.surge.done and not after.double_surge.done, "a new best est. 1RM on the bench only")
-	ok(after.fast_start.done and after.strong_finish.done and int(after.tag_team.progress) == 1 and after.hold_line.done and not after.beat_em_all.done and int(after.beat_em_all.progress) == 3, "the bench and the pull-ups beat last time, the row held: 3 of 4 beat, none worse")
-	ok(after.record_hunter.done and int(after.set_stacker.progress) == 12 and int(after.rep_river.progress) == 116 and int(after.bw_blitz.progress) == 25, "a record; 12 sets, 116 reps, 25 bodyweight reps", [after.set_stacker.progress, after.rep_river.progress, after.bw_blitz.progress])
-	ok(after.full_coverage.done and after.by_the_book.done, "3 sets for every muscle; every prepped lift with its sets")
-	ok(DayDeck.climbs(sets_of([[5, 40], [5, 50], [5, 60]])) and not DayDeck.climbs(sets_of([[5, 40], [5, 50], [5, 50]])) and DayDeck.backs_off(sets_of([[5, 100], [10, 80]])) and not DayDeck.backs_off(sets_of([[5, 100], [5, 80]])) and DayDeck.straight(sets_of(three(5, 50))) and not DayDeck.straight(sets_of([[5, 50], [5, 50]])), "climbing, a back-off set, straight sets")
+	var did = after.keys().filter(func(k): return bool(after[k].done))
+	did.sort()
+	print("DONE: ", did)
+	for slug in ["full_house", "straight", "four_kind", "blackjack", "copycat", "one_side", "iron_twins", "odd_squad", "by_the_book", "explorer", "wild_card", "push_pull", "pyramid", "back_off", "full_coverage"]:
+		ok(bool(after[slug].done), "%s done by the workout" % slug, after[slug].progress)
+	for slug in ["giant_set", "drop_set", "five_by_five", "deep_water", "new_angle", "hundred"]:
+		ok(not bool(after[slug].done), "%s not done" % slug, after[slug].progress)
+	ok(int(after.hundred.progress) == 0, "153 reps: the Hundred Club is a bust (0)", after.hundred.progress)
+	ok(int(after.half_century.progress) == 42 and not after.half_century.done, "Half Century: the pull-ups' 42 is the closest under 50", after.half_century.progress)
+	ok(int(after.flush.progress) == 2 and int(after.combo_chain.progress) == 1 and int(after.century.progress) == 42, "a flush of 7s on two lifts; one superset; 42 pull-ups", [after.flush.progress, after.combo_chain.progress, after.century.progress])
+	ok(int(after.free_weights.progress) == 4 and after.free_weights.done, "four free-weight lifts (no cable or machine)", after.free_weights.progress)
+	ok(int(after.sevens.progress) == 2 and not after.sevens.done, "sets of 7 on two lifts of the three asked", after.sevens.progress)
+
+	# --- the hands and shapes, one by one --------------------------------------------------------------------------
+	ok(DayDeck.climbs(sets_of([[5, 40], [5, 50], [5, 60]])) and not DayDeck.climbs(sets_of([[5, 40], [5, 50], [5, 50]])) and DayDeck.backs_off(sets_of([[5, 100], [10, 80]])) and not DayDeck.backs_off(sets_of([[5, 100], [5, 80]])), "climbing, a back-off set")
+	ok(DayDeck.full_house(sets_of([[8, 50], [8, 50], [8, 50], [6, 60], [6, 60]])) and not DayDeck.full_house(sets_of([[8, 50], [8, 50], [8, 50], [6, 60]])) and not DayDeck.full_house(sets_of(three(8, 50) + [[8, 50], [8, 50]])), "a full house: three of one, two of another")
+	ok(DayDeck.run_of_reps([{"sets": sets_of([[6, 1], [7, 1]])}, {"sets": sets_of([[8, 1], [10, 1], [9, 1]])}]) == 5 and DayDeck.run_of_reps([{"sets": sets_of([[6, 1], [8, 1]])}]) == 1, "a straight across lifts")
+	ok(DayDeck.of_a_kind(sets_of([[8, 50], [8, 50], [8, 50], [8, 50]])) == 4 and DayDeck.of_a_kind(sets_of([[8, 50], [8, 52.5], [8, 50], [8, 50]])) == 3, "four of a kind: one weight, one rep count")
+	ok(DayDeck.drops(sets_of([[8, 60], [8, 50], [10, 40]])) and not DayDeck.drops(sets_of([[8, 60], [6, 50], [10, 40]])), "a drop set: lighter each time, the reps holding")
+	ok(DayDeck.five_fives(sets_of([[5, 80], [5, 80], [5, 80], [5, 80], [5, 80]])) and not DayDeck.five_fives(sets_of([[5, 80], [5, 80], [5, 80], [5, 80], [4, 80]])), "five by five")
+	ok(DayDeck.same_sets(sets_of(three(10, 50)), sets_of(three(10, 50))) and not DayDeck.same_sets(sets_of(three(10, 50)), sets_of([[10, 50], [10, 50], [11, 50]])), "copycat: the same sets")
+	ok(DayDeck.is_free("Bench Press - Barbell") and DayDeck.is_free("Pull-up") and not DayDeck.is_free("Tricep Pushdown - Cable") and not DayDeck.is_free("Leg Press"), "free weights: not a cable or a machine")
+	ok(DayDeck.one_sided("Dumbbell Row - Single arm", {}) and DayDeck.one_sided("Walking Lunge - Dumbbell", {}) and not DayDeck.one_sided("Bench Press - Barbell", {}), "one side at a time by the words")
+
+	# --- the boss's parts ---------------------------------------------------------------------------------------------
+	var rec = {"name": "Test Ogre", "parts": [{"id": "heavy", "name": "Horns", "need": 2.0, "have": 1.0, "done": false},
+		{"id": "new", "name": "Wings", "need": 1.0, "have": 1.0, "done": true}, {"id": "days", "name": "Tail", "need": 3.0, "have": 1.0, "done": false}],
+		"hits": [{"date": "2026-11-30", "parts": {"heavy": 1.0}}, {"date": TODAY, "parts": {"new": 1.0, "days": 1.0}}]}
+	var ctxb = DayDeck.context(TODAY, plan, done, {}, settings, [], rec)
+	var hunt = DayDeck.card("boss_hunt", ctxb, [])
+	var brk = DayDeck.card("boss_break", ctxb, [])
+	ok(hunt != null and int(hunt.target) == 2 and bool(hunt.done) and str(hunt.desc).contains("Test Ogre"), "Boss Hunt: two parts hit today", hunt)
+	ok(brk != null and bool(brk.done), "Part Breaker: Wings broke today", brk)
+	var start = DayDeck.boss_start(rec, TODAY)
+	ok(is_equal_approx(float(start.new), 0.0) and is_equal_approx(float(start.heavy), 1.0), "the parts as the day began", start)
+	rec.parts[0].have = 2.0
+	rec.parts[0].done = true
+	rec.parts[2].have = 3.0
+	rec.parts[2].done = true
+	rec.hits = [{"date": "2026-11-30", "parts": {"heavy": 2.0, "new": 1.0, "days": 3.0}}]
+	ok(DayDeck.card("boss_hunt", DayDeck.context(TODAY, plan, done, {}, settings, [], rec), []) == null, "a boss broken before today: no hunt card")
 
 	# --- the draw -----------------------------------------------------------------------------------------------------
 	var lms = Missions.daily(TODAY, {"sessions": log, "pt": {}, "settings": settings, "reading": []}, {"levels": {"hero": {"level": 5}}, "sessionXp": {}}, []).filter(func(m): return bool(m.get("challenge", false)))
@@ -126,27 +165,6 @@ func _init() -> void:
 	var spare_id = str(d1.spare[0].id)
 	var kept = DayDeck.deal(TODAY, plan, log, {}, settings, lms, [{"questId": spare_id, "xp": 150}])
 	ok(kept.deck.any(func(m): return str(m.id) == spare_id and bool(m.claimed)), "a card claimed today stays in the deck", kept.deck.map(func(m): return m.id))
-	var with_mix = DayDeck.context(TODAY, plan, log, {}, settings, lms)
-	ok(DayDeck.card("mixed_bag", with_mix, []) != null and DayDeck.card("hat_trick", with_mix, []) != null and DayDeck.card("clean_sweep", with_mix, []) != null, "with four lift missions: Mixed Bag, Hat Trick, Clean Sweep")
-	var sp = DayDeck.card("specialist", with_mix, [])
-	ok(sp == null or (str(sp.title).begins_with("Double ") and int(sp.target) == 2), "Double <kind>: a kind offered on two lifts", sp)
-
-	# A goal picked in the prep: Called Shot.
-	var pl_goal = prep_lifts.duplicate(true)
-	var st_goal = settings.duplicate(true)
-	st_goal.preps[TODAY].lifts = pl_goal
-	var heavier = {}
-	for o in lms[0].options:
-		if str(o.type) == "heavier":
-			heavier = o
-	if not heavier.is_empty():
-		st_goal = st_goal.duplicate(true)
-		st_goal.preps = Prep.with_goal(st_goal, TODAY, "Bench Press - Barbell", heavier, TODAY, plan.lifts, 2.5)
-		var gplan = Missions.day_plan(log, TODAY, {}, st_goal)
-		var glms = Missions.daily(TODAY, {"sessions": log, "pt": {}, "settings": st_goal, "reading": []}, {"levels": {"hero": {"level": 5}}, "sessionXp": {}}, []).filter(func(m): return bool(m.get("challenge", false)))
-		var cs = DayDeck.card("called_shot", DayDeck.context(TODAY, gplan, log, {}, st_goal, glms), [])
-		ok(cs != null and int(cs.target) == 1 and str(cs.desc).contains("Bench Press"), "a goal in the prep: Called Shot", cs)
-
 	# No lifts, or a rest day: no deck.
 	ok(DayDeck.deal(TODAY, {"lifts": []}, log, {}, settings, [], []).deck.is_empty(), "no lifts planned: no deck")
 	var rest = settings.duplicate(true)

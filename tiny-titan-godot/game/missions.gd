@@ -1661,7 +1661,7 @@ static func daily(today: String, data: Dictionary, state: Dictionary, claims: Ar
 	# what the day's lifts allow (tonnage, estimated strength, kinds of lift mission, records, set shapes...). It
 	# takes the place of "Show up" and of the old "Record hunter" (one of its cards now).
 	var lift_ms = out.filter(func(m): return bool(m.get("challenge", false)))
-	var deck = DayDeck.deal(today, plan, sessions, marks, settings, lift_ms, claims).deck
+	var deck = DayDeck.deal(today, plan, sessions, marks, settings, lift_ms, claims, WeeklyBoss.record(state, Dates.week_key(today))).deck
 	if not deck.is_empty() and show_at >= 0:
 		out.remove_at(show_at)
 	out.append_array(deck)
@@ -1807,7 +1807,7 @@ static func rerolled(list: Array, id: String, today: String, data: Dictionary, s
 	var sessions = data.get("sessions", [])
 	var settings = data.get("settings", {})
 	var plan = day_plan(sessions, today, data.get("pt", {}), settings)
-	var more = DayDeck.deal(today, plan, sessions, data.get("pt", {}), settings, list.filter(func(m): return bool(m.get("challenge", false))), claims).spare
+	var more = DayDeck.deal(today, plan, sessions, data.get("pt", {}), settings, list.filter(func(m): return bool(m.get("challenge", false))), claims, WeeklyBoss.record(state, Dates.week_key(today))).spare
 	for sp in more + spares(today, data, state, claims):
 		if not have.has(str(sp.id)):
 			sp["rerolled"] = true
@@ -1911,8 +1911,12 @@ static func weekly(wk: String, today: String, data: Dictionary, state: Dictionar
 			# lift and day.
 			if Challenges.any_record(LiftTrend.real_sets(ex.get("sets", [])), _history_before(sessions, n, str(s.date))):
 				record_days["%s|%s" % [str(s.date), Xp.normalize_exercise(n)]] = true
-	out.append(_mission("tw:%s:record" % wk, "weekly", wk, "Record week", "Set %d records this week: heavier than ever, or more reps at a weight than ever. One per lift a day." % RECORDS_A_WEEK, "trophy", "lift", RECORDS_A_WEEK, mini(RECORDS_A_WEEK, record_days.size()), "", 400, claims))
-	out.append(_mission("tw:%s:new" % wk, "weekly", wk, "Explore", "Try a movement you have never done this week.", "sparkle", "lift", 1, new_moves.size(), "", 300, claims))
+	# (From WeeklyBoss.TRIM_FROM the weekly boss's parts ask for records, new lifts and a muscle's sets: these three
+	# weekly missions would say the same twice, so they are left out.)
+	var boss_says = WeeklyBoss.trims(wk)
+	if not boss_says:
+		out.append(_mission("tw:%s:record" % wk, "weekly", wk, "Record week", "Set %d records this week: heavier than ever, or more reps at a weight than ever. One per lift a day." % RECORDS_A_WEEK, "trophy", "lift", RECORDS_A_WEEK, mini(RECORDS_A_WEEK, record_days.size()), "", 400, claims))
+		out.append(_mission("tw:%s:new" % wk, "weekly", wk, "Explore", "Try a movement you have never done this week.", "sparkle", "lift", 1, new_moves.size(), "", 300, claims))
 
 	if not marks.is_empty():
 		var rows = Pt.status(sessions, marks, today)
@@ -1967,7 +1971,7 @@ static func weekly(wk: String, today: String, data: Dictionary, state: Dictionar
 	# (No run mission for the week: the run's goals show on its day only.)
 
 	# A muscle's week: the muscle being built that fell furthest short last week, its least in this week.
-	var cp = challenge_part(sessions, marks, settings, wk)
+	var cp = "" if boss_says else challenge_part(sessions, marks, settings, wk)
 	if cp != "":
 		var t = Dose.plan_of(settings).targets[cp]
 		var days_in = mini(7, Dates.days_between(wk, today) + 1)
@@ -2208,7 +2212,7 @@ static func evening_text(plan: Dictionary, sessions: Array, today: String, perfe
 
 
 ## The plan and the day's missions in a few short lines (a phone notification).
-static func morning_text(plan: Dictionary, daily_missions: Array, wu: String, du: String = "km") -> String:
+static func morning_text(plan: Dictionary, daily_missions: Array, wu: String, du: String = "km", boss = null) -> String:
 	var fmt_w = func(kg): return Fmt.fmt_weight(float(kg), wu)
 	var lines = []
 	if bool(plan.get("off", false)):
@@ -2265,6 +2269,11 @@ static func morning_text(plan: Dictionary, daily_missions: Array, wu: String, du
 	var cards = daily_missions.filter(func(m): return bool(m.get("deck", false)))
 	if not cards.is_empty():
 		lines.append("Today's challenges: %s" % ", ".join(PackedStringArray(cards.map(func(m): return "%s (%s)" % [str(m.title), str(m.get("ask", "")).to_lower()]))))
+	# The week's boss (WeeklyBoss): the parts still to break, each with what breaks it.
+	if boss is Dictionary and not bool(boss.get("defeated", false)):
+		var open_parts = (boss.get("parts", []) as Array).filter(func(p): return not bool(p.get("done", false)))
+		if not open_parts.is_empty():
+			lines.append("Weekly boss, %s: %s" % [str(boss.get("name", "")), "; ".join(PackedStringArray(open_parts.map(func(p): return "%s (%s)" % [str(p.get("name", "")), WeeklyBoss.words_for(p, wu, du)])))])
 	if not plan.pt.is_empty():
 		var names = []
 		for r in plan.pt:

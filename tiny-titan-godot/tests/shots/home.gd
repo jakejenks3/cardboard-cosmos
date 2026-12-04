@@ -127,7 +127,8 @@ func _sections(main: Node) -> void:
 			nodes[str(n.get_meta("section"))] = n
 	print("sections: ", order)
 	# (2026-12-03: CHALLENGES, id "missions", right under Today)
-	var want = ["today", "missions", "ahead", "todo", "reading", "adventure", "week", "goals", "recent"]
+	# (2026-12-04: the WEEKLY BOSS under the challenges; the ADVENTURE section with the bounty is gone)
+	var want = ["today", "missions", "weekly_boss", "ahead", "todo", "reading", "week", "goals", "recent"]
 	var last = -1
 	var in_order = true
 	for id in want:
@@ -137,7 +138,7 @@ func _sections(main: Node) -> void:
 		if at < last:
 			in_order = false
 		last = at
-	check(in_order, "the sections come in order: today, challenges, coming up, to do, reading, adventure, your week, almost there, recent")
+	check(in_order, "the sections come in order: today, challenges, weekly boss, coming up, to do, reading, your week, almost there, recent")
 	check(order.size() > 0 and order[0] == "today", "Today is the first section")
 	# (2026-11-28) The day's lift challenges are inside the Today card's lift rows: no section of their own, and
 	# MISSIONS does not list a challenge the card shows.
@@ -154,24 +155,29 @@ func _sections(main: Node) -> void:
 		var deck = App.quests().daily.filter(func(m): return bool(m.get("deck", false)))
 		var shown_cards = ShotHelper.walk(nodes.missions).filter(func(n): return n.has_meta("deck_card"))
 		check(shown_cards.size() == deck.size(), "CHALLENGES shows the day's deck (%d cards)" % shown_cards.size())
-	for id in ["today", "todo", "reading", "missions", "adventure", "week"]:
+	for id in ["today", "todo", "reading", "missions", "weekly_boss", "week"]:
 		check(order.has(id), "the %s section is there" % id)
 	check(screen.get_theme_constant("separation") == HomeScreen.SECTION_GAP, "sections are %d apart" % HomeScreen.SECTION_GAP)
 	var perfect = App.quests().daily.filter(func(m): return bool(m.get("perfect", false)))
 	if nodes.has("missions") and not perfect.is_empty():
 		check(ShotHelper.walk(nodes.missions).filter(func(n): return n.has_meta("perfect_row")).size() == 1, "the perfect-day chest is in CHALLENGES, once")
 	check(ShotHelper.find_text(main, "Feeling") == null, "the Feeling question is gone")
-	# ADVENTURE: the weekly bounty; the campaign boss above it only while the
-	# campaign is on the screens (Campaign.ON_SCREEN, off since 2026-11-25).
-	if nodes.has("adventure"):
-		var adv = nodes.adventure
-		var views = ShotHelper.walk(adv).filter(func(n): return n is BossView)
-		var boss_row = ShotHelper.find_text(adv, "CAMPAIGN BOSS") != null
-		check(boss_row == Campaign.ON_SCREEN, "the Adventure section %s the campaign boss" % ("shows" if Campaign.ON_SCREEN else "does not show"))
-		check(views.filter(func(v): return str(v._boss_id).begins_with("wk_")).size() == 1 and views.size() == (2 if Campaign.ON_SCREEN else 1), "it shows this week's bounty monster (%d monsters drawn)" % views.size())
-		if not Campaign.ON_SCREEN:
-			var words = ShotHelper.all_text(screen)
-			var named = Campaign.bosses().filter(func(b): return words.contains(str(b.name))).map(func(b): return str(b.name))
-			check(named.is_empty() and not words.to_lower().contains("boss"), "no word of the Hero tab names a campaign boss %s" % str(named))
-			var goal_keys = App.next_goals(3).map(func(g): return str(g.key))
-			check(goal_keys.filter(func(k): return Campaign.is_goal_key(k)).is_empty(), "Almost there has no campaign goal (%s)" % ", ".join(PackedStringArray(goal_keys)))
+	# WEEKLY BOSS (WeeklyBoss, 2026-12-04): this week's monster, a slip per part, and what today's lifts would hit.
+	check(not order.has("adventure"), "no ADVENTURE section any more")
+	if nodes.has("weekly_boss"):
+		var wbs = nodes.weekly_boss
+		var views = ShotHelper.walk(wbs).filter(func(n): return n is BossView)
+		check(views.size() == 1 and str(views[0]._boss_id) == str(App.boss().monster), "it shows this week's monster")
+		var slips = ShotHelper.walk(wbs).filter(func(n): return n.has_meta("boss_part"))
+		check(slips.size() == App.boss().parts.size(), "a slip per part (%d)" % slips.size())
+		var open_parts = App.boss().parts.filter(func(p): return not bool(p.done))
+		var tips = ShotHelper.walk(wbs).filter(func(n): return n.has_meta("boss_tip"))
+		check(tips.size() >= open_parts.size(), "every part still to break says what to do (%d tips, %d open)" % [tips.size(), open_parts.size()])
+		for t in tips:
+			print("BOSS TIP ", t.get_meta("boss_tip"), ": ", t.text)
+	if not Campaign.ON_SCREEN:
+		var words = ShotHelper.all_text(screen)
+		var named = Campaign.bosses().filter(func(b): return words.contains(str(b.name))).map(func(b): return str(b.name))
+		check(named.is_empty(), "no word of the Hero tab names a campaign boss %s" % str(named))
+		var goal_keys = App.next_goals(3).map(func(g): return str(g.key))
+		check(goal_keys.filter(func(k): return Campaign.is_goal_key(k)).is_empty(), "Almost there has no campaign goal (%s)" % ", ".join(PackedStringArray(goal_keys)))

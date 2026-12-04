@@ -103,7 +103,9 @@ static func settled(saved: Dictionary, today: String, hour: int) -> bool:
 
 ## The mornings to leave with ntfy now, the ones still ahead: today's (before
 ## its time) and the next DAYS_AHEAD days'.
-static func jobs(saved: Dictionary, today: String, now_unix: int, bias_min: int) -> Array:
+## `boss`: this week's weekly boss as it stands (WeeklyBoss.record), named in the mornings of this week only (its parts
+## still to break; a part broken since changes the text, which the correction rules already allow for).
+static func jobs(saved: Dictionary, today: String, now_unix: int, bias_min: int, boss = null) -> Array:
 	var st = saved.get("settings", {})
 	var m = settings(st)
 	var marks = saved.get("pt", {}) if saved.get("pt") is Dictionary else {}
@@ -116,7 +118,8 @@ static func jobs(saved: Dictionary, today: String, now_unix: int, bias_min: int)
 		var plan = Missions.day_plan(forecast(saved, today, day), day, marks, st)
 		out.append({"day": day, "at": at, "id": seq_id(day),
 			"title": "Tiny Titan - %s" % Dates.format_date(day, {"weekday": "short", "month": "short", "day": "numeric"}),
-			"text": Missions.morning_text(plan, [], str(st.get("weightUnit", "kg")), str(st.get("distanceUnit", "km")))})
+			"text": Missions.morning_text(plan, [], str(st.get("weightUnit", "kg")), str(st.get("distanceUnit", "km")),
+				boss if Dates.week_key(day) == Dates.week_key(today) else null)})
 	return out
 
 
@@ -249,7 +252,7 @@ func run() -> void:
 	var today = str(_app().today)
 	var is_settled = settled(saved, today, _hour())
 	var failed = ""
-	for j in jobs(saved, today, now, bias_min()):
+	for j in jobs(saved, today, now, bias_min(), _app().boss()):
 		var sig = sig_of(j, str(m.topic))
 		var what = action(j, _left.get(j.day), sig, today, is_settled)
 		if what == "":
@@ -285,7 +288,7 @@ func send_test() -> Dictionary:
 	var m = settings(st)
 	var marks = saved.get("pt", {}) if saved.get("pt") is Dictionary else {}
 	var plan = Missions.day_plan(saved.get("sessions", []), _app().today, marks, st)
-	var job = {"title": "Tiny Titan - test", "text": Missions.morning_text(plan, [], str(st.get("weightUnit", "kg")), str(st.get("distanceUnit", "km")))}
+	var job = {"title": "Tiny Titan - test", "text": Missions.morning_text(plan, [], str(st.get("weightUnit", "kg")), str(st.get("distanceUnit", "km")), _app().boss())}
 	return await post(str(m.server), "/", body(job, str(m.topic)))
 
 

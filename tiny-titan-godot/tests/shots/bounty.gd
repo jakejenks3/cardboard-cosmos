@@ -45,6 +45,16 @@ func card_of(root: Node, text: String):
 func run(m: Node, t: SceneTree) -> void:
 	main = m
 	tree = t
+	# (2026-12-04: the bounty is off the screens with the gear and coins, Items.ON_SCREEN; the weekly boss took its
+	# place: tests/shots/boss.gd. Only the recaps are walked through then.)
+	if Items.ON_SCREEN:
+		await _bounty_part()
+	else:
+		print("NOTE the bounty is off the screens: recaps only")
+	await _recaps()
+
+
+func _bounty_part() -> void:
 	var w = Bounty.of(App.state)
 	var cur = w.current
 	var mon = Bounty.monster(cur.monster)
@@ -134,6 +144,9 @@ func run(m: Node, t: SceneTree) -> void:
 	check(ShotHelper.find_text(main, "Bounty: ") != null or ShotHelper.find_text(main, "Crushed ") != null, "bounty wins are in the Story")
 	await ShotHelper.snap(tree, "bounty_08_story")
 
+
+
+func _recaps() -> void:
 	# --- recaps ----------------------------------------------------------------------------------
 	App.go("journey", "stats")
 	await ShotHelper.wait(tree, 0.8)

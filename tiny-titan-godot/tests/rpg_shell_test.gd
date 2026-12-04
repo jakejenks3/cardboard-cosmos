@@ -317,7 +317,8 @@ func _run() -> void:
 	ok(not raw_campaign.is_empty() and int(app.state.campaign.totalDamage) > 0, "the rules still run the campaign: damage is dealt and its goals are among the nearest (%d of them)" % raw_campaign.size(), raw.map(func(g): return str(g.key)))
 	var shown = app.next_goals(100000)
 	ok(shown.filter(func(g): return Campaign.is_goal_key(g.key)).is_empty(), "App.next_goals leaves every campaign goal out", shown.map(func(g): return str(g.key)))
-	var want_keys = raw.filter(func(g): return not Campaign.is_goal_key(g.key) and not (g.get("discipline") != null and Misc.SIDE.has(str(g.discipline)))).map(func(g): return str(g.key))
+	# (2026-12-04) Nor gear, companions or a trophy no screen shows (Items.ON_SCREEN, Achievements.shown).
+	var want_keys = raw.filter(func(g): return not Campaign.is_goal_key(g.key) and not (g.get("discipline") != null and Misc.SIDE.has(str(g.discipline))) and (Items.ON_SCREEN or not (str(g.key).begins_with("i:") or str(g.key).begins_with("p:"))) and (not str(g.key).begins_with("a:") or Achievements.shown(Achievements.by_id(str(g.key).substr(2))))).map(func(g): return str(g.key))
 	ok(shown.map(func(g): return str(g.key)) == want_keys and not want_keys.is_empty(), "and keeps the others, in the rules' order", [shown.map(func(g): return str(g.key)), want_keys])
 	ok(app.next_goals(2).size() == mini(2, want_keys.size()) and app.next_goals(2).map(func(g): return str(g.key)) == want_keys.slice(0, 2), "the limit counts what is shown, not what was skipped")
 
@@ -337,7 +338,7 @@ func _run() -> void:
 	var last_trophy = Achievements.by_id("zone_6")
 	var bounty_trophy = Achievements.by_id("bounty_1")
 	ok(adventure_cls.trophy_words(last_trophy, false) == Campaign.RESTING and adventure_cls.trophy_words(last_trophy, true).contains("The Old You"), "the cabinet: a campaign trophy not earned is a campaign reward, an earned one keeps its words", adventure_cls.trophy_words(last_trophy, false))
-	ok(adventure_cls.trophy_words(bounty_trophy, false) == "Win a weekly bounty.", "the cabinet: a bounty trophy keeps its words", adventure_cls.trophy_words(bounty_trophy, false))
+	ok(adventure_cls.trophy_words(bounty_trophy, false) == str(bounty_trophy.desc) and str(bounty_trophy.desc).contains("weekly boss"), "the cabinet: a weekly boss trophy keeps its words", adventure_cls.trophy_words(bounty_trophy, false))
 
 	# --- the Story page and the recap (a year of made-up training) ------------------------------------
 	var year = shots.demo_saved("year")
@@ -347,11 +348,13 @@ func _run() -> void:
 	var boss_moments = st.chronicle.filter(func(e): return str(e.kind) == "boss")
 	ok(boss_moments.size() >= 3 and st.campaign.defeated.size() == boss_moments.size(), "a year of training: the rules have beaten bosses (%d)" % boss_moments.size())
 	var story = journey_cls.story(st)
-	ok(story.filter(func(e): return str(e.kind) == "boss").is_empty() and story.size() == st.chronicle.size() - boss_moments.size() + Bounty.chronicle(st).size(), "the Story leaves the boss moments out and keeps every other one, bounty wins among them", [story.size(), st.chronicle.size(), boss_moments.size()])
+	# (2026-12-04) The weekly boss's moments in, the old bounty's out; nothing of gear, companions or a hidden trophy.
+	var off_moments = st.chronicle.filter(func(e): return str(e.kind) == "boss" or (not Items.ON_SCREEN and (str(e.kind) == "item" or str(e.kind) == "pet")) or (str(e.kind) == "achievement" and not Achievements.shown(Achievements.by_id(str(e.get("ref", ""))))))
+	ok(story.filter(func(e): return ["boss", "item", "pet", "bounty"].has(str(e.kind))).is_empty() and story.size() == st.chronicle.size() - off_moments.size() + WeeklyBoss.chronicle(st).size(), "the Story leaves the campaign, gear and hidden trophies out and keeps every other one, weekly bosses among them", [story.size(), st.chronicle.size(), off_moments.size()])
 	ok(str(story[0].kind) == str(st.chronicle[0].kind) and str(story[0].date) == str(st.chronicle[0].date), "it still begins where the log began")
 	var chips = journey_cls.chronicle_filters()
 	var chip = chips.filter(func(f): return str(f.id) == "boss")
-	ok(chips.size() == journey_cls.CHRONICLE_FILTERS.size() and chip.size() == 1 and str(chip[0].label) == "Bounties" and chip[0].kinds == ["bounty"] and chips.filter(func(f): return str(f.label) == "Bosses").is_empty(), "its \"Bosses\" chip is \"Bounties\", bounty wins only", chips.map(func(f): return str(f.label)))
+	ok(chip.size() == 1 and str(chip[0].label) == "Weekly bosses" and chip[0].kinds == ["wboss"] and chips.filter(func(f): return str(f.id) == "loot").is_empty(), "its boss chip is \"Weekly bosses\", and there is no Loot chip", chips.map(func(f): return str(f.label)))
 	var facts = FunFacts.fun_facts(st)
 	ok(facts.filter(func(f): return str(f.detail).contains("bosses")).size() == 1, "the rules still have the damage fact (the Stats page leaves it out)")
 	var boss_day = str(st.campaign.defeated[st.campaign.defeated.keys()[0]].at)
@@ -363,11 +366,10 @@ func _run() -> void:
 	ok(_boss_words(poster).is_empty() and _words(poster).filter(func(w): return w.begins_with("Defeated ")).is_empty() and _words(poster).has("SESSIONS"), "its poster has no \"Defeated ...\" line and no boss word", _boss_words(poster))
 	poster.queue_free()
 
-	# --- the shell: six tabs, the Log key where it was ------------------------------------------------
+	# --- the shell (2026-12-04: no Armory, no Realm: four tabs, the Log key in the middle) ------------------------
 	var main_script = load("res://main.gd")
 	var tabs = main_script.TABS
-	ok(tabs.size() == 6 and tabs.map(func(t): return str(t.id)) == ["home", "adventure", "log", "journey", "armory", "realm"], "six tabs: Hero, Adventure, Log, Journey, Armory, Realm", tabs.map(func(t): return str(t.id)))
-	ok(str(tabs[2].id) == "log" and str(tabs[5].label) == "Realm" and str(tabs[5].icon) == "realm", "Log is the third, Realm the last")
+	ok(tabs.size() == 6 and tabs.map(func(t): return str(t.id)) == ["home", "adventure", "log", "journey", "armory", "realm"], "the catalog still has six tabs: Hero, Adventure, Log, Journey, Armory, Realm", tabs.map(func(t): return str(t.id)))
 	ok(tabs.all(func(t): return main_script.SCREENS.has(t.id) and ResourceLoader.exists(main_script.SCREENS[t.id]) and Pal.TAB_ACCENT.has(t.id) and main_script.TAB_STRETCH.has(t.id)) and str(main_script.SCREENS.realm) == "res://ui/rpg/realm.gd", "every tab has a screen, an accent and a share of the bar")
 	var main = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -379,147 +381,74 @@ func _run() -> void:
 		await _frames(4)
 	ok(is_equal_approx(main.size.x, 440.0) and is_equal_approx(main._column.size.x, 440.0), "the shell is 440 wide, a phone's width", [main.size, root.size])
 	var keys = _with_meta(main._nav_row, "tab")
-	ok(keys.size() == 6 and keys.map(func(k): return str(k.get_meta("tab"))) == ["home", "adventure", "log", "journey", "armory", "realm"], "the bar has the six keys in order", keys.map(func(k): return str(k.get_meta("tab"))))
-	# What five equal tabs gave: the same row laid out by the engine with five keys.
+	var want_tabs = ["home", "adventure", "log", "journey"] + (["armory"] if Items.ON_SCREEN else []) + (["realm"] if RpgDefs.ON_SCREEN else [])
+	ok(keys.map(func(k): return str(k.get_meta("tab"))) == want_tabs, "the bar has the keys of what is on the screens, in order", keys.map(func(k): return str(k.get_meta("tab"))))
 	var bar_w = main._nav_row.size.x
-	var five = HBoxContainer.new()
-	five.add_theme_constant_override("separation", 0)
-	for i in range(5):
-		var b = Button.new()
-		b.flat = true
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(56, 64)
-		five.add_child(b)
-	root.add_child(five)
-	five.size = Vector2(bar_w, 64)
-	await _frames(3)
-	var was = five.get_child(2)
-	var log_key = keys[2] if keys.size() == 6 else null
-	ok(log_key != null and is_equal_approx(bar_w, 432.0), "the bar is 432 wide inside its frame", bar_w)
-	if log_key != null:
-		print("  the Log key: x %s, %s wide, of a bar of %s (five equal tabs: x %s, %s wide); window %s" % [str(log_key.position.x), str(log_key.size.x), str(bar_w), str(was.position.x), str(was.size.x), str(root.size)])
-		ok(absf(log_key.position.x - was.position.x) <= 1.0 and absf(log_key.size.x - was.size.x) <= 1.0, "the Log key is where five equal tabs had it, to the pixel (x %s w %s; five tabs: x %s w %s)" % [str(log_key.position.x), str(log_key.size.x), str(was.position.x), str(was.size.x)])
-		ok(absf(log_key.position.x - bar_w * 2.0 / 5.0) <= 1.0 and absf(log_key.size.x - bar_w / 5.0) <= 1.0, "that is two fifths in and a fifth wide", [log_key.position.x, log_key.size.x])
-		ok(absf(keys[0].size.x - was.size.x) <= 1.0 and absf(keys[1].position.x - five.get_child(1).position.x) <= 1.0, "Hero and Adventure did not move either")
-		ok(absf(log_key.get_global_rect().get_center().x - 220.0) <= 1.0, "its middle is the middle of the screen", log_key.get_global_rect().get_center().x)
-		var narrow = [keys[3].size.x, keys[4].size.x, keys[5].size.x]
-		ok(narrow.all(func(w): return w >= 57.0 and w <= 58.0) and is_equal_approx(keys[5].position.x + keys[5].size.x, bar_w) and keys[5].custom_minimum_size.x == 48.0 and keys[0].custom_minimum_size.x == 56.0, "Journey, Armory and Realm share the rest (57 or 58 each, least 48) and the bar is full", narrow)
-	five.queue_free()
-	# The dot: on the bar only while the chest check says a chest waits (it is turned
-	# on and off for real at the end of this test); a key asked for one has it.
-	ok(_with_meta(main._nav_row, "tab_dot").is_empty() == (not RpgBoosts.chest_waiting(app.state, app.reading(), app.rpg(), today)), "the Realm tab shows its dot only while a chest waits")
-	var with_dot = main._nav_button(tabs[5], false, 0, true)
-	var without = main._nav_button(tabs[5], false, 0, false)
+	ok(is_equal_approx(bar_w, 432.0), "the bar is 432 wide inside its frame", bar_w)
+	if keys.size() == 4:
+		var log_key = keys[2]
+		ok(absf(log_key.get_global_rect().get_center().x - main._nav_row.get_global_rect().position.x - bar_w * 2.5 / 4.0) <= 40.0 and is_equal_approx(keys[3].position.x + keys[3].size.x, bar_w), "four keys fill the bar, the Log key third", [log_key.position.x, log_key.size.x])
+	ok(_with_meta(main._nav_row, "tab_dot").is_empty() or RpgDefs.ON_SCREEN, "no Realm dot while the Realm is off")
 	var with_count = main._nav_button(tabs[1], false, 3, false)
-	ok(_with_meta(with_dot, "tab_dot").size() == 1 and str(_with_meta(with_dot, "tab_dot")[0].get_meta("tab_dot")) == "realm" and _words(with_dot).filter(func(w): return w.is_valid_int()).is_empty(), "a tab key with a dot: one dot and no number")
-	ok(_with_meta(without, "tab_dot").is_empty() and _with_meta(with_count, "tab_dot").is_empty() and _words(with_count).has("3"), "without one: none; the Adventure tab's count is a number as before")
-	with_dot.free()
-	without.free()
+	ok(_with_meta(with_count, "tab_dot").is_empty() and _words(with_count).has("3"), "the Adventure tab's count is a number as before")
 	with_count.free()
 
-	# --- the Hero tab: no boss ----------------------------------------------------------------------------
+	# --- the Hero tab: the weekly boss, no campaign ---------------------------------------------------------
 	app.go("home")
 	await _frames(4)
 	var hero = main._screen
 	ok(_is(hero, "HomeScreen"), "the Hero tab is up")
 	var sections = _with_meta(hero, "section").map(func(n): return str(n.get_meta("section")))
-	ok(sections.has("adventure") and sections.has("today") and sections.has("missions"), "it has its sections, Adventure among them", sections)
-	ok(_boss_words(hero).is_empty(), "no word on it names a campaign boss or says \"boss\"", _boss_words(hero))
+	ok(sections.has("today") and sections.has("missions") and sections.has("weekly_boss") and not sections.has("adventure"), "it has its sections: the weekly boss, no campaign", sections)
+	var campaign_names = _boss_words(hero).filter(func(w): return not w.to_lower().contains("boss") or w.contains("Echo of Doubt") or w.contains("CAMPAIGN BOSS"))
+	ok(campaign_names.is_empty(), "no word on it names a campaign boss", campaign_names)
 	ok(_too_wide(main) == "", "the Hero tab fits the column", _too_wide(main))
-	var adv = _with_meta(hero, "section").filter(func(n): return str(n.get_meta("section")) == "adventure")
-	if not adv.is_empty():
-		var views = _all(adv[0]).filter(func(n): return _is(n, "BossView"))
-		ok(views.size() == 1 and str(views[0]._boss_id).begins_with("wk_") and str(views[0]._boss_id) == str(Bounty.of(app.state).current.monster), "the Adventure section holds the week's bounty monster and nothing else", views.map(func(v): return str(v._boss_id)))
-		ok(_words(adv[0]).has(str(Bounty.monster(Bounty.of(app.state).current.monster).name)), "with its name")
+	var wb = _with_meta(hero, "section").filter(func(n): return str(n.get_meta("section")) == "weekly_boss")
+	if not wb.is_empty():
+		var views = _all(wb[0]).filter(func(n): return _is(n, "BossView"))
+		var rec_now = WeeklyBoss.current(app.state)
+		ok(rec_now != null and views.size() == 1 and str(views[0]._boss_id) == str(rec_now.monster), "the weekly boss section holds this week's monster", views.map(func(v): return str(v._boss_id)))
 	var goal_titles = app.next_goals(3).map(func(g): return Icons.strip_emoji(str(g.title)))
 	ok(not sections.has("goals") or goal_titles.all(func(t): return _words(hero).has(t)), "Almost there shows the goals App.next_goals gives", goal_titles)
 
-	# --- the Adventure tab: Bounty in the campaign's place ------------------------------------------
+	# --- the Adventure tab: the weekly boss in the campaign's place ------------------------------------------
 	app.go("adventure", "campaign")
 	await _frames(4)
 	var adventure = main._screen
 	ok(_is(adventure, "AdventureScreen") and app.adventure_tab == "campaign", "the Adventure tab is up on its first page")
 	var labels = _all(adventure).filter(func(n): return n is Button).map(func(n): return str(n.text))
-	ok(labels.has("Bounty") and not labels.has("Campaign") and labels.has("Trophies") and labels.filter(func(t): return t.begins_with("Missions")).size() == 1, "its pages are Bounty, Missions, Trophies", labels)
-	ok(_boss_words(adventure).is_empty(), "no word on it names a campaign boss or says \"boss\"", _boss_words(adventure))
-	ok(_too_wide(main) == "", "the Bounty page fits the column", _too_wide(main))
+	ok(labels.has("Boss") and not labels.has("Campaign") and not labels.has("Bounty") and labels.has("Trophies") and labels.filter(func(t): return t.begins_with("Missions")).size() == 1, "its pages are Boss, Missions, Trophies", labels)
+	ok(_too_wide(main) == "", "the Boss page fits the column", _too_wide(main))
 	var monsters = _all(adventure).filter(func(n): return _is(n, "BossView")).map(func(n): return str(n._boss_id))
-	ok(not monsters.is_empty() and monsters.all(func(id): return id.begins_with("wk_")) and monsters[0] == str(Bounty.of(app.state).current.monster), "every monster on it is a bounty's, this week's first", monsters)
-	ok(_with_meta(adventure, "bounty_record").size() == 1 and _with_meta(adventure, "bounty_past").size() == 1 and _with_meta(adventure, "bounty_how").size() == 1, "the bounty's record and its past weeks are on the page")
-	var caps = _words(adventure)
-	ok(caps.has("WINS") and caps.has("IN A ROW") and caps.has("COINS") and not caps.has("BOSSES") and not caps.has("DAMAGE") and not caps.has("ZONE"), "the three numbers are the bounty's, not the campaign's")
-	ok(_with_meta(adventure, "bounty_past")[0].get_child_count() == mini(adventure_cls.BOUNTY_WEEKS, Bounty.of(app.state).history.size() - 1), "the past weeks: the newest twelve at most", _with_meta(adventure, "bounty_past")[0].get_child_count())
-	# A state that was never derived has no bounty: the page says so and is not left empty.
-	var bare = adventure_cls.new()
-	bare._bounty({})
-	ok(bare.get_child_count() == 1 and _words(bare).has("No bounty yet") and _boss_words(bare).is_empty(), "with no bounty at all the page still says something", _words(bare))
-	bare.free()
+	ok(not monsters.is_empty() and monsters.all(func(id): return id.begins_with("wk_")) and monsters[0] == str(WeeklyBoss.current(app.state).monster), "every monster on it is a weekly boss, this week's first", monsters)
+	ok(_with_meta(adventure, "weekly_boss").is_empty() == false or _with_meta(adventure, "section").any(func(n): return str(n.get_meta("section")) == "weekly_boss"), "the weekly boss's section is on the page")
+	ok(_with_meta(adventure, "section").any(func(n): return str(n.get_meta("section")) == "boss_record"), "and its record")
+	var caps = " ".join(PackedStringArray(_words(adventure)))
+	ok(not caps.contains("COINS") and not caps.to_lower().contains("bounty") and not caps.contains("DAMAGE") and not caps.contains("ZONE"), "no coins, no bounty, nothing of the campaign")
 	app.go("adventure", "trophies")
 	await _frames(4)
 	var cabinet = _words(main._screen)
-	var unearned = Campaign.GOAL_TROPHIES.filter(func(id): return not app.state.achievements.has(id))
-	var earned = Campaign.GOAL_TROPHIES.filter(func(id): return app.state.achievements.has(id))
-	var leaked = unearned.filter(func(id): return cabinet.any(func(w): return w.contains(Icons.strip_emoji(str(Achievements.by_id(id).desc)))))
-	ok(not unearned.is_empty() and leaked.is_empty() and cabinet.any(func(w): return w.contains(Campaign.RESTING)), "the cabinet: a campaign trophy not earned (%d of them) says it is a campaign reward" % unearned.size(), leaked)
-	var resting_tiles = _all(main._screen).filter(func(n): return _is(n, "Card") and str(n.tooltip_text).begins_with(Campaign.RESTING)).size()
-	ok(resting_tiles == unearned.size(), "each of them on its tile (the tile's tooltip begins with it)", [resting_tiles, unearned.size()])
-	ok(earned.is_empty() or cabinet.any(func(w): return w.contains(Icons.strip_emoji(str(Achievements.by_id(earned[0]).desc)))), "an earned one keeps its words")
+	var hidden_ids = Achievements.all().filter(func(x): return not Achievements.shown(x)).map(func(x): return str(x.id))
+	var leaked = hidden_ids.filter(func(id): return cabinet.any(func(w): return w == Icons.strip_emoji(str(Achievements.by_id(id).name))))
+	ok(not hidden_ids.is_empty() and leaked.is_empty(), "the cabinet shows no campaign, gear, companion or shop trophy (%d hidden)" % hidden_ids.size(), leaked)
 	ok(_too_wide(main) == "", "the cabinet fits the column", _too_wide(main))
-	app.go("adventure", "quests")
-	await _frames(4)
-	ok(_boss_words(main._screen).is_empty(), "the Missions page has no boss word either", _boss_words(main._screen))
 
-	# --- the Journey and the Armory -------------------------------------------------------------------
+	# --- the Journey --------------------------------------------------------------------------------------
 	app.go("journey", "chronicle")
 	await _frames(4)
 	var story_labels = _all(main._screen).filter(func(n): return n is Button).map(func(n): return str(n.text))
-	ok(story_labels.has("Bounties") and not story_labels.has("Bosses"), "the Story page's chip is Bounties", story_labels)
+	ok(story_labels.has("Weekly bosses") and not story_labels.has("Bounties") and not story_labels.has("Loot"), "the Story page's chip is Weekly bosses, and no Loot", story_labels)
 	ok(_words(main._screen).filter(func(w): return w.begins_with("Defeated ")).is_empty(), "no \"Defeated ...\" moment is on it")
 	app.go("journey", "stats")
 	await _frames(4)
 	ok(_words(main._screen).filter(func(w): return w.contains("defeated bosses")).is_empty(), "the Stats page leaves the damage fact out")
+	# A hidden tab is not opened: the Hero tab instead.
 	app.go("armory")
 	await _frames(4)
-	ok(_is(main._screen, "ArmoryScreen") and _boss_words(main._screen).filter(func(w): return not w.contains("the campaign is resting")).is_empty(), "the Armory's first page has no boss word", _boss_words(main._screen))
-
-	# --- the Realm tab ------------------------------------------------------------------------------------
+	ok(Items.ON_SCREEN or app.tab == "home", "the Armory is off: going there opens the Hero tab", app.tab)
 	app.go("realm")
 	await _frames(4)
-	var realm = main._screen
-	ok(_is(realm, "RealmScreen") and _is(realm, "UiScreen") and app.tab == "realm", "the Realm tab opens its screen")
-	# A Realm never opened: the first visit (RPG_PLAN.md 10.0) stands in for the hub.
-	var realm_sections = _with_meta(realm, "section").map(func(n): return str(n.get_meta("section")))
-	ok(realm_sections == ["realm_first"] and not bool(app.rpg().opened), "a Realm never opened shows the first visit, one section", realm_sections)
-	var said = " ".join(PackedStringArray(_words(realm)))
-	ok(said.contains("Enter the Ironwild") and said.contains("already earned") and _with_meta(realm, "first_stat").map(func(n): return str(n.get_meta("first_stat"))) == RpgDefs.STATS, "it lists the twelve stats, says what the training has earned, and has the key into the Ironwild", said)
-	ok(_too_wide(main) == "", "the Realm's page fits the column", _too_wide(main))
-	# With keys sized for fingers (a phone): the two new pages still fit.
-	var kit = _S("res://ui/kit.gd")
-	kit.fingers = true
-	app.go("adventure", "campaign")
-	await _frames(4)
-	var wide_a = _too_wide(main)
-	app.go("realm")
-	await _frames(4)
-	ok(wide_a == "" and _too_wide(main) == "", "at finger sizes too", [wide_a, _too_wide(main)])
-	kit.fingers = false
-	app.go("realm")
-	app.changed.emit()
-	await _frames(4)
-	realm = main._screen
-	var active = _with_meta(main._nav_row, "tab").filter(func(k): return str(k.get_meta("tab")) == "realm")
-	# (since the Workshop look, 2026-11-27: the chosen tab's icon slot is lifted and ringed in its colour)
-	ok(active.size() == 1 and _all(active[0]).filter(func(n): return n.has_meta("tab_ring") and n.get_meta("tab_ring") == Pal.REALM).size() == 1, "its key in the bar is marked in the Realm's colour")
-	# A change of the Realm's save: the Realm's screen is drawn again, nothing else hears `changed`.
-	var realm_first = realm.get_child(0)
-	counts.changed = 0
-	counts.rpg = 0
-	app.set_rpg(RpgSave.copy(rpg))
-	await _frames(3)
-	# (The made-up save is an opened one: the hub takes the first visit's place.)
-	var hub_sections = _with_meta(realm, "section").map(func(n): return str(n.get_meta("section"))).filter(func(id): return id.begins_with("realm_") and id != "realm_notices")
-	ok(counts.rpg == 1 and counts.changed == 0 and not is_instance_valid(realm_first) and is_instance_valid(realm) and hub_sections == ["realm_tabs", "realm_banner", "realm_boosts", "realm_map"], "set_rpg draws the Realm's screen again: the hub (sub-tabs, banner, boosts, the Map)", hub_sections)
-	ok(_too_wide(main) == "" and _with_meta(realm, "realm_tab").map(func(n): return str(n.get_meta("realm_tab"))) == ["map", "hero", "moves", "skills", "gear"] and _with_meta(realm, "map_stage").size() == 10, "the hub fits the column, with its five sub-tabs and the Map's ten stage nodes", _too_wide(main))
+	ok(RpgDefs.ON_SCREEN or app.tab == "home", "the Realm is off: going there opens the Hero tab", app.tab)
 	app.go("home")
 	await _frames(4)
 	var home_first = main._screen.get_child(0)
@@ -527,7 +456,7 @@ func _run() -> void:
 	counts.changed = 0
 	app.set_rpg(RpgSave.empty())
 	await _frames(3)
-	ok(counts.changed == 0 and is_instance_valid(home_first) and main._screen == home_screen and home_screen.get_child(0) == home_first, "and leaves the Hero tab exactly as it is: nothing there is built again")
+	ok(counts.changed == 0 and is_instance_valid(home_first) and main._screen == home_screen and home_screen.get_child(0) == home_first, "a change of the Realm's save leaves the Hero tab exactly as it is")
 
 	# --- the reel: the boss fight is no card ---------------------------------------------------------
 	var session = app.build_session({"discipline": "lift", "date": today, "durationSec": 3600, "exercises": [{"name": "Deadlift - Barbell", "sets": [{"reps": 5, "weightKg": 150.0}, {"reps": 5, "weightKg": 150.0}, {"reps": 5, "weightKg": 150.0}]}]})
@@ -539,7 +468,9 @@ func _run() -> void:
 		var types = reel._events.map(func(e): return str(e.type))
 		var cards = reel._cards.map(func(e): return str(e.type))
 		ok(types.has("boss"), "the rules still send the boss fight (%s)" % ", ".join(PackedStringArray(types)))
-		ok(not cards.has("boss") and cards.size() == types.filter(func(t): return t != "boss" and not results_cls.HEADER_TYPES.has(t)).size(), "the reel makes no card of it and keeps every other one", cards)
+		# (also none for gear, companions, coins, the old bounty or a hidden trophy: Items.ON_SCREEN, Achievements.shown)
+		var want_cards = reel._events.filter(func(e): return str(e.type) != "boss" and not results_cls.HEADER_TYPES.has(str(e.type)) and (Items.ON_SCREEN or not ["item", "pet", "coins", "bounty"].has(str(e.type))) and (str(e.type) != "achievement" or Achievements.shown(Achievements.by_id(str(e.get("id", ""))))))
+		ok(not cards.has("boss") and cards.size() == want_cards.size(), "the reel makes no card of it and keeps every other one it shows", [cards, want_cards.map(func(e): return str(e.type))])
 		reel._skip()
 		await _frames(3)
 		# (An earned trophy or piece of gear keeps its own words, so only the fight's
@@ -548,38 +479,6 @@ func _run() -> void:
 		ok(fight.is_empty() and _words(reel).has("Continue"), "the finished reel shows no boss fight", fight)
 		main._result_done()
 		await _frames(2)
-
-	# --- the tab's dot follows the Realm's save by itself -------------------------------------------
-	# A workout was just logged today, so a training chest waits until the Realm's
-	# save says it was paid (saved.rpg.chests[date] = the kinds paid, RPG_PLAN.md 3).
-	# The save changes through set_rpg alone: rpg_changed, never `changed`.
-	app.go("home")
-	await _frames(4)
-	var home_now = main._screen
-	var first_now = home_now.get_child(0)
-	counts.changed = 0
-	counts.rpg = 0
-	# (The dot is held back until the Realm's hub can open a chest: turn it on here.)
-	load("res://ui/rpg/realm.gd").hub_ready = true
-	app.set_rpg(RpgSave.empty())
-	await _frames(3)
-	var waits_open = RpgBoosts.chest_waiting(app.state, app.reading(), app.rpg(), today)
-	var dot_open = _with_meta(main._nav_row, "tab_dot").size()
-	var paid = RpgSave.empty()
-	paid.chests = {today: 9, Dates.add_days(today, -1): 9}
-	app.set_rpg(paid)
-	await _frames(3)
-	var waits_paid = RpgBoosts.chest_waiting(app.state, app.reading(), app.rpg(), today)
-	var dot_paid = _with_meta(main._nav_row, "tab_dot").size()
-	ok(waits_open and not waits_paid, "RpgBoosts.chest_waiting: a chest waits after today's workout, and none once both days are paid", [waits_open, waits_paid])
-	ok(dot_open == (1 if waits_open else 0) and dot_paid == (1 if waits_paid else 0), "the Realm tab shows its dot exactly while a chest waits (nothing paid: %d dot, paid: %d)" % [dot_open, dot_paid])
-	var dot_keys = _with_meta(main._nav_row, "tab")
-	app.set_rpg(RpgSave.empty())
-	await _frames(3)
-	var dots_back = _with_meta(main._nav_row, "tab_dot")
-	ok(dots_back.size() == (1 if waits_open else 0) and (dots_back.is_empty() or str(dots_back[0].get_meta("tab_dot")) == "realm"), "and the dot comes back on the Realm's key when the save says unpaid again")
-	ok(counts.changed == 0 and counts.rpg == 3 and _with_meta(main._nav_row, "tab").size() == 6 and (not waits_open or waits_paid or not is_instance_valid(dot_keys[0])), "all of it through rpg_changed alone: the bar was built again, `changed` never went out", counts)
-	ok(is_instance_valid(first_now) and main._screen == home_now and home_now.get_child(0) == first_now, "and the Hero tab under it was not built again")
 
 	app.changed.disconnect(on_changed)
 	app.rpg_changed.disconnect(on_rpg)

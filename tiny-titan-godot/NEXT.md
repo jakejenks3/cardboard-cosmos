@@ -1,4 +1,4 @@
-# Next up (handoff written 2026-11-29)
+# Next up (handoff written 2026-11-29, updated 2026-12-04)
 
 Read CLAUDE.md first: it holds every feature, rule and change so far. This file is only the to-do list the last
 session left.
@@ -67,6 +67,12 @@ sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish
   card once today's workout is in, and TOMORROW'S DECK under CHALLENGES shows tomorrow's cards from that prep.
 - [x] 2026-12-02: every progress photo framed to the body (the stored line-up transform; pictures unchanged; tap shows
   all). Waiting: the Jan 2025 back photo still to be added on the phone (Restore -> Add photos from the earlier file).
+- [x] 2026-12-04: the Realm and gear / companions / shop / coins taken off the screens (flags, nothing deleted); the
+  weekly boss rebuilt from the ground up (parts broken by kinds of training, a TODAY line per part, Monster Hunter
+  style; first boss the week of Nov 30); the challenge deck remade with 30 cards that ask for shapes of training
+  (poker hands, exact numbers, rules, new / old lifts, supersets, the boss). See CLAUDE.md "FOCUS ON TRAINING". Ask
+  how the boss's numbers feel after a week (too easy / too hard: `WeeklyBoss._need`), and which deck cards are fun or
+  annoying in the gym (cut freely).
 
 ## Ideas the user has seen and not yet picked (for giving the app to other people)
 First run that asks what they do and their focus (today it defaults to the owner's "upper body first"); a warning

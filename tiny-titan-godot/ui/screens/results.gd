@@ -83,6 +83,13 @@ func setup(result: Dictionary) -> void:
 					_body_ev = e
 			"levelup":
 				_leveled = true
+		if ["item", "pet", "coins", "bounty"].has(str(e.type)) and not Items.ON_SCREEN:
+			# Gear, companions and coins are off the screens (Items.ON_SCREEN), and the old weekly bounty with them
+			# (its place is the weekly boss's card, "wboss", 2026-12-04).
+			continue
+		if e.type == "achievement" and not Achievements.shown(Achievements.by_id(str(e.get("id", "")))):
+			# A trophy of something off the screens (gear, companions, the shop, the campaign): no card.
+			continue
 		if e.type == "boss" and not Campaign.ON_SCREEN:
 			# The campaign is off the screens: its fight is no card of the reel. The
 			# event itself stays in `_events` (the rules made it, and App orders the
@@ -198,7 +205,7 @@ func _build_head() -> Control:
 	_hero.happy = true
 	_hero.forced_pose = "flex" if _leveled else "idle"
 	_hero.min_scale = 3
-	_hero.setup(App.state, App.profile(), App.loadout(), App.active_pet(), false)
+	_hero.setup(App.state, App.profile(), App.shown_loadout(), App.shown_pet(), false)
 	_hero.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	stage.add(_hero)
 	if not _replay.is_empty():
@@ -381,7 +388,7 @@ func _run() -> void:
 	for i in range(_cards.size()):
 		var delay = 0.3
 		if i > 0:
-			delay = 1.1 if ["boss", "bounty"].has(_cards[i - 1].type) else 0.65
+			delay = 1.1 if ["boss", "bounty", "wboss"].has(_cards[i - 1].type) else 0.65
 		# A long reel (a big import) speeds up a little after the first ten.
 		if i >= 10:
 			delay *= 0.6
@@ -468,6 +475,15 @@ func _reveal(i: int, animate: bool) -> void:
 					_confetti.burst(1.0)
 				else:
 					Sfx.hit()
+			"wboss":
+				if bool(ev.felled) or bool(ev.crushed):
+					Sfx.boss_down()
+					_confetti.burst(1.2)
+					_shake()
+				else:
+					Sfx.hit()
+					if ev.parts.any(func(p): return bool(p.broke)):
+						_confetti.burst(0.5)
 			"coins":
 				Sfx.claim()
 			"rank":
@@ -708,6 +724,8 @@ func _build_card(ev: Dictionary, animate: bool):
 			return _boss_card(ev, animate)
 		"bounty":
 			return _bounty_card(ev, animate)
+		"wboss":
+			return _wboss_card(ev, animate)
 		"coins":
 			var c = _rcard(Pal.ACCENT)
 			c.main.add_child(_kicker("COINS", Pal.ACCENT))
@@ -924,6 +942,59 @@ func _bounty_card(ev: Dictionary, animate: bool) -> Control:
 	return card
 
 
+## The weekly boss (WeeklyBoss, 2026-12-04): the monster takes the hit, its HP bar drops, and a line per part this
+## workout hit: how far it is now, BROKEN in green when it broke. Felled or crushed: the kicker says so. Meta
+## `reel_wboss` = the parts hit; each part's line `reel_wboss_part` = its id.
+func _wboss_card(ev: Dictionary, animate: bool) -> Control:
+	var won = bool(ev.felled) or bool(ev.crushed)
+	var c = _rcard(Pal.BOUNTY, true)
+	c.panel.set_meta("reel_wboss", ev.parts.size())
+	var bv = BossView.new()
+	bv.setup(str(ev.monster), 72.0, false)
+	bv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var kick = "BOSS CRUSHED" if bool(ev.crushed) else ("BOSS FELLED" if bool(ev.felled) else "WEEKLY BOSS")
+	c.main.add_child(_kicker(kick, Pal.ACCENT if won else Pal.BOUNTY))
+	c.main.add_child(_title_l(str(ev.name)))
+	var hp_max = maxf(1.0, float(ev.hp))
+	var hp = Kit.bar((hp_max - float(ev.from)) / hp_max, Pal.HP, 12)
+	c.main.add_child(Kit.pad(hp, 0, 2, 0, 2))
+	var wu = App.weight_unit()
+	var du = str(App.settings().get("distanceUnit", "km"))
+	for p in ev.parts:
+		var row = Kit.hbox(6)
+		row.set_meta("reel_wboss_part", str(p.id))
+		row.add_child(Kit.vcenter(Icons.rect("check" if bool(p.done) else str(p.icon), 16)))
+		var l = Kit.clip("%s  %s" % [str(p.name), WeeklyBoss.progress_words(p, wu, du)], 13, Pal.CREAM, true)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		if bool(p.broke):
+			row.add_child(Kit.vcenter(Kit.tag("BROKEN", Pal.GOOD, true, 10)))
+		c.main.add_child(row)
+	var card = _finish(c, bv)
+	var after = (hp_max - float(ev.to)) / hp_max
+	if animate:
+		var tw = card.create_tween()
+		tw.tween_interval(0.2)
+		tw.tween_callback(func():
+			hp.set_value(after, true, 0.7)
+			bv.hit())
+		if won:
+			tw.tween_interval(0.7)
+			tw.tween_callback(func():
+				if is_instance_valid(bv):
+					bv.set_dim(true)
+					c.panel.accent(Pal.ACCENT, true)
+					Kit.pop(c.panel, 1.04, 0.3)
+					Kit.burst(c.panel, Pal.ACCENT, 28))
+	else:
+		hp.set_value(after, false)
+		if won:
+			bv.set_dim(true)
+			c.panel.accent(Pal.ACCENT, true)
+	c.panel.tooltip_text = "Each part breaks only to the training it names. Claim the rewards on the Hero tab."
+	return card
+
+
 func _bounty_down(parts: Dictionary, animate: bool) -> void:
 	if not is_instance_valid(parts.panel):
 		return
@@ -991,7 +1062,7 @@ func _stage_card(ev: Dictionary) -> Control:
 	var hero = HeroView.new()
 	hero.happy = true
 	hero.forced_pose = "flex"
-	hero.setup(App.state, App.profile(), App.loadout(), App.active_pet(), false)
+	hero.setup(App.state, App.profile(), App.shown_loadout(), App.shown_pet(), false)
 	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	card.add(hero)
@@ -1098,7 +1169,7 @@ func _refresh_buttons() -> void:
 		e.button.text = "Active" if on else "Follow me"
 		Kit.style_button(e.button, "ghost" if on else "secondary", "sm")
 	if is_instance_valid(_hero):
-		_hero.setup(App.state, App.profile(), App.loadout(), App.active_pet(), false)
+		_hero.setup(App.state, App.profile(), App.shown_loadout(), App.shown_pet(), false)
 
 
 ## MISSION DONE (App._mission_events, 2026-11-29 polish): the day's challenge this workout finished, the record

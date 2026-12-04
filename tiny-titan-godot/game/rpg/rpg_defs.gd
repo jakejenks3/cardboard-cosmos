@@ -12,6 +12,9 @@ extends RefCounted
 
 ## Bumped when a stored battle (the draft) could no longer be continued.
 const VERSION = 1
+## The Realm on the screens (2026-12-04, the user: "Take realm out completely for now"): false takes its tab off the
+## bar; nothing of it is drawn, no music plays, its save (saved.rpg) is kept as it is. true brings it back.
+const ON_SCREEN = false
 
 # --- stats -------------------------------------------------------------------
 

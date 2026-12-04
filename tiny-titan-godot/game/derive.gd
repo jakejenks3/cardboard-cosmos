@@ -714,6 +714,9 @@ static func derive(input: Dictionary) -> Dictionary:
 	# Added after the port (the parity tests drop both keys): the weekly
 	# bounties, worked out from the replayed log, then the coin count.
 	Bounty.settle(s, TTUtil.get_or(input, "sessions", []), input.today)
+	# The weekly boss (2026-12-04, rebuilt from the ground up: WeeklyBoss; the bounty above stays for what is off the
+	# screens). Its trophies are the "bounty_*" ones.
+	WeeklyBoss.settle(s, input)
 	Reading.settle(s, input.today)
 	Wallet.tally(s, input)
 	return s

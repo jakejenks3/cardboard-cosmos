@@ -11,9 +11,9 @@ extends UiScreen
 ##   Start workout); COMING UP; TO DO; READING (its page box is filled daily);
 ##   MISSIONS (ready ones with their Claim key, the rest as small tiles; the
 ##   perfect day is the Today card's chest, not listed twice); the hero in the
-##   gym with the level and the companion's line; ADVENTURE (the weekly bounty;
-##   the campaign boss above it only while Campaign.ON_SCREEN, which is off
-##   since 2026-11-25); PT THIS WEEK; PROJECTS; YOUR WEEK (the level tiles, the
+##   gym with the level and the companion's line; WEEKLY BOSS (right under the
+##   challenges since 2026-12-04: its parts and what today's lifts would hit;
+##   the old ADVENTURE section with the bounty is gone); PT THIS WEEK; PROJECTS; YOUR WEEK (the level tiles, the
 ##   streak, this week's numbers); ALMOST THERE; RECENT.
 
 const SETTINGS = "res://ui/screens/settings.gd"
@@ -48,6 +48,10 @@ func build() -> void:
 	# The day's challenges right under its lifts (2026-12-03: "the main area will have the lifts and the missions, and
 	# then the challenges down below").
 	add_child(_missions())
+	# The weekly boss (WeeklyBoss, 2026-12-04): its parts, what breaks each, and what today's lifts would hit.
+	var wb = WeeklyBossView.section()
+	if wb != null:
+		add_child(wb)
 	# Last week at a glance, from Monday until "Got it" (WeekReview, 2026-11-30).
 	var review = WeekReview.card()
 	if review != null:
@@ -77,15 +81,13 @@ func build() -> void:
 		# lines names a boss nobody can see (Chatter itself is a ported rule).
 		add_child(_hero_card(s, profile, {"name": "", "hp": 1, "weak": null}, 1, goals))
 
-	# --- adventure: this week's bounty (and the campaign boss when it is shown) --
-	# The link goes to the Adventure tab's first page: the Bounty page (the
-	# campaign, when that is shown).
+	# --- adventure: the campaign boss, only while the campaign is on the screens --
+	# (the weekly bounty that was here is gone: the weekly boss is under CHALLENGES since 2026-12-04)
 	var adv_col = Pal.tab("adventure")
-	var adv = Kit.section("adventure", "ADVENTURE", "sword", adv_col, Kit.link("All →", App.go.bind("adventure", "campaign"), 13, adv_col.lightened(0.5)), Callable(), 6, 10)
 	if Campaign.ON_SCREEN:
+		var adv = Kit.section("adventure", "ADVENTURE", "sword", adv_col, Kit.link("All →", App.go.bind("adventure", "campaign"), 13, adv_col.lightened(0.5)), Callable(), 6, 10)
 		adv.add(_boss_row(boss, hp_left))
-	adv.add(BountyView.card(false))
-	add_child(adv)
+		add_child(adv)
 	# Physical therapy (game/pt.gd): only when a lift is marked.
 	var pt_card = PtView.card()
 	if pt_card != null:
@@ -188,7 +190,9 @@ func _missions() -> Control:
 	right.add_child(Kit.vcenter(Kit.link("All →", App.go.bind("adventure", "quests"), 13, Pal.ACCENT.lightened(0.45))))
 	var c = Kit.section("missions", "CHALLENGES", "quest", Pal.ACCENT, right, Callable(), 6, 10)
 	# (every finished one of this section and of the Today rows; not the chest)
-	var ca = Parts.collect_all(yesterday + q.daily + weekly, "hero")
+	# (the weekly boss's rewards too: their Claim keys are in its section, WeeklyBossView)
+	var br = App.boss_rewards()
+	var ca = Parts.collect_all(yesterday + q.daily + weekly + br.now + br.last, "hero")
 	if ca != null:
 		c.add(ca)
 	if not yesterday.is_empty():
@@ -332,7 +336,7 @@ func _top_bar(s: Dictionary, profile) -> Control:
 	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.add_theme_stylebox_override("panel", PixBox.slot(Pal.ACCENT, false, 6))
-	var tex = Art.hero_texture(s, profile, App.loadout())
+	var tex = Art.hero_texture(s, profile, App.shown_loadout())
 	var at = AtlasTexture.new()
 	at.atlas = tex
 	var w = tex.get_width()
@@ -377,10 +381,11 @@ func _top_bar(s: Dictionary, profile) -> Control:
 	title_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	who.add_child(title_l)
 	line.add_child(who)
-	var purse = Kit.purse_pill(App.coins(), "Coins. Tap to open the shop.", 14)
-	purse.gui_input.connect(_purse_input)
-	purse.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	line.add_child(Kit.vcenter(purse))
+	if Items.ON_SCREEN:
+		var purse = Kit.purse_pill(App.coins(), "Coins. Tap to open the shop.", 14)
+		purse.gui_input.connect(_purse_input)
+		purse.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		line.add_child(Kit.vcenter(purse))
 	line.add_child(Kit.vcenter(Kit.icon_button("settings", _open_settings, "Settings")))
 	right.add_child(line)
 	# The XP to the next level, written on the bar.
@@ -404,7 +409,7 @@ func _top_bar(s: Dictionary, profile) -> Control:
 func _hero_card(s: Dictionary, profile, boss: Dictionary, hp_left, goals: Array) -> Control:
 	var stage_card = Kit.card(8, Callable(), 8)
 	var hero = HeroView.new()
-	hero.setup(s, profile, App.loadout(), App.active_pet(), true)
+	hero.setup(s, profile, App.shown_loadout(), App.shown_pet(), true)
 	hero.custom_minimum_size = Vector2(Art.SCENE_W * 4, Art.SCENE_H * 4)
 	hero.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	hero.tooltip_text = "Tap to flex"

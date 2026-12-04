@@ -618,7 +618,9 @@ static func _open_chest(m: Dictionary, chest: Control, card: Control) -> void:
 	var boxes = Missions.day_boxes(App.plan(), App.sessions(), App.today).map(func(b): return box_word(str(b.what)))
 	# (saved first: the moment only shows it, LootPop's rule)
 	App.claim_quest(m, true)
-	var lines = ["+%s XP" % Xp.fmt_int(int(m.xp)), "+%s coins" % Xp.fmt_int(Wallet.xp_coins(int(m.xp)))]
+	var lines = ["+%s XP" % Xp.fmt_int(int(m.xp))]
+	if Items.ON_SCREEN:
+		lines.append("+%s coins" % Xp.fmt_int(Wallet.xp_coins(int(m.xp))))
 	if not boxes.is_empty():
 		lines.append("Every box ticked: %s" % ", ".join(PackedStringArray(boxes)))
 	Sfx.level_up()

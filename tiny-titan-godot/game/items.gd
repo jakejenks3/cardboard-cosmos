@@ -31,6 +31,13 @@ extends RefCounted
 ##   champbelt{color,buckle,gem?} sash{color} aura styles spark|leaf|hearts|shadow|coins
 ## unlock {"kind": "shop", "price": int, "minHeroLevel"?: int}: bought with coins (see Wallet).
 
+## Gear, companions, the shop and coins on the screens (2026-12-04, the user: "Take realm out completely for now and
+## the equipment stuff. Want to focus on exercise, logging, progression, challenges"). false: the Armory tab is gone,
+## the hero is drawn without gear or a companion, no gear / companion / coin card in the reel, no toast for one, no
+## coin anywhere, no gear goal in Almost there. The rules still run (parity, trophies, the replay): true brings it all
+## back as it was.
+const ON_SCREEN = false
+
 ## Loot weights per rarity (legendaries never drop: they are earned).
 const RARITY_WEIGHT = {
 	"common": 55,

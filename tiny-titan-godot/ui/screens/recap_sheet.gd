@@ -185,7 +185,7 @@ static func poster(r: Dictionary) -> Control:
 	if r.empty:
 		var rest = Kit.muted_para("Nothing logged in this stretch. Rest counts too." if not r.running else "Nothing logged yet. The first session starts the story.", 13)
 		card.add(rest)
-		card.add(Kit.center(PixelRect.make(Art.hero_texture(s, App.profile(), App.loadout()), 3.0)))
+		card.add(Kit.center(PixelRect.make(Art.hero_texture(s, App.profile(), App.shown_loadout()), 3.0)))
 		return card
 
 	# --- the hero and the XP ------------------------------------------------------
@@ -193,7 +193,7 @@ static func poster(r: Dictionary) -> Control:
 	# The hero flexes after a big stretch: three records or more (or a boss down,
 	# while the campaign is on the screens).
 	var flexes = r.prs.size() >= 3 or (Campaign.ON_SCREEN and not r.bosses.is_empty())
-	var hero = PixelRect.make(Art.hero_texture(s, App.profile(), App.loadout(), "flex" if flexes else "idle", 0, true), 3.0)
+	var hero = PixelRect.make(Art.hero_texture(s, App.profile(), App.shown_loadout(), "flex" if flexes else "idle", 0, true), 3.0)
 	hero_row.add_child(_well(hero, Pal.tab("journey")))
 	var xcol = Kit.vbox(6)
 	xcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -211,7 +211,7 @@ static func poster(r: Dictionary) -> Control:
 		lv.add_child(Kit.pill("star", "LV %d → %d" % [int(r.levelFrom), int(r.levelTo)], Pal.ACCENT))
 	else:
 		lv.add_child(Kit.pill("star", "LV %d" % int(r.levelTo), Pal.PANEL2, "", Pal.TEXT))
-	if int(r.coins) > 0:
+	if int(r.coins) > 0 and Items.ON_SCREEN:
 		lv.add_child(Kit.pill("coin", "+" + Xp.fmt_int(r.coins), Pal.ACCENT))
 	xcol.add_child(lv)
 	var chips = Kit.flow(5)
@@ -265,7 +265,24 @@ static func poster(r: Dictionary) -> Control:
 	for id in (r.bosses if Campaign.ON_SCREEN else []):
 		var boss = Campaign.boss_by_id(id)
 		lines.add_child(_line("skull", Pal.HP, "Defeated %s" % (boss.name if boss != null else "an Echo of Doubt"), boss.epithet if boss != null else ""))
-	if not r.bounties.weeks.is_empty():
+	var wb = r.get("wbosses", {"weeks": []})
+	if not wb.weeks.is_empty():
+		# The weekly boss (2026-12-04): felled, crushed, or how many parts broke.
+		if week:
+			var brec = wb.weeks[0]
+			var broken = 0
+			for p in brec.parts:
+				if bool(p.done):
+					broken += 1
+			if bool(brec.defeated):
+				lines.add_child(_line("skull", Pal.BOUNTY, ("Crushed %s" if bool(brec.crushed) else "Felled %s") % str(brec.name), "Weekly boss: all %d parts broken" % brec.parts.size()))
+			elif not r.running:
+				lines.add_child(_line("skull", Pal.PANEL2, "%s got away" % str(brec.name), "%d of %d parts broken" % [broken, brec.parts.size()]))
+			else:
+				lines.add_child(_line("skull", Pal.BOUNTY, "%s: %d of %d parts broken" % [str(brec.name), broken, brec.parts.size()], "Weekly boss"))
+		elif int(wb.won) > 0:
+			lines.add_child(_line("skull", Pal.BOUNTY, "%d of %d weekly bosses felled" % [int(wb.won), wb.weeks.size()], "%d crushed" % int(wb.crushed) if int(wb.crushed) > 0 else ""))
+	if Items.ON_SCREEN and not r.bounties.weeks.is_empty():
 		if week:
 			var rec = r.bounties.weeks[0]
 			var mon = Bounty.monster(rec.monster)
@@ -300,7 +317,7 @@ static func poster(r: Dictionary) -> Control:
 		var pet = Pets.by_id(id)
 		if pet != null:
 			loot.append("%s the %s" % [pet.name, pet.species])
-	if not loot.is_empty():
+	if not loot.is_empty() and Items.ON_SCREEN:
 		lines.add_child(_line("chest", Pal.SECOND, "%d new for the Armory" % loot.size(), _names(loot, 3)))
 	if r.best != null and int(r.sessions) >= 2:
 		lines.add_child(_line(r.best.discipline, Pal.disc(r.best.discipline), "Best session: %s XP" % Xp.fmt_int(r.best.xp), "%s on %s" % [TT.DISCIPLINE_META[r.best.discipline].name, Dates.format_date(r.best.date, {"weekday": "short", "month": "short", "day": "numeric"})]))

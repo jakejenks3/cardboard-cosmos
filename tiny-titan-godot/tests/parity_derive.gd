@@ -17,7 +17,7 @@ const EPS = 1e-6
 ## Added to the engine after the port, so the fixtures (written by the
 ## TypeScript engine) know nothing about them: dropped before comparing.
 ## State added after the port ("a.b" reaches into a nested dictionary): stripped before comparing.
-const POST_PORT_STATE_KEYS = ["hands", "quirks", "weekly", "coins", "body.firstPhotoDate", "body.photoSpanDays", "body.photoMonths", "body.photoMonthKeys"]
+const POST_PORT_STATE_KEYS = ["hands", "quirks", "weekly", "boss", "coins", "body.firstPhotoDate", "body.photoSpanDays", "body.photoMonths", "body.photoMonthKeys"]
 const MAX_SHOWN = 15
 
 

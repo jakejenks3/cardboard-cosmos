@@ -891,6 +891,16 @@ func active_pet():
 	return saved.get("activePet")
 
 
+## What the hero is DRAWN wearing and walking with: the loadout and the companion, or, while gear is off the screens
+## (Items.ON_SCREEN), the starting clothes and no companion. The stored loadout is untouched (its perks still count).
+func shown_loadout() -> Dictionary:
+	return loadout() if Items.ON_SCREEN else DEFAULT_LOADOUT.duplicate(true)
+
+
+func shown_pet():
+	return active_pet() if Items.ON_SCREEN else null
+
+
 func weight_unit() -> String:
 	return saved.settings.weightUnit
 
@@ -1256,14 +1266,72 @@ func ahead() -> Array:
 	return _ahead
 
 
-## How many finished quests are waiting to be claimed.
+## How many finished quests are waiting to be claimed (the weekly boss's rewards too).
 func claimable_quests() -> int:
 	var q = quests()
 	var n = 0
-	for x in q.daily + q.weekly + q.get("yesterday", []):
+	var r = boss_rewards()
+	for x in q.daily + q.weekly + q.get("yesterday", []) + r.now + r.last:
 		if x.done and not x.claimed:
 			n += 1
 	return n
+
+
+## THE WEEKLY BOSS (game/weekly_boss.gd, 2026-12-04): this week's record, or null.
+func boss():
+	return WeeklyBoss.current(state)
+
+
+## The boss's rewards as missions (WeeklyBoss.missions): {"now": this week's (parts broken, felled, crushed), "last":
+## last week's done and not claimed yet (they wait a week, so a boss felled on a Sunday night is paid on Monday)}.
+func boss_rewards() -> Dictionary:
+	var now = WeeklyBoss.missions(WeeklyBoss.current(state), saved.claims)
+	var last = []
+	for m in WeeklyBoss.missions(WeeklyBoss.record(state, Dates.add_weeks(Dates.week_key(today), -1)), saved.claims):
+		if bool(m.done) and not bool(m.claimed):
+			last.append(m)
+	return {"now": now, "last": last}
+
+
+## A lift's days in the whole log ({date, id, sets}), from the stats kept until the save changes.
+func lift_history(lift_name: String) -> Array:
+	var st = _stats_now().get(Xp.normalize_exercise(lift_name))
+	return st.history if st != null else []
+
+
+## The reel's WEEKLY BOSS card (type "wboss"): for each week a fresh session falls in, the parts it hit, broke, and
+## whether the monster fell or was crushed. {"type": "wboss", "week", "monster", "name", "hp", "from" (damage before),
+## "to", "parts": [part + {"was" (have before), "broke"}], "felled", "crushed"}.
+func _boss_events(before: Dictionary, fresh: Array) -> Array:
+	var out = []
+	var weeks = {}
+	for s in fresh:
+		weeks[Dates.week_key(str(s.get("date", today)))] = true
+	for wk in weeks:
+		var b = WeeklyBoss.record(state, wk)
+		if b == null:
+			continue
+		var a = WeeklyBoss.record(before, wk)
+		var was = {}
+		if a != null:
+			for p in a.parts:
+				was[str(p.id)] = p
+		var hit = []
+		for p in b.parts:
+			var old = was.get(str(p.id))
+			var had = float(old.have) if old != null else 0.0
+			if float(p.have) > had + 0.0001:
+				var row = p.duplicate()
+				row["was"] = had
+				row["broke"] = bool(p.done) and not (old != null and bool(old.done))
+				hit.append(row)
+		if hit.is_empty():
+			continue
+		out.append({"type": "wboss", "week": wk, "monster": str(b.monster), "name": str(b.name), "hp": int(b.hp),
+			"from": int(a.damage) if a != null else 0, "to": int(b.damage), "parts": hit,
+			"felled": bool(b.defeated) and not (a != null and bool(a.defeated)),
+			"crushed": bool(b.crushed) and not (a != null and bool(a.crushed))})
+	return out
 
 
 func next_goals(limit: int = 4) -> Array:
@@ -1279,6 +1347,12 @@ func next_goals(limit: int = 4) -> Array:
 		if g.get("discipline") != null and Misc.SIDE.has(str(g.discipline)):
 			continue
 		if not Campaign.ON_SCREEN and Campaign.is_goal_key(g.get("key")):
+			continue
+		# (gear and companions are off the screens, Items.ON_SCREEN: nothing to chase there)
+		if not Items.ON_SCREEN and (str(g.get("key", "")).begins_with("i:") or str(g.get("key", "")).begins_with("p:")):
+			continue
+		# (a trophy no screen shows: Achievements.shown)
+		if str(g.get("key", "")).begins_with("a:") and not Achievements.shown(Achievements.by_id(str(g.key).substr(2))):
 			continue
 		out.append(g)
 		if out.size() >= limit:
@@ -1429,6 +1503,8 @@ func commit_sessions(new_sessions: Array, title: String) -> void:
 	# (a lift logged as both sides added up: its estimate goes by one side)
 	var fresh_ids = fresh.map(func(s): return s.id)
 	events = Sides.fix_estimates(events, fresh, saved.sessions.filter(func(s): return not fresh_ids.has(s.id)), settings())
+	# (the weekly boss first: every extra added after it goes in front of it, so its card comes after the records)
+	events = _with_extras(events, _boss_events(before, fresh))
 	events = _with_extras(events, Diff.diff_extras(before, state, fresh[0].discipline if fresh.size() == 1 else null, settings()))
 	events = _with_extras(events, _project_events(fresh))
 	events = _with_extras(events, _split_events(fresh))
@@ -1643,7 +1719,10 @@ func claim_quest(q: Dictionary, quiet: bool = false) -> void:
 	if quiet:
 		return
 	Sfx.claim()
-	toast("+%s XP, +%s coins — %s" % [Xp.fmt_int(q.xp), Xp.fmt_int(Wallet.xp_coins(q.xp)), q.title], "good", "gift")
+	if Items.ON_SCREEN:
+		toast("+%s XP, +%s coins — %s" % [Xp.fmt_int(q.xp), Xp.fmt_int(Wallet.xp_coins(q.xp)), q.title], "good", "gift")
+	else:
+		toast("+%s XP — %s" % [Xp.fmt_int(q.xp), Icons.strip_emoji(str(q.title))], "good", "gift")
 
 
 ## The ids of the challenge missions (a lift's records to set) of today and yesterday that are done.
@@ -1698,7 +1777,10 @@ func claim_quests(list: Array) -> int:
 		return 0
 	_commit()
 	Sfx.claim()
-	toast("+%s XP, +%s coins — %d missions" % [Xp.fmt_int(xp), Xp.fmt_int(coins), n], "good", "gift")
+	if Items.ON_SCREEN:
+		toast("+%s XP, +%s coins — %d missions" % [Xp.fmt_int(xp), Xp.fmt_int(coins), n], "good", "gift")
+	else:
+		toast("+%s XP — %d rewards" % [Xp.fmt_int(xp), n], "good", "gift")
 	return xp
 
 
@@ -1710,7 +1792,7 @@ func _with_extras(events: Array, extras: Array) -> Array:
 		if ["xp", "import", "bodyxp", "boss"].has(out[i].type):
 			at = i + 1
 	for e in extras:
-		if e.type == "bounty" or e.type == "pr" or e.type == "project" or e.type == "goal" or e.type == "beat" or e.type == "reprec":
+		if ["bounty", "wboss", "pr", "project", "goal", "beat", "reprec"].has(str(e.type)):
 			out.insert(at, e)
 			at += 1
 		else:
@@ -1744,12 +1826,12 @@ func announce_unlocks(before: Dictionary) -> void:
 			var a = Achievements.by_id(ach_id)
 			if a != null:
 				toast("Trophy: %s (+%s XP)" % [a.name, Xp.fmt_int(a.xp)], "good", "trophy")
-	for item_id in state.items:
+	for item_id in (state.items if Items.ON_SCREEN else {}):
 		if not before.items.has(item_id) and str(state.items[item_id].get("how", "")) != "shop":
 			var it = Items.by_id(item_id)
 			if it != null:
 				toast("New gear: %s" % it.name, "good", "chest")
-	for pet_id in state.pets:
+	for pet_id in (state.pets if Items.ON_SCREEN else {}):
 		if not before.pets.has(pet_id):
 			var p = Pets.by_id(pet_id)
 			if p != null:
@@ -1874,6 +1956,10 @@ func reset_all() -> void:
 
 ## Switch tab. `sub` optionally picks the Adventure / Journey sub-tab.
 func go(to_tab: String, sub = null) -> void:
+	# (a tab that is off the screens, Items.ON_SCREEN / RpgDefs.ON_SCREEN: the Hero tab instead)
+	if (to_tab == "armory" and not Items.ON_SCREEN) or (to_tab == "realm" and not RpgDefs.ON_SCREEN):
+		to_tab = "home"
+		sub = null
 	tab = to_tab
 	if sub != null:
 		if to_tab == "adventure":
@@ -1900,6 +1986,8 @@ func open_log(discipline = null, edit_id = null) -> void:
 
 ## Go to the Armory with the shop open.
 func open_shop() -> void:
+	if not Items.ON_SCREEN:
+		return
 	armory_tab_request = "shop"
 	tab = "armory"
 	nav_changed.emit()
@@ -2412,6 +2500,9 @@ func _derive_of(sessions: Array) -> Dictionary:
 		"reading": reading(),
 		"weeklyGoal": saved.settings.weeklyGoal,
 		"today": today,
+		# (the weekly boss reads the focus's targets and the PT marks: WeeklyBoss.settle)
+		"settings": saved.settings,
+		"pt": pt(),
 	})
 
 
@@ -2428,6 +2519,9 @@ func _recompute() -> void:
 		"reading": reading(),
 		"weeklyGoal": saved.settings.weeklyGoal,
 		"today": today,
+		# (the weekly boss reads the focus's targets and the PT marks: WeeklyBoss.settle)
+		"settings": saved.settings,
+		"pt": pt(),
 	})
 	perks = Perks.compute_perks(state, saved.loadout, saved.get("activePet"))
 	_quests = null

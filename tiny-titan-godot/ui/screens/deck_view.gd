@@ -13,22 +13,22 @@ extends RefCounted
 ## The colour of a family of cards.
 static func color_of(family: String) -> Color:
 	match family:
-		"mix":
-			return Pal.BOUNTY
-		"tonnage":
-			return Pal.ACCENT2
-		"strength":
+		"poker":
 			return Pal.DANGER
-		"volume":
+		"bullseye":
+			return Pal.ACCENT2
+		"rule":
 			return Pal.REALM
-		"order":
-			return Pal.PULL
-		"records":
-			return Pal.MISC
-		"shape":
+		"explore":
 			return Pal.SECOND
-		"complete":
+		"combo":
+			return Pal.PULL
+		"shape":
+			return Pal.MISC
+		"endurance":
 			return Pal.CLIMB
+		"hunt":
+			return Pal.BOUNTY
 	return Pal.LIFT
 
 
@@ -186,5 +186,5 @@ static func open(m: Dictionary, ahead: bool = false) -> void:
 	if ahead:
 		sh.box.add_child(Kit.para("One of tomorrow's challenges, drawn from tomorrow's lifts as they stand now (your prep, when you made one). It counts tomorrow: change the prep and the deck can change with it.", 11, Pal.MUTED))
 	else:
-		sh.box.add_child(Kit.para("Today's challenges are drawn from the lifts planned (your prep, when you made one). They count your sets by themselves; the deck is new every day.", 11, Pal.MUTED))
+		sh.box.add_child(Kit.para("Today's challenges are drawn from the lifts planned (your prep, when you made one). None asks you to beat last time (each lift's own mission does): they ask for a shape of workout. They count your sets by themselves; the deck is new every day.", 11, Pal.MUTED))
 	sh.open()
