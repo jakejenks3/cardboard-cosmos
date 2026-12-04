@@ -138,8 +138,13 @@ static func strip(m: Dictionary, gi: int = 0) -> Control:
 	said.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	said.clip_text = true
 	said.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var dose = m.has("dose")
 	if done:
 		said.set_meta("challenge_hint", "done")
+	elif dose:
+		# (an extra lift of the focus, 2026-12-03: its mission is the sets it adds)
+		said.text = "· " + str(m.title).to_upper()
+		said.set_meta("challenge_hint", "dose")
 	elif not goal.is_empty():
 		said.text = "· YOUR GOAL"
 		said.add_theme_color_override("font_color", Pal.ACCENT_DARK)
@@ -162,7 +167,17 @@ static func strip(m: Dictionary, gi: int = 0) -> Control:
 	v.add_child(head)
 	var shown = _ordered(m)
 	var hit = m.get("hit", [])
-	if shown.is_empty():
+	if dose:
+		var dl = Kit.hbox(6)
+		dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ratio = float(m.progress) / float(m.target) if float(m.target) > 0.0 else 0.0
+		var b = Kit.bar(ratio, Pal.GOOD if done else Pal.LIFT, 6)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		dl.add_child(Kit.vcenter(b))
+		dl.add_child(Kit.vcenter(Kit.label("%d / %d sets" % [int(m.progress), int(m.target)], 11, Pal.TEXT, true)))
+		dl.set_meta("challenge_dose", str(m.get("dose", "")))
+		v.add_child(dl)
+	elif shown.is_empty():
 		# (a lift never done: no record yet, doing it is the mission)
 		var w = Kit.para(str(m.desc), 11, Pal.MUTED)
 		w.mouse_filter = Control.MOUSE_FILTER_IGNORE

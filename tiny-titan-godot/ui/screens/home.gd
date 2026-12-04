@@ -45,6 +45,9 @@ func build() -> void:
 	# (the day's lift challenges, records to go for, are inside its lift rows since 2026-11-28: the CHALLENGES
 	# section that was under it made the page "too muddled", each lift in two places)
 	add_child(TodayView.card())
+	# The day's challenges right under its lifts (2026-12-03: "the main area will have the lifts and the missions, and
+	# then the challenges down below").
+	add_child(_missions())
 	# Last week at a glance, from Monday until "Got it" (WeekReview, 2026-11-30).
 	var review = WeekReview.card()
 	if review != null:
@@ -61,7 +64,6 @@ func build() -> void:
 	add_child(TodoView.card())
 	# Reading: the page box is filled in every day, so it sits up here.
 	add_child(ReadingView.card())
-	add_child(_missions())
 
 	# --- the hero in the gym, the level, the companion's line -----------------
 	var boss = Campaign.boss_at(s.campaign.index)
@@ -154,31 +156,37 @@ func _notices() -> VBoxContainer:
 	return notes
 
 
-## MISSIONS (2026-11-29 polish: in plain groups, each said once):
+## CHALLENGES (2026-12-03, the user: "consolidating this home screen... a lot of overlap between missions and the
+## today tab... the challenges at the bottom having little challenges that are separate based on what we prep...
+## more varied (besides keeping the daily reading one)"). The TODAY card holds the day's lifts, each with its own
+## mission; this section holds the rest, each said once (its id stays "missions"):
 ##   - "Collect all" across the top when two or more are done (Parts.collect_all: its place stays for the day);
 ##   - FROM YESTERDAY ("gone at midnight"): yesterday's done ones; one claimed today stays as a DONE row;
-##   - TODAY: the done ones as rows with their Claim key, then the ones still open as small tiles two across;
-##   - THIS WEEK: the weekly ones the same way (they could only be claimed on the Adventure tab before).
-## The perfect day is the Today card's chest, and a lift challenge is in its lift's row of the Today card, so
-## neither is listed here as well. "Swap one" is a key in the head (meta `mission_swap`).
+##   - TODAY'S DECK: the challenge deck (DayDeck), cards two across (DeckView), drawn from the lifts planned;
+##   - ALSO TODAY: the day's other goals (the movement to try, PT, the climb or run, reading; a lift mission no row of
+##     the Today card shows), the done ones as rows with their Claim key, the open ones as tiles; then the
+##     perfect-day chest (TodayView.perfect_row);
+##   - THIS WEEK: the weekly ones the same way.
+## "Swap one" is a key in the head (meta `mission_swap`).
 func _missions() -> Control:
 	var q = App.quests()
 	var yesterday = q.get("yesterday", [])
 	var weekly = q.get("weekly", [])
-	# (a challenge is listed here only if no Today row showed it: TodayView.shown_challenges, filled as the card was drawn)
+	# (a lift's mission is listed here only if no Today row showed it: TodayView.shown_challenges, filled as the card
+	# was drawn)
 	var shown = TodayView.shown_challenges
-	var daily = q.daily.filter(func(m): return not bool(m.get("perfect", false)) and not (bool(m.get("challenge", false)) and shown.has(str(m.id))))
+	var deck = q.daily.filter(func(m): return bool(m.get("deck", false)))
+	var daily = q.daily.filter(func(m): return not bool(m.get("perfect", false)) and not bool(m.get("deck", false)) and not shown.has(str(m.id)))
 	var right = Kit.hbox(8)
 	# One free swap a day, for a mission that cannot be done today (Missions.rerolled).
-	# (all of today's, the challenges in the Today rows too: the swap sheet lists them all)
 	var swappable = q.daily.filter(func(m): return Missions.can_reroll(m))
 	if App.reroll_left() and not swappable.is_empty():
 		var sw = Kit.button("Swap one", "secondary", _open_swap, "sm", "repeat")
 		sw.set_meta("mission_swap", swappable.size())
-		sw.tooltip_text = "One swap a day, for a mission you cannot do today"
+		sw.tooltip_text = "One swap a day, for a challenge you cannot do today"
 		right.add_child(Kit.vcenter(sw))
 	right.add_child(Kit.vcenter(Kit.link("All →", App.go.bind("adventure", "quests"), 13, Pal.ACCENT.lightened(0.45))))
-	var c = Kit.section("missions", "MISSIONS", "quest", Pal.ACCENT, right, Callable(), 6, 10)
+	var c = Kit.section("missions", "CHALLENGES", "quest", Pal.ACCENT, right, Callable(), 6, 10)
 	# (every finished one of this section and of the Today rows; not the chest)
 	var ca = Parts.collect_all(yesterday + q.daily + weekly, "hero")
 	if ca != null:
@@ -189,16 +197,24 @@ func _missions() -> Control:
 		yh.set_meta("mission_group", "yesterday")
 		c.add(yh)
 		c.add(Parts.quest_list(yesterday, true, true))
-	var all_today = q.daily.filter(func(m): return not bool(m.get("perfect", false)))
-	var n_done = all_today.filter(func(m): return bool(m.done)).size()
-	var th = Kit.sub_head("TODAY", Pal.ACCENT, Kit.label("%d of %d done" % [n_done, all_today.size()], 11, Pal.GOOD if n_done > 0 else Pal.MUTED, true), "Today's missions: they go at midnight")
-	th.set_meta("mission_group", "today")
-	c.add(th)
-	_mission_group(c, daily)
-	if daily.size() < all_today.size():
-		var in_rows = Kit.clip("Lift challenges: in their rows of TODAY'S WORKOUT", 11, Pal.MUTED)
-		in_rows.set_meta("challenges_above", all_today.size() - daily.size())
-		c.add(in_rows)
+	if not deck.is_empty():
+		var n_deck = deck.filter(func(m): return bool(m.done)).size()
+		var dh = Kit.sub_head("TODAY'S DECK", Pal.BOUNTY, Kit.label("%d of %d done" % [n_deck, deck.size()], 11, Pal.GOOD if n_deck > 0 else Pal.MUTED, true), "Challenges drawn from today's lifts: a new deck every day")
+		dh.set_meta("mission_group", "deck")
+		c.add(dh)
+		var dl = Kit.clip("Drawn from %s. Tap a card for what counts." % ("your prep" if bool(App.plan().get("prepped", false)) else "today's lifts"), 11, Pal.MUTED)
+		dl.set_meta("deck_line", true)
+		c.add(dl)
+		c.add(DeckView.grid(deck))
+	var perfect = q.daily.filter(func(m): return bool(m.get("perfect", false)))
+	if not daily.is_empty() or not perfect.is_empty():
+		var n_done = daily.filter(func(m): return bool(m.done)).size()
+		var th = Kit.sub_head("ALSO TODAY" if not deck.is_empty() else "TODAY", Pal.ACCENT, Kit.label("%d of %d done" % [n_done, daily.size()], 11, Pal.GOOD if n_done > 0 else Pal.MUTED, true), "Today's other goals: they go at midnight")
+		th.set_meta("mission_group", "today")
+		c.add(th)
+		_mission_group(c, daily)
+		if not perfect.is_empty():
+			c.add(TodayView.perfect_row(perfect[0]))
 	if not weekly.is_empty():
 		var left = Dates.days_between(App.today, Dates.add_days(Dates.week_key(App.today), 6))
 		var wl = Kit.label("last day!" if left == 0 else "%d days left" % left, 11, Pal.DANGER_DARK if left == 0 else Pal.MUTED, true)

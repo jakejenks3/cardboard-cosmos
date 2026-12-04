@@ -1694,6 +1694,39 @@ is the Windows handoff.
   touchend that focuses the field selects all of it. Text boxes (a name, a note) keep the cursor at the end. Tried in
   the phone build at phone size with made-up taps: reps "8" and weight "132.28" opened selected, typing replaced them, a
   second tap kept what was typed. Not tried on an iPhone (Safari's selection).
+- THE HERO TAB CONSOLIDATED, AND THE CHALLENGE DECK (2026-12-03, the user: "Let's work on consolidating this home screen.
+  There seems to be a lot of overlap between missions and the today tab. Maybe let's make the today tab just the exercises
+  we prep with their individual missions, and the challenges at the bottom having little challenges that are separate based
+  on what we prep... more varied (besides keeping the daily reading one)... beating a few different mission types or a few
+  of the same type or total tonnage or estimated 1rm things... a bunch of variations").
+  - TODAY is the day's lifts only: every lift row has its own mission (`Missions.BEAT_MISSIONS` 8, `BEAT_XP` 200; it was
+    3 at 250), an extra lift of the focus its dose mission as a strip in its row (`ChallengeView.strip`: "· CHEST: ADD A
+    PRESS", a bar and "N / M sets", meta `challenge_dose`). Gone from the card (and from today_view.gd): the movement to
+    try, PT and run / climb rows (`_new_row`, `_pt_row`, `_other_row`) and the chest; they are missions of CHALLENGES.
+    With no lifts planned it says so (meta `today_no_lifts`). A lift row's part word is 12 px (the line keeps one height
+    with or without its reason), the under-way tag "UNDER WAY 1/2 SETS".
+  - CHALLENGES (home.gd `_missions`; the section id stays "missions") comes RIGHT UNDER TODAY: Collect all, FROM
+    YESTERDAY, TODAY'S DECK (meta `mission_group` "deck", line meta `deck_line`), ALSO TODAY (the other goals: new
+    movement, PT (unit "sets" now: "0 / 3 sets"), climb / run / run day, reading, a lift mission no row shows; done ones
+    as rows, open ones as tiles), the perfect-day chest (`TodayView.perfect_row`, public now), THIS WEEK.
+  - `game/day_deck.gd` (`DayDeck`, pure): `deal(today, plan, sessions, marks, settings, lift_missions, claims)` ->
+    {deck, spare}. 26 CARDS in 8 FAMILIES (mix: Mixed Bag, Double <kind>, Hat Trick, Clean Sweep, Called Shot; tonnage:
+    Tonnage Target, Bigger <Push> Day; strength: Strength Surge, Double Surge, Power Total (est. 1RMs, said as estimates);
+    volume: Rep River, Set Stacker, Bodyweight Blitz; order: Fast Start, Strong Finish, Tag Team, Hold the Line; records:
+    Record Hunter / Double / Spree; shape: Pyramid, Back-Off Set, Straight Shooter; complete: By the Book, Beat 'Em All,
+    Full Coverage). `context` (the plan's strength lifts as rows with their history, today's exercises), `card(slug,
+    ctx, claims)` -> a mission or null. DECK_SIZE 4, drawn by a seed of the date and the card, one per family, HOT_MAX 1
+    of heat 3, a claimed card always kept; XP by heat (150 / 200 / 300). Whether a card can be drawn depends only on the
+    plan and the log before today (editing the prep can change it). Ids `t:<date>:deck:<card>`; fields deck, card,
+    family, name, vibe, ask, heat. It replaces "Show up" (kept only on a day with no deck) and "Record hunter" (a card
+    now). The free swap takes an undrawn card first (`Missions.rerolled`). `morning_text`: "Today's challenges: ...".
+    Weights: lifted = weight x reps (dumbbells x2 via Pairs), body weight not counted; units via Fmt.
+  - `ui/screens/deck_view.gd` (`DeckView`): `grid(cards)` two across, `tile(m)` (a strip in the family's colour,
+    `color_of`, with the icon, the name and 1-3 flames, meta `deck_heat`; the ask bold, the vibe, a bar and "x / y",
+    a slot of one height whatever is in it: reward, Claim (meta `deck_claim`), DONE; metas `deck_card`, `deck_family`,
+    `deck_done`), `open(m)` the sheet (meta `deck_sheet`). `Parts.quest_progress_text` knows units "reps" and "sets".
+  - Tests: `tests/day_deck_test.gd`; walkthrough `tests/shots/deck.gd` (year data, also --fingers); home, today, focus,
+    goals, challenges, swap updated (no Show up on a lift day, a challenge per lift, rows moved).
 - Overnight 2026-11-28/29: helper workflows ran into the 5-hour limit and took the weekly allowance from 51% to 97% while
   building little. Do not start agent fan-outs for this user unless they ask for one in so many words.
 - A `*_local*` file is never in a build (2026-11-28: the owner's one-off book repair, app/fixes_local.gd, had been
@@ -3161,6 +3194,7 @@ godot --headless --path . --script res://tests/photo_pick_test.gd
 godot --headless --path . --script res://tests/stations_test.gd
 godot --headless --path . --script res://tests/gyms_test.gd
 godot --headless --path . --script res://tests/gym_kit_test.gd
+godot --headless --path . --script res://tests/day_deck_test.gd
 godot --headless --path . --script res://tests/rpg_shell_test.gd
 godot --headless --path . --script res://tests/rpg_stats_test.gd
 godot --headless --path . --script res://tests/rpg_boosts_test.gd
@@ -3246,6 +3280,7 @@ gymroom (a gym's equipment piece by piece: YOUR GYMS on the Log tab, the room fi
 gymplus (the Today card's GYM row, a gym's heaviest dumbbells capping the aim, the library's AT keys, a swap remembered, a first time at another gym's cable guessed, LAST WEEK; year data, also --fingers),
 framing (a photo framed by hand: the viewer's Adjust framing, zoom, a mouse drag and a finger drag, kept covering the frame, Save used by the small pictures; year data, also --fingers),
 rounds (a superset logged as rounds: one card, a set of each lift in turn, + Round under the finger, Cards and back, Lock in; year data, also --fingers),
+deck (the Hero tab's challenge deck: Today holds the lifts, CHALLENGES under it, cards tick by themselves and keep their size, a claim in place; year data, also --fingers),
 photoref (progress photos against a reference day: Days sheet, archive, THEN on the reference, the two-tap line-up, the check-in's reference tile and the ghost camera's options; year data, also --fingers),
 swap (a lift of today swapped on the Today card: same lift other equipment, same muscle, typed; back; logged and ticked; skipped and put back; the prep sheet's Swap; year data, also --fingers),
 realdoc (the real Google Doc, see below). Demo data: fresh, new, week, year.

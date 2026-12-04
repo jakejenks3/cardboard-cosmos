@@ -113,7 +113,8 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	check(_find("dose_row") != null and text.contains("SETS THIS WEEK") and text.contains("Chest") and text.contains("Triceps") and str(dchest.part) == "chest" and text.contains("%s → %s / %s" % [Dosage._n(float(dchest.have)), Dosage._n(float(dchest.after)), Dosage._n(float(dchest.min))]), "the card says where today's plan takes the week of each of the day's muscles (chest %s → %s of %s)" % [Dosage._n(float(dchest.have)), Dosage._n(float(dchest.after)), Dosage._n(float(dchest.min))])
 	check(float(dchest.after) >= float(dchest.min), "and with the press the plan gives the chest its weekly sets")
 	check(_find("rest_row") == null and not bool(plan.rest.due), "no rest day yet (a day off three days ago)")
-	check(text.contains("aim 5.5 km") and text.contains("Your run day") and text.contains("or quicker than 6:00 /km over 3.8 km"), "the run day: a little further than the last one, or quicker")
+	# (2026-12-03: the run's goals are tiles of CHALLENGES, no longer a row of the Today card)
+	check(text.contains("Run a little further") and text.contains("5.5 km") and text.contains("Run a little faster") and text.contains("3.8 km at a quicker pace than last time (6:00 /km)"), "the run day: a little further than the last one, or quicker")
 	await ShotHelper.snap(tree, "focus_1_home")
 	var first = null
 	for n in ShotHelper.walk(main):
@@ -173,7 +174,7 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	plan = App.plan()
 	text = ShotHelper.all_text(main)
 	check(not bool(plan.off) and _find("rest_row") == null and not text.contains("REST DAY") and text.contains("YOUR FOCUS ADDS") and text.contains("Chest Fly"), "lifted every day for two weeks: today is a lift day like any other")
-	check(App.ahead().all(func(a): return bool(a.lift) and not bool(a.rest)) and App.quests().daily.any(func(m): return str(m.id).ends_with(":show")) and not App.quests().daily.any(func(m): return m.get("rest", false)), "and so is every day ahead; no mission asks for rest")
+	check(App.ahead().all(func(a): return bool(a.lift) and not bool(a.rest)) and App.quests().daily.any(func(m): return bool(m.get("deck", false))) and not App.quests().daily.any(func(m): return m.get("rest", false)), "and so is every day ahead; no mission asks for rest")
 	await ShotHelper.snap(tree, "focus_5_every_day_a_lift_day")
 
 	# --- any day can be called a rest day: its lifts move to tomorrow -----------------------------

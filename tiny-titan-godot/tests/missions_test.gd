@@ -88,7 +88,9 @@ func _init() -> void:
 	var state = {"levels": {"hero": {"level": 10}}, "sessionXp": {}, "body": {"entries": 0}}
 	var day = Missions.daily(TODAY, data, state, [])
 	var ids = day.map(func(m): return str(m.id))
-	ok(find(day, ":show") != null and day.filter(func(m): return str(m.id).contains(":beat:")).size() == Missions.BEAT_MISSIONS and find(day, ":new") != null and find(day, ":pt") != null, "show up, a challenge on three lifts (2026-11-28: it was two), try something new, PT", ids)
+	# (2026-12-03: every lift of the day has its challenge, and the challenge deck takes the place of Show up)
+	var n_lifts = plan.lifts.filter(func(l): return not bool(l.pt) and not l.has("dose") and not Missions.is_optional(l)).size()
+	ok(find(day, ":show") == null and day.filter(func(m): return bool(m.get("deck", false))).size() == DayDeck.DECK_SIZE and day.filter(func(m): return str(m.id).contains(":beat:")).size() == mini(n_lifts, Missions.BEAT_MISSIONS) and find(day, ":new") != null and find(day, ":pt") != null, "the deck (no Show up), a challenge on every lift, try something new, PT", ids)
 	ok(day.all(func(m): return str(m.unit) != "min"), "no mission is about minutes")
 	var beat = day.filter(func(m): return str(m.id).contains(":beat:"))[0]
 	# (2026-11-27: a lift's mission is a challenge: records to pick from, Challenges)
@@ -105,7 +107,7 @@ func _init() -> void:
 	var lat_m = find(after, ":beat:lat pulldown - single arm")
 	var row_m = find(after, ":beat:bent over row - barbell")
 	ok(lat_m != null and lat_m.done and row_m != null and not row_m.done, "one more rep beats it; a lighter row does not")
-	ok(find(after, ":new").done and find(after, ":pt").done and find(after, ":show").done, "the new movement, the PT and showing up are done", [find(after, ":new"), find(after, ":pt"), find(after, ":show")])
+	ok(find(after, ":new").done and find(after, ":pt").done, "the new movement and the PT are done", [find(after, ":new"), find(after, ":pt")])
 
 	# --- physical therapy: 3 exercises' worth a day, counted in SETS (2026-11-24, 2026-11-25) ----
 	# A day's goal is 9 sets (PT_A_DAY x Pt.SETS_A_DAY), up to 3 of each exercise.

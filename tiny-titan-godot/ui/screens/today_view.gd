@@ -22,6 +22,13 @@ extends RefCounted
 ## stripe only says a state: green done, the muscle's colour for a lift the
 ## focus adds, blue for something new, the PT and discipline colours.
 ## Coming up (AheadView) is its own section under this one (home.gd).
+##
+## THE DAY'S LIFTS ONLY (2026-12-03, the user: "Let's work on consolidating this home screen. There seems to be a lot
+## of overlap between missions and the today tab. Maybe let's make the today tab just the exercises we prep with their
+## individual missions, and the challenges at the bottom"). Every lift row has its own mission now (Missions.BEAT_
+## MISSIONS: every lift of the day; an extra lift of the focus its "add N sets" mission, ChallengeView.strip). The
+## movement to try, the PT, the run or climb and the perfect-day chest moved to the CHALLENGES section (home.gd), with
+## the day's challenge deck (DayDeck, DeckView). What follows below about those rows is history.
 ## The morning message on the phone says the same (MorningAlert).
 ##
 ## (2026-11-28, the user: "I want it to show the exercises I might do that day at the top, and be able to prep
@@ -95,6 +102,10 @@ static func card() -> Control:
 		c.add(_first_day_row())
 	elif nothing and not off:
 		c.add(Kit.para("No pattern for today yet. After a few weeks of workouts this card guesses what is next and what to aim for. Prep today to pick your own lifts.", 13, Pal.MUTED))
+	elif plan.lifts.is_empty() and not off:
+		var nl = Kit.para("No lifts planned today. Your other goals are under CHALLENGES; prep today to pick lifts.", 13, Pal.MUTED)
+		nl.set_meta("today_no_lifts", true)
+		c.add(nl)
 	# One list: what the focus adds (a muscle that is short this week) first, the heavy lift before the usual
 	# ones; each row with its ways and, for the day's challenges, its MISSION strip.
 	shown_challenges = {}
@@ -111,7 +122,8 @@ static func card() -> Control:
 		var asked = lifts.filter(func(l): return not Missions.is_optional(l))
 		if asked.size() >= 3:
 			c.add(_checklist(lifts, plan, cells))
-		var missions = App.quests().get("daily", []).filter(func(m): return bool(m.get("challenge", false)))
+		# (each lift's own mission: its challenge, or what the focus adds for a muscle, 2026-12-03)
+		var missions = App.quests().get("daily", []).filter(func(m): return bool(m.get("challenge", false)) or m.has("dose"))
 		var slots = _stable_ways(lifts.map(func(l): return _ways_of(l)))
 		# (what the player has ever logged: a way never done is a light blue key, a way done has its aim)
 		var known = LiftLibrary.stats(App.sessions())
@@ -155,17 +167,8 @@ static func card() -> Control:
 		c.add(RecoveryView.row())
 	elif focus:
 		c.add(DoseView.row(plan))
-	if nothing:
-		return c
-	if plan.new != null:
-		c.add(_new_row(plan.new))
-	if not plan.pt.is_empty():
-		c.add(_pt_row(plan))
-	for o in plan.others.slice(0, 2):
-		c.add(_other_row(o))
-	var perfect = App.quests().daily.filter(func(m): return m.get("perfect", false))
-	if not perfect.is_empty():
-		c.add(_perfect_row(perfect[0]))
+	# (the movement to try, the PT, the run or climb and the perfect-day chest are goals of the CHALLENGES section
+	# since 2026-12-03, home.gd: this card is the day's lifts)
 	return c
 
 
@@ -532,7 +535,7 @@ static func _start(names: Array) -> void:
 ## (2026-11-29 polish) It says in words what is left ("Left: Bench Press, your run, PT"; meta `perfect_left`),
 ## and the chest opens as a moment of its own over the whole screen (LootPop), with the reward and the day's
 ## boxes, instead of a few sparks on this small row.
-static func _perfect_row(m: Dictionary) -> Control:
+static func perfect_row(m: Dictionary) -> Control:
 	var c = Kit.row(Callable(), Pal.GOOD if bool(m.claimed) else Pal.ACCENT, Pal.ACCENT, 8, 4, 0.1)
 	c.set_meta("perfect_row", true)
 	var row = Kit.hbox(10)
@@ -908,7 +911,9 @@ static func _lift_row(l: Dictionary, wu: String, same: Dictionary = {}, shared_w
 		kick.add_child(Kit.vcenter(ot))
 		why = Missions.optional_why(l)
 	elif part != "":
-		var pl = Kit.label(LiftLibrary.part_name(part).to_upper(), 11, part_col, true)
+		# (12 px, as the reason beside it: the line keeps one height with or without the reason, which prepping the day
+		# drops; at 11 px the way keys under it moved a pixel under the finger, 2026-12-03)
+		var pl = Kit.label(LiftLibrary.part_name(part).to_upper(), 12, part_col, true)
 		pl.set_meta("today_part", part)
 		kick.add_child(Kit.vcenter(pl))
 	if why != "":
@@ -918,7 +923,7 @@ static func _lift_row(l: Dictionary, wu: String, same: Dictionary = {}, shared_w
 	# (2026-11-30) A workout under way: the sets of this lift ticked in the Log tab so far, first on the line.
 	var uw = _under_way(l, main, slot.get("names", []))
 	if not uw.is_empty():
-		var ut = Kit.tag("UNDER WAY · %d/%d SETS" % [int(uw.ticked), int(uw.total)], Pal.ACCENT2, true, 11)
+		var ut = Kit.tag("UNDER WAY %d/%d SETS" % [int(uw.ticked), int(uw.total)], Pal.ACCENT2, true, 11)
 		ut.set_meta("today_underway", int(uw.ticked))
 		ut.tooltip_text = "In the workout you are logging: %d of its %d sets ticked" % [int(uw.ticked), int(uw.total)]
 		ut.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -1377,193 +1382,3 @@ static func _tick(done: bool) -> Control:
 	box.tooltip_text = "Done today" if done else "Still to do today"
 	box.set_meta("done_tick", done)
 	return box
-
-
-## Was a session of this kind logged today?
-static func _did_today(discipline: String) -> bool:
-	return App.sessions().any(func(s): return str(s.get("date", "")) == App.today and str(s.get("discipline", "")) == discipline)
-
-
-## The movement to try: blue until done (any movement never done before, with
-## the same goal, counts), then green and named as the lift that did it.
-static func _new_row(nw: Dictionary) -> Card:
-	# Done as the mission counts it: this movement logged today, or another one
-	# never done before. Then the row names the lift that did it, so a tick never
-	# stands beside a movement that was not done.
-	var by = ""
-	for m in App.quests().daily:
-		if str(m.id).ends_with(":new") and bool(m.done):
-			by = str(m.get("by", ""))
-	var done = by != ""
-	var c = Kit.row(JourneyLifts.open_named.bind(str(nw.name), {"view": "compare"}), Pal.GOOD if done else Pal.SECOND, Pal.GOOD if done else null, 6, 6)
-	c.tooltip_text = "How to do it"
-	var row = Kit.hbox(8)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(Kit.vcenter(Kit.badge("sparkle", Pal.SECOND, 24)))
-	var v = Kit.vbox(2)
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var other = done and Xp.normalize_exercise(str(LiftNames.split(by).move)) != Xp.normalize_exercise(str(nw.move))
-	## (2026-11-27 review: the body part's tag beside the name squeezed the variation to "Dum") The body part
-	## goes on the caption line, in its colour, as a lift row's does; the name line keeps its room.
-	var kick = Kit.hbox(4)
-	kick.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	kick.add_child(Kit.label("SOMETHING NEW · DONE" if done else "TRY SOMETHING NEW", 11, Pal.GOOD if done else Pal.SECOND, true))
-	if not other and str(nw.get("partName", "")) != "":
-		var part_l = Kit.clip("· " + str(nw.partName).to_upper(), 11, JourneyLifts.part_color(str(nw.get("part", ""))), true)
-		part_l.set_meta("new_part", str(nw.get("part", "")))
-		kick.add_child(part_l)
-	v.add_child(kick)
-	var line = Kit.hbox(8)
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var top = Kit.squeeze(6)
-	top.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if other:
-		var sp = LiftNames.split(by)
-		top.add_child(Kit.soft_name(str(sp.move), 15, null, true, 200.0))
-		if str(sp.variation) != "":
-			top.add_child(_var_tag(str(sp.variation), 11))
-		# (no "First time" tag here: the green block at the row's end says it, and the row had no room for both)
-	else:
-		top.add_child(Kit.soft_name(str(nw.move), 15, null, true, 200.0))
-		if str(nw.variation) != "":
-			top.add_child(_var_tag(str(nw.variation), 11))
-	line.add_child(top)
-	v.add_child(line)
-	row.add_child(v)
-	if done:
-		row.add_child(_done_block("first time"))
-	else:
-		var nb = _block("blue", "NEW", "find your weight")
-		nb.set_meta("done_tick", false)
-		nb.tooltip_text = "A movement you have never done: find a weight you can do 8 to 12 times"
-		row.add_child(nb)
-	c.add(row)
-	# Others that count just the same, for when the equipment is not there.
-	var alts = nw.get("alts", [])
-	if not done and not alts.is_empty():
-		# (like a planned lift's other ways: "OR" and small keys, each new to you)
-		var more = Kit.flow(6)
-		more.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		more.add_child(_or_word())
-		for a in alts:
-			var b = _way_key(Missions.short_name(str(a.name)), "new to you", Pal.SECOND, JourneyLifts.open_named.bind(str(a.name), {"view": "compare"}))
-			b.tooltip_text = "New to you: a %s movement" % str(a.partName).to_lower()
-			b.set_meta("new_alt", str(a.name))
-			b.set_meta("anchor_id", "new_alt:" + str(a.name))
-			more.add_child(b)
-		c.add(more)
-	return c
-
-
-## Physical therapy as ONE row: the day's goal in SETS (Missions.pt_goal: 9 a
-## day, up to Pt.SETS_A_DAY of each exercise, or fewer when fewer are still
-## needed this week) as pips, the sets done today of it, and the exercises
-## still needed this week, the furthest behind first, to pick from.
-## (The week itself is the PT THIS WEEK section.)
-static func _pt_row(plan: Dictionary) -> Control:
-	var goal = Missions.pt_goal(plan)
-	var done = Missions.pt_today(plan, App.sessions(), App.today)
-	var left = Missions.pt_left(plan, App.sessions(), App.today)
-	var all_done = done >= goal
-	var c = Kit.row(PtView.open, Pal.GOOD if all_done else Pal.PT, Pal.GOOD if all_done else null, 6, 6)
-	# (not the PT section's "Physical therapy: are you keeping up?": tests count that one)
-	c.tooltip_text = "Today: %d %s of your PT exercises, up to %d of each, the ones furthest behind first (the week is on the PT page)" % [goal, Missions._sets_word(goal), Pt.SETS_A_DAY]
-	var row = Kit.hbox(8)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(Kit.vcenter(Kit.badge("pt", Pal.PT, 24)))
-	var v = Kit.vbox(2)
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	v.add_child(Kit.clip("Physical therapy today", 15, null, true))
-	var line2 = Kit.hbox(8)
-	line2.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# (the goal is 9 sets at most: Kit.pips draws up to 10 squares)
-	line2.add_child(Kit.pips(mini(done, goal), goal, Pal.GOOD if all_done else Pal.PT, 10))
-	var count = ("%d of %d %s" % [done, goal, Missions._sets_word(goal)]) if done <= goal else ("%d sets, %d was the goal" % [done, goal])
-	# (cut off rather than widen the row: the block at the right end leaves less room)
-	var count_l = Kit.clip(count, 12, Pal.GOOD if all_done else Pal.MUTED, true)
-	count_l.tooltip_text = count
-	line2.add_child(Kit.vcenter(count_l))
-	v.add_child(line2)
-	var said = ""
-	if all_done:
-		said = "That is today's PT. More is a bonus."
-	elif not left.is_empty():
-		said = "Up to %d sets of each count. Any of: %s" % [Pt.SETS_A_DAY, ", ".join(PackedStringArray(left))]
-	if said != "":
-		# (wrapped, not cut off: the names are what to pick from)
-		var said_l = Kit.para(said, 12, Pal.MUTED)
-		said_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(said_l)
-	row.add_child(v)
-	if all_done:
-		row.add_child(_done_block("%d %s" % [done, Missions._sets_word(done)]))
-	else:
-		var pb = _block(Pal.PT, "%d / %d" % [done, goal], "SETS TODAY")
-		pb.set_meta("done_tick", false)
-		pb.tooltip_text = "PT sets done today, of today's goal"
-		row.add_child(pb)
-	c.add(row)
-	return c
-
-
-## The likely climb or run: its name in its colour, what it usually is (or on
-## the run day what to aim for), why, the open project, a quicker pace.
-static func _other_row(o: Dictionary) -> Control:
-	var d = str(o.discipline)
-	var did = _did_today(d)
-	var dcol = Pal.disc(d)
-	var c = Kit.row(Callable(), Pal.GOOD if did else dcol, Pal.GOOD if did else null, 6, 6)
-	var row = Kit.hbox(8)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(Kit.vcenter(Kit.badge(d if d != "misc" else "vest", dcol, 24)))
-	var v = Kit.vbox(2)
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	v.add_child(Kit.clip(TT.DISCIPLINE_META[d].name, 15, dcol, true))
-	var cap = "USUALLY"
-	var said = ""
-	if d == "climb":
-		said = "%d sends" % TTUtil.jsround(float(o.avg))
-	else:
-		said = Fmt.fmt_distance(float(o.avg), App.distance_unit())
-	var pace = ""
-	var run_goal = App.plan().get("run")
-	if d == "run" and run_goal != null:
-		# The weekly run on its day (training focus): further, or quicker.
-		cap = "RUN DAY"
-		said = "aim %s" % Fmt.fmt_distance(float(run_goal.targetM), App.distance_unit())
-		if float(run_goal.paceSec) > 0.0:
-			pace = "or quicker than %s over %s" % [Fmt.fmt_pace(float(run_goal.paceSec), App.distance_unit()), Fmt.fmt_distance(float(run_goal.paceM), App.distance_unit())]
-	elif d == "run" and bool(App.plan().get("runToday", false)):
-		cap = "RUN DAY"
-		said = "log a run"
-	var line2 = Kit.hbox(6)
-	line2.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line2.add_child(Kit.vcenter(Kit.label(cap, 11, dcol, true)))
-	line2.add_child(Kit.vcenter(Kit.clip(said, 14, Pal.TEXT, true)))
-	v.add_child(line2)
-	if str(o.why) != "":
-		v.add_child(Kit.clip(str(o.why), 12, Pal.MUTED))
-	if d == "climb":
-		var pj = App.open_projects()
-		if not pj.is_empty():
-			var st = Projects.status(pj[0], App.sessions(), App.today)
-			v.add_child(Kit.clip("Project: %s · %d session%s so far" % [Projects.title(pj[0]), int(st.sessions), "" if int(st.sessions) == 1 else "s"], 12, Pal.CLIMB, true))
-	if pace != "":
-		v.add_child(Kit.clip(pace, 12, Pal.MUTED))
-	row.add_child(v)
-	if did:
-		row.add_child(_done_block("logged today"))
-	else:
-		var big = said.replace("aim ", "")
-		var ob = _block(dcol, big, cap)
-		ob.set_meta("done_tick", false)
-		ob.tooltip_text = "%s: %s" % [cap.capitalize(), said]
-		row.add_child(ob)
-	c.add(row)
-	return c

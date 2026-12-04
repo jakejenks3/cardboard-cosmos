@@ -287,7 +287,7 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	var ch_sec = today_sec
 	var daily = _challenges()
 	var cards = _all("challenge", ch_sec) if ch_sec != null else []
-	check(not daily.is_empty() and daily.size() <= 3 and cards.size() == daily.size(), "three challenges or fewer, a MISSION strip each in the Today card (%d missions, %d strips: %s)" % [daily.size(), cards.size(), str(daily.map(func(x): return str(x.title)))])
+	check(not daily.is_empty() and daily.size() <= Missions.BEAT_MISSIONS and cards.size() == daily.size(), "a challenge for every lift, a MISSION strip each in the Today card (%d missions, %d strips: %s)" % [daily.size(), cards.size(), str(daily.map(func(x): return str(x.title)))])
 	var keys_seen = rows.map(func(r): return Xp.normalize_exercise(str(r.get_meta("today_lift"))))
 	var dup = keys_seen.filter(func(k): return keys_seen.count(k) > 1)
 	check(rows.size() == plan.lifts.size() and dup.is_empty(), "each lift once (%d rows, %d planned)" % [rows.size(), plan.lifts.size()])

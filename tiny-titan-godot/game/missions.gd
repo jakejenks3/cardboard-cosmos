@@ -38,8 +38,11 @@ const LOOKBACK = 42
 ## its one row and its one mission, from plan.pt (the PT still needed this
 ## week), and nothing else of the plan names a PT exercise on its own.
 const PLAN_LIFTS = 6
-## Lift challenges a day (2026-11-28, the user: "Give me a mission for 3 things"; it was 2).
-const BEAT_MISSIONS = 3
+## Lift challenges a day (2026-11-28, the user: "Give me a mission for 3 things"; it was 2). Since 2026-12-03 every
+## lift of the day has its own (the user: "make the today tab just the exercises we prep with their individual
+## missions"): up to this many, each BEAT_XP.
+const BEAT_MISSIONS = 8
+const BEAT_XP = 200
 ## Records to set in a week (the weekly "Record week").
 const RECORDS_A_WEEK = 3
 
@@ -1538,7 +1541,9 @@ static func daily(today: String, data: Dictionary, state: Dictionary, claims: Ar
 		out.append(_mission("t:%s:rest" % today, "daily", today, "Rest day", "Your call. No lifting today: your run, a climb, a walk, physical therapy and stretches are all fine. %s for tomorrow. It counts once the day is over." % ("%s wait%s" % [off_what(plan), "s" if str(plan.get("label", "")) != "" else ""]), "moon", null,
 			1, 1 if (over and not Dose.hard_on(sessions, marks, today)) else 0, "", 150, claims, {"rest": true}))
 	else:
+		# (taken out again below on a day with a challenge deck: on a lift day the deck's cards are the day's goals)
 		out.append(_mission("t:%s:show" % today, "daily", today, "Show up", "Log any workout today.", "flame", null, 1, todays.size(), "sessions", 150, claims))
+	var show_at = out.size() - 1 if out.size() > 0 and str(out[out.size() - 1].id).ends_with(":show") else -1
 
 	# What the focus adds today: an extra lift for a muscle that is short.
 	for l in plan.lifts:
@@ -1642,25 +1647,19 @@ static func daily(today: String, data: Dictionary, state: Dictionary, claims: Ar
 		if not alts.is_empty():
 			desc += (" Or another way (%s): beat its last time." % ", ".join(PackedStringArray(alts))) if not opts.is_empty() else (" Or: %s." % ", ".join(PackedStringArray(alts)))
 		out.append(_mission("t:%s:beat:%s" % [today, Xp.normalize_exercise(str(l.get("planned_as", l.name)))], "daily", today, "%s challenge" % str(main.move), desc, "sword", "lift",
-			1, 1 if did else 0, "", 250, claims,
+			1, 1 if did else 0, "", BEAT_XP, claims,
 			{"lift": str(main.name), "why": str(l.why), "aim": aim.sets, "ways": ways, "planned": str(l.name), "options": opts, "hit": hit_types, "challenge": true,
 			"goal": goal}))
 		beats += 1
 
-	# Record hunter: any record on any lift today (a lift day only).
-	if beats > 0:
-		var any_rec = 0
-		for s in todays:
-			if str(s.get("discipline", "")) != "lift":
-				continue
-			for ex in s.get("exercises", []):
-				var nm = str(ex.get("name", ""))
-				if Pt.is_pt(marks, nm):
-					continue
-				if Challenges.any_record(sets_on(sessions, nm, today), _history_before(sessions, nm, today)):
-					any_rec = 1
-		out.append(_mission("t:%s:records" % today, "daily", today, "Record hunter", "Set any record today: heavier than ever, or more reps at a weight than ever, on any lift.", "trophy", "lift",
-			1, any_rec, "", 150, claims))
+	# THE CHALLENGE DECK (DayDeck, 2026-12-03): a few challenges about the whole workout, drawn by the date from
+	# what the day's lifts allow (tonnage, estimated strength, kinds of lift mission, records, set shapes...). It
+	# takes the place of "Show up" and of the old "Record hunter" (one of its cards now).
+	var lift_ms = out.filter(func(m): return bool(m.get("challenge", false)))
+	var deck = DayDeck.deal(today, plan, sessions, marks, settings, lift_ms, claims).deck
+	if not deck.is_empty() and show_at >= 0:
+		out.remove_at(show_at)
+	out.append_array(deck)
 
 	if plan.new != null:
 		# Done by the movement suggested, or by any movement never done before.
@@ -1683,7 +1682,7 @@ static func daily(today: String, data: Dictionary, state: Dictionary, claims: Ar
 		var desc = (("Do %d %s of %s today." % [goal, _sets_word(goal), names[0]]) if names.size() == 1
 			else ("Do %d %s today, up to %d of each exercise: %s." % [goal, _sets_word(goal), Pt.SETS_A_DAY, ", ".join(PackedStringArray(names))]))
 		out.append(_mission("t:%s:pt" % today, "daily", today, "Physical therapy", desc, "pt", null,
-			goal, mini(goal, pt_today(plan, sessions, today)), "", 150, claims))
+			goal, mini(goal, pt_today(plan, sessions, today)), "sets", 150, claims))
 
 	# The likeliest other activity (the weekly run of a focus has its own goals, below).
 	var run_today = bool(plan.get("runToday", false))
@@ -1785,7 +1784,12 @@ static func rerolled(list: Array, id: String, today: String, data: Dictionary, s
 	if at < 0 or bool(list[at].get("claimed", false)):
 		return list
 	var have = list.map(func(m): return str(m.id))
-	for sp in spares(today, data, state, claims):
+	# (the deck's cards not drawn today come first: a challenge for a challenge)
+	var sessions = data.get("sessions", [])
+	var settings = data.get("settings", {})
+	var plan = day_plan(sessions, today, data.get("pt", {}), settings)
+	var more = DayDeck.deal(today, plan, sessions, data.get("pt", {}), settings, list.filter(func(m): return bool(m.get("challenge", false))), claims).spare
+	for sp in more + spares(today, data, state, claims):
 		if not have.has(str(sp.id)):
 			sp["rerolled"] = true
 			sp["swappedFor"] = str(list[at].title)
@@ -2238,6 +2242,10 @@ static func morning_text(plan: Dictionary, daily_missions: Array, wu: String, du
 	for m in daily_missions:
 		if bool(m.get("challenge", false)) and not (m.get("options", []) as Array).is_empty():
 			lines.append("Challenge, %s: %s" % [short_name(str(m.lift)), " or ".join(PackedStringArray(m.options.map(func(o): return "%s (%s)" % [str(o.get("name", o.get("title", ""))), str(o.words)])))])
+	# The challenge deck (DayDeck): its cards by name and what each asks.
+	var cards = daily_missions.filter(func(m): return bool(m.get("deck", false)))
+	if not cards.is_empty():
+		lines.append("Today's challenges: %s" % ", ".join(PackedStringArray(cards.map(func(m): return "%s (%s)" % [str(m.title), str(m.get("ask", "")).to_lower()]))))
 	if not plan.pt.is_empty():
 		var names = []
 		for r in plan.pt:

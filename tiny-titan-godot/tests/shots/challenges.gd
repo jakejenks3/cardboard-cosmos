@@ -88,7 +88,7 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	var sec = _section("today")
 	check(sec != null, "the Hero tab has its TODAY card")
 	var daily = App.quests().daily.filter(func(m): return bool(m.get("challenge", false)))
-	check(not daily.is_empty() and daily.size() <= 3 and daily.all(func(m): return str(m.title).ends_with(" challenge")), "today's lifts have challenges, three at most (%s)" % str(daily.map(func(m): return m.title)))
+	check(not daily.is_empty() and daily.size() <= Missions.BEAT_MISSIONS and daily.all(func(m): return str(m.title).ends_with(" challenge")), "every lift of today has its challenge (%s)" % str(daily.map(func(m): return m.title)))
 	var strips = _all("challenge", sec) if sec != null else []
 	check(strips.size() == daily.size() and strips.all(func(c): return _all("challenge_option", c).size() >= 2), "a MISSION strip each, with records to pick from (%d strips)" % strips.size())
 	# Each strip is inside the row of its own lift, and every lift is listed once.

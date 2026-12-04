@@ -126,7 +126,8 @@ func _sections(main: Node) -> void:
 			order.append(str(n.get_meta("section")))
 			nodes[str(n.get_meta("section"))] = n
 	print("sections: ", order)
-	var want = ["today", "ahead", "todo", "reading", "missions", "adventure", "week", "goals", "recent"]
+	# (2026-12-03: CHALLENGES, id "missions", right under Today)
+	var want = ["today", "missions", "ahead", "todo", "reading", "adventure", "week", "goals", "recent"]
 	var last = -1
 	var in_order = true
 	for id in want:
@@ -136,24 +137,29 @@ func _sections(main: Node) -> void:
 		if at < last:
 			in_order = false
 		last = at
-	check(in_order, "the sections come in order: today, coming up, to do, reading, missions, adventure, your week, almost there, recent")
+	check(in_order, "the sections come in order: today, challenges, coming up, to do, reading, adventure, your week, almost there, recent")
 	check(order.size() > 0 and order[0] == "today", "Today is the first section")
 	# (2026-11-28) The day's lift challenges are inside the Today card's lift rows: no section of their own, and
 	# MISSIONS does not list a challenge the card shows.
-	check(not order.has("challenges"), "no CHALLENGES section: the challenges are in the Today card's rows")
-	var ch = App.quests().daily.filter(func(m): return bool(m.get("challenge", false)))
+	check(order.size() > 1 and order[1] == "missions", "CHALLENGES (id missions) right under Today")
+	var ch = App.quests().daily.filter(func(m): return bool(m.get("challenge", false)) or m.has("dose"))
 	if nodes.has("today"):
 		var strips = ShotHelper.walk(nodes.today).filter(func(n): return n.has_meta("challenge"))
-		check(strips.size() == ch.size(), "the Today card has a MISSION strip per challenge (%d of %d)" % [strips.size(), ch.size()])
+		check(strips.size() == ch.size(), "the Today card has a MISSION strip per lift mission (%d of %d)" % [strips.size(), ch.size()])
+		var moved = ["perfect_row", "deck_card"]
+		check(moved.all(func(k): return ShotHelper.walk(nodes.today).filter(func(n): return n.has_meta(k)).is_empty()), "the Today card holds the lifts: no chest, no deck card")
 	if nodes.has("missions"):
 		var listed = ch.filter(func(m): return ShotHelper.find_text(nodes.missions, str(m.title)) != null)
-		check(listed.is_empty(), "MISSIONS does not list them again")
+		check(listed.is_empty(), "CHALLENGES does not list them again")
+		var deck = App.quests().daily.filter(func(m): return bool(m.get("deck", false)))
+		var shown_cards = ShotHelper.walk(nodes.missions).filter(func(n): return n.has_meta("deck_card"))
+		check(shown_cards.size() == deck.size(), "CHALLENGES shows the day's deck (%d cards)" % shown_cards.size())
 	for id in ["today", "todo", "reading", "missions", "adventure", "week"]:
 		check(order.has(id), "the %s section is there" % id)
 	check(screen.get_theme_constant("separation") == HomeScreen.SECTION_GAP, "sections are %d apart" % HomeScreen.SECTION_GAP)
 	var perfect = App.quests().daily.filter(func(m): return bool(m.get("perfect", false)))
 	if nodes.has("missions") and not perfect.is_empty():
-		check(ShotHelper.find_text(nodes.missions, str(perfect[0].title)) == null, "MISSIONS does not list the perfect day (it is the Today card's chest)")
+		check(ShotHelper.walk(nodes.missions).filter(func(n): return n.has_meta("perfect_row")).size() == 1, "the perfect-day chest is in CHALLENGES, once")
 	check(ShotHelper.find_text(main, "Feeling") == null, "the Feeling question is gone")
 	# ADVENTURE: the weekly bounty; the campaign boss above it only while the
 	# campaign is on the screens (Campaign.ON_SCREEN, off since 2026-11-25).

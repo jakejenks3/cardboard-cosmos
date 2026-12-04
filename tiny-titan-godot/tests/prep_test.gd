@@ -83,7 +83,7 @@ func _init() -> void:
 	var td = Missions.daily(TODAY, {"sessions": log, "pt": {}, "settings": st3, "reading": []}, {"levels": {"hero": {"level": 5}}, "sessionXp": {}}, [])
 	var tch = td.filter(func(m): return bool(m.get("challenge", false)))
 	ok(not tch.is_empty() and str(tch[0].lift) == "Bench Press - Barbell" and str(tch[0].goal.get("type", "")) == "heavier" and Challenges.same_option(tch[0].options[0], heavier), "the lift with a goal is the first challenge, its goal the first record", tch.map(func(m): return [m.lift, m.options.map(func(o): return o.type)]))
-	ok(tch.size() <= Missions.BEAT_MISSIONS and Missions.BEAT_MISSIONS == 3, "three lift challenges a day at most")
+	ok(tch.size() <= Missions.BEAT_MISSIONS and Missions.BEAT_MISSIONS == 8, "a challenge for every lift, eight at most (2026-12-03)")
 	var ungo = Prep.with_goal(st3, TODAY, "Bench Press - Barbell", {}, TODAY, plain.lifts, 2.5)
 	var st4 = settings.duplicate()
 	st4["preps"] = ungo

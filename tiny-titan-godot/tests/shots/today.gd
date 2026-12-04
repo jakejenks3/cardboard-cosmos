@@ -134,7 +134,8 @@ func run(m: Node, t: SceneTree) -> void:
 	if not plan.pt.is_empty():
 		# 8 of 9 sets still to do this week, at most 3 of an exercise a day: today's goal is 3 sets.
 		var pt_goal = Missions.pt_goal(plan)
-		check(pt_goal == 3 and ShotHelper.find_text(main, "0 of 3 sets") != null and ShotHelper.find_text(main, "Up to 3 sets of each count") != null and str(q.daily.filter(func(x): return str(x.id).ends_with(":pt"))[0].desc).contains("3 sets"), "the PT row and mission count sets: 0 of 3 today (goal %d)" % pt_goal)
+		# (2026-12-03: the PT is a goal of CHALLENGES, a tile saying its sets)
+		check(pt_goal == 3 and ShotHelper.find_text(main, "0 / 3 sets") != null and str(q.daily.filter(func(x): return str(x.id).ends_with(":pt"))[0].desc).contains("3 sets"), "the PT mission counts sets: 0 / 3 today (goal %d)" % pt_goal)
 	await ShotHelper.snap(tree, "today_1_hero")
 	# Without a training split the day has two chips, Lift and Rest: a rest day
 	# (a rest from lifting) is one tap, and one more takes it back.
@@ -175,7 +176,7 @@ func run(m: Node, t: SceneTree) -> void:
 		check(grid.is_empty(), "under 3 lifts: no checklist (%d lifts)" % asked_n)
 	var t0 = _ticks()
 	var t_base = t0.count(true)
-	check(t0.size() >= plan.lifts.size() + 1 and not t0.slice(0, plan.lifts.size()).has(true), "every Today row ends in a box; the lifts not done yet are empty (%s; the demo rides today)" % str(t0))
+	check(t0.size() >= plan.lifts.size() and not t0.slice(0, plan.lifts.size()).has(true), "every lift row ends in a box, empty while not done (%s)" % str(t0))
 
 	# The bench was done two ways (barbell, and dumbbells ten days ago): one row,
 	# its ways as keys under it, the barbell (today's way) lit; a tap on the
@@ -200,7 +201,7 @@ func run(m: Node, t: SceneTree) -> void:
 		check(bool(pp.get("prepped", false)) and Prep.lift_on(App.settings(), App.today, "Bench Press - Dumbbell") != null and Prep.lift_on(App.settings(), App.today, "Bench Press - Barbell") == null, "a tap on it preps today with the dumbbell in the barbell's place")
 		check(_sheet() == null, "and opens no page")
 		db_chip = _way("Bench Press - Dumbbell")
-		check(db_chip != null and bool(db_chip.get_meta("challenge_way_on", false)) and absf(db_chip.get_global_rect().position.y - y_db) < 1.0, "the dumbbell key is lit now, where it was")
+		check(db_chip != null and bool(db_chip.get_meta("challenge_way_on", false)) and absf(db_chip.get_global_rect().position.y - y_db) < 1.0, "the dumbbell key is lit now, where it was (%.1f -> %.1f)" % [y_db, db_chip.get_global_rect().position.y if db_chip != null else -1.0])
 		var drow = ShotHelper.walk(main).filter(func(n): return n.has_meta("today_lift") and str(n.get_meta("today_lift")) == "Bench Press - Dumbbell")
 		check(drow.size() == 1 and ShotHelper.find_text(main, "YOUR PREP FOR TODAY") != null, "the row is the dumbbell bench now, in YOUR PREP FOR TODAY")
 		await ShotHelper.snap(tree, "today_7b_way_picked")
@@ -274,17 +275,20 @@ func run(m: Node, t: SceneTree) -> void:
 	var nw = App.plan().new
 	if nw != null:
 		# Others to pick from beside the movement to try (the equipment may be taken).
-		var alt_keys = ShotHelper.walk(main).filter(func(n): return n is Control and n.has_meta("new_alt"))
-		check(alt_keys.size() == nw.alts.size() and alt_keys.size() >= 1, "the movement to try comes with others to pick from (%s)" % str(nw.alts.map(func(a): return str(a.name))))
-		if not alt_keys.is_empty():
-			ShotHelper.reveal(alt_keys[0])
+		# (2026-12-03: the movement to try is a goal of CHALLENGES: a tile, its others named in its words)
+		var nm_id = "t:%s:new" % App.today
+		var new_m = App.quests().daily.filter(func(x): return str(x.id) == nm_id)
+		var new_tile = ShotHelper.walk(main).filter(func(n): return n.has_meta("mission_goal") and str(n.get_meta("mission_goal")) == nm_id)
+		check(new_m.size() == 1 and new_tile.size() == 1 and nw.alts.all(func(a): return str(new_m[0].desc).contains(Missions.short_name(str(a.name)))), "the movement to try is a tile in CHALLENGES, its others to pick from named (%s)" % str(nw.alts.map(func(a): return str(a.name))))
+		if not new_tile.is_empty():
+			ShotHelper.reveal(new_tile[0])
 			await ShotHelper.frames(tree, 3)
 			await ShotHelper.snap(tree, "today_3a_new_options")
 		App.commit_sessions([{"id": "new1", "discipline": "lift", "date": App.today, "createdAt": App.now_ms() + 5, "source": "manual",
 			"exercises": [{"name": str(nw.name), "sets": [{"reps": 10, "weightKg": 20.0}]}]}], "Workout logged!")
 		await _dismiss_reels()
 		await _home()
-		check(_ticks().count(true) == t_base + 2, "trying the new movement ticks its row too (%s)" % str(_ticks()))
+		check(App.quests().daily.filter(func(x): return str(x.id) == nm_id and bool(x.done)).size() == 1, "trying the new movement does its mission")
 		# (2026-11-29 polish) The chest says in words what is still to tick.
 		var left_now = TodayView.left_words(App.plan(), App.sessions(), App.today)
 		var pl = ShotHelper.walk(main).filter(func(n): return n.has_meta("perfect_left"))
@@ -311,7 +315,7 @@ func run(m: Node, t: SceneTree) -> void:
 		var open_key = ShotHelper.find_button(main, "Open the chest")
 		check(not _ticks().has(false) and open_key != null, "every box ticked: the chest can be opened (%s)" % str(_ticks()))
 		if not pt_names.is_empty():
-			check(ShotHelper.find_text(main, "That is today's PT") != null, "the PT row says the day's sets are in")
+			check(App.quests().daily.any(func(x): return str(x.id).ends_with(":pt") and bool(x.done)), "the PT mission is done")
 		if open_key != null:
 			ShotHelper.reveal(open_key)
 			await ShotHelper.frames(tree, 3)
@@ -339,7 +343,17 @@ func run(m: Node, t: SceneTree) -> void:
 
 	# Yesterday's missions done but not claimed are still there today.
 	var yday = Dates.add_days(App.today, -1)
-	App.commit_sessions([{"id": "yday1", "discipline": "run", "date": yday, "createdAt": App.now_ms() + 10, "source": "manual", "distanceM": 5000.0, "durationSec": 1800}], "Workout logged!")
+	# (2026-12-03: a lift day has no Show up any more: yesterday's lifts, each a little heavier, do its challenges)
+	var yplan = Missions.day_plan(App.sessions(), yday, App.pt(), App.settings())
+	var yex = []
+	for l in yplan.lifts:
+		if bool(l.pt) or (l.get("options", []) as Array).is_empty() or not (l.options[0].get("last") is Array):
+			continue
+		var ys = LiftTrend.real_sets(l.options[0].last).map(func(s): return {"reps": int(s.reps), "weightKg": float(s.get("weightKg", 0.0)) * 1.1 + 2.5})
+		if not ys.is_empty():
+			yex.append({"name": str(l.options[0].name), "sets": ys})
+	App.commit_sessions([{"id": "yday1", "discipline": "run", "date": yday, "createdAt": App.now_ms() + 10, "source": "manual", "distanceM": 5000.0, "durationSec": 1800},
+		{"id": "yday2", "discipline": "lift", "date": yday, "createdAt": App.now_ms() + 11, "source": "manual", "exercises": yex}], "Workout logged!")
 	await _dismiss_reels()
 	await _home()
 	var y = App.quests().yesterday

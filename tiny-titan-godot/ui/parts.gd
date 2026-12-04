@@ -32,6 +32,10 @@ static func quest_progress_text(q: Dictionary, settings: Dictionary) -> String:
 			return "%s / %s sends" % [TTUtil.num_str(p), TTUtil.num_str(q.target)]
 		"days":
 			return "%s / %s days" % [TTUtil.num_str(p), TTUtil.num_str(q.target)]
+		"reps":
+			return "%s / %s reps" % [Xp.fmt_int(p), Xp.fmt_int(q.target)]
+		"sets":
+			return "%s / %s sets" % [TTUtil.num_str(p), TTUtil.num_str(q.target)]
 		"disciplines":
 			return "%s / %s disciplines" % [TTUtil.num_str(p), TTUtil.num_str(q.target)]
 	return "%s / %s" % [TTUtil.num_str(p), TTUtil.num_str(q.target)]
