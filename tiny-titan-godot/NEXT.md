@@ -63,6 +63,8 @@ sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish
 - [x] 2026-12-03: Hero tab consolidated: TODAY = the lifts, each with its mission; CHALLENGES right under it with the
   day's challenge deck (26 cards in 8 families, 4 a day) and the other goals. Ask how the deck feels in the gym; tune or
   add cards in game/day_deck.gd (one entry in CARDS and a branch in `card`).
+- [x] 2026-12-03 (evening): the deck starts 2026-12-04 (today keeps its old missions); "Prep tomorrow" on the Today
+  card once today's workout is in, and TOMORROW'S DECK under CHALLENGES shows tomorrow's cards from that prep.
 - [x] 2026-12-02: every progress photo framed to the body (the stored line-up transform; pictures unchanged; tap shows
   all). Waiting: the Jan 2025 back photo still to be added on the phone (Restore -> Add photos from the earlier file).
 

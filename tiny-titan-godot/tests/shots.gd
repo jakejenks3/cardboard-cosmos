@@ -13,6 +13,8 @@ func _ready() -> void:
 	var args = OS.get_cmdline_user_args()
 	var scenario_path = args[0] if args.size() > 0 else ""
 	var kind = args[1] if args.size() > 1 else "year"
+	# (the challenge deck as it is from DayDeck.FROM on, whatever the date: deck.gd also tries the day before it)
+	DayDeck.from_day = ""
 	if kind == "fresh":
 		# Walkthroughs start with no training focus ("From my log"); the ones about
 		# it pick one themselves.

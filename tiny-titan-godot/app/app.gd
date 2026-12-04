@@ -945,6 +945,17 @@ func quests() -> Dictionary:
 	return _quests
 
 
+## Tomorrow's challenge deck as the day stands now (DayDeck, from tomorrow's prep, else the game's plan for it, and
+## the log so far): a preview, the same cards tomorrow will deal unless the log or the prep changes. Cached with the
+## missions.
+func tomorrow_deck() -> Array:
+	var q = quests()
+	if not q.has("tomorrowDeck"):
+		q["tomorrowDeck"] = Missions.daily(Dates.add_days(today, 1), mission_data(), state, saved.claims).filter(func(m): return bool(m.get("deck", false)))
+		for m in q.tomorrowDeck:
+			m.desc = str(m.desc).replace("today", "tomorrow").replace("Today", "Tomorrow")
+	return q.tomorrowDeck
+
 # ---------------------------------------------------------------------------
 # Goals with a date (LiftGoals) and the workout's receipt
 # ---------------------------------------------------------------------------

@@ -48,6 +48,8 @@ func card_of(list: Array, slug: String):
 
 
 func _init() -> void:
+	# (the deck as it is from DayDeck.FROM on, whatever date the test pretends)
+	DayDeck.from_day = ""
 	var day = {"Bench Press - Barbell": three(8, 60), "Bent Over Row - Barbell": three(10, 50), "Lateral Raise - Dumbbell": three(12, 8), "Pull-up": three(8, 0)}
 	var log = [lift("2026-11-24", day), lift("2026-11-27", day)]
 	var prep_lifts = [
@@ -166,6 +168,17 @@ func _init() -> void:
 	ok(swapped.size() == 1 and bool(swapped[0].get("deck", false)) and not dm.any(func(m): return str(m.id) == str(swapped[0].id)), "the free swap brings a card the day did not draw", swapped.map(func(m): return m.id))
 	var mt = Missions.morning_text(plan, dm, "kg")
 	ok(mt.contains("Today's challenges: "), "the morning message names the deck", mt)
+
+	# --- a day before the deck began (2026-12-03: the update came mid-day; that day keeps what it had) ----------------
+	DayDeck.from_day = Dates.add_days(TODAY, 1)
+	ok(not DayDeck.dealt_on(TODAY) and DayDeck.dealt_on(Dates.add_days(TODAY, 1)) and DayDeck.FROM == "2026-12-04", "the deck starts the day after the update")
+	var old = Missions.daily(TODAY, {"sessions": log, "pt": {}, "settings": settings, "reading": []}, state, [])
+	var old_beats = old.filter(func(m): return str(m.id).contains(":beat:"))
+	ok(old.any(func(m): return str(m.id).ends_with(":show")) and old.any(func(m): return str(m.id).ends_with(":records")) and not old.any(func(m): return bool(m.get("deck", false))), "the day before: Show up and Record hunter, no deck", old.map(func(m): return m.id))
+	ok(old_beats.size() == mini(Missions.OLD_BEATS, plan.lifts.size()) and old_beats.all(func(m): return int(m.xp) == Missions.OLD_BEAT_XP), "three lift challenges at 250 XP, as that day had", old_beats.map(func(m): return [m.id, m.xp]))
+	var nxt = Missions.daily(Dates.add_days(TODAY, 1), {"sessions": log, "pt": {}, "settings": settings, "reading": []}, state, [])
+	ok(nxt.filter(func(m): return bool(m.get("deck", false))).size() == DayDeck.DECK_SIZE and not nxt.any(func(m): return str(m.id).ends_with(":show")), "the next day has its deck", nxt.map(func(m): return m.id))
+	DayDeck.from_day = ""
 
 	print("DECK: %d/%d passed" % [passed, total])
 	quit(0 if passed == total else 1)

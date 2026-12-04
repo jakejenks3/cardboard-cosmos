@@ -206,4 +206,67 @@ func run(m: Node, t: SceneTree) -> void:
 	check(deck2.all(func(x): return ShotHelper.find_text(main, str(x.title)) != null), "the Adventure tab lists the cards too")
 	await ShotHelper.snap(tree, "deck_5_adventure")
 	await _home()
+
+	# --- the day the deck came (2026-12-03): today keeps what it had, tomorrow has the deck ----------------------------
+	# (as if the game was updated today, with today's workout already in)
+	DayDeck.from_day = Dates.add_days(App.today, 1)
+	App._quests = null
+	App.changed.emit()
+	await _home()
+	var q3 = App.quests()
+	var beats3 = q3.daily.filter(func(x): return str(x.id).contains(":beat:"))
+	check(q3.daily.any(func(x): return str(x.id).ends_with(":show")) and q3.daily.any(func(x): return str(x.id).ends_with(":records")) and not q3.daily.any(func(x): return bool(x.get("deck", false))), "the day of the update keeps its missions: Show up, Record hunter, no deck")
+	check(beats3.size() <= Missions.OLD_BEATS and beats3.all(func(x): return int(x.xp) == Missions.OLD_BEAT_XP), "and its three lift challenges at 250 XP (%s)" % str(beats3.map(func(x): return x.xp)))
+	check(App.sessions().any(func(s): return str(s.id) == "dk_today"), "today's workout is as it was logged")
+	var ch3 = _section("missions")
+	var heads3 = _all("mission_group", ch3).map(func(n): return str(n.get_meta("mission_group"))) if ch3 != null else []
+	check(not heads3.has("deck") and heads3.has("next"), "CHALLENGES: no deck today, TOMORROW'S DECK instead (%s)" % str(heads3))
+	var nk = null
+	for n in _all("prep_next", _section("today")):
+		nk = n
+	check(nk != null and not bool(nk.get_meta("prep_next")) and _all("prep_today", _section("today")).is_empty(), "with today's workout in, the Today card's key preps TOMORROW")
+	var tmr = Dates.add_days(App.today, 1)
+	var nexts = _all("deck_next")
+	check(nexts.size() == App.tomorrow_deck().size() and App.tomorrow_deck().size() == DayDeck.DECK_SIZE and App.tomorrow_deck().all(func(x): return str(x.id).begins_with("t:%s:deck:" % tmr)), "tomorrow's four cards are shown, dated tomorrow (%s)" % str(App.tomorrow_deck().map(func(x): return x.title)))
+	if not nexts.is_empty():
+		ShotHelper.reveal(nexts[0])
+		await ShotHelper.frames(tree, 3)
+	await ShotHelper.snap(tree, "deck_6_tomorrow")
+	if nk != null:
+		ShotHelper.reveal(nk)
+		await ShotHelper.frames(tree, 3)
+		await ShotHelper.snap(tree, "deck_7_prep_next")
+		await ShotHelper.click(tree, nk)
+		await ShotHelper.wait(tree, 0.8)
+		var psh = _sheet()
+		check(psh != null and str(psh.get_meta("prep_sheet", "")) == tmr, "Prep tomorrow opens tomorrow's prep")
+		var sv = null
+		for n in _all("prep_save", psh if psh != null else main):
+			sv = n
+		if sv != null:
+			ShotHelper.reveal(sv)
+			await ShotHelper.frames(tree, 3)
+			await ShotHelper.click(tree, sv)
+			await ShotHelper.wait(tree, 0.9)
+		await _close_sheets()
+		await _home()
+		check(Prep.of(App.settings(), tmr) != null, "tomorrow is prepped")
+		var nk2 = null
+		for n in _all("prep_next", _section("today")):
+			nk2 = n
+		check(nk2 != null and bool(nk2.get_meta("prep_next")), "the key now says Edit tomorrow")
+		var dpn = _all("deck_prep_next")
+		check(not dpn.is_empty() and bool(dpn[0].get_meta("deck_prep_next")) and _all("deck_next").size() == App.tomorrow_deck().size() and not App.tomorrow_deck().is_empty(), "TOMORROW'S DECK is drawn from the prep (%s)" % str(App.tomorrow_deck().map(func(x): return x.title)))
+		var nexts2 = _all("deck_next")
+		if not nexts2.is_empty():
+			ShotHelper.reveal(nexts2[0])
+			await ShotHelper.frames(tree, 3)
+			await ShotHelper.snap(tree, "deck_8_tomorrow_prepped")
+			await ShotHelper.click(tree, nexts2[0])
+			await ShotHelper.wait(tree, 0.7)
+			var dsh = _sheet()
+			check(dsh != null and bool(dsh.get_meta("deck_sheet_ahead", false)) and _all("deck_claim", dsh).is_empty(), "a tap on one of tomorrow's cards opens it, nothing to claim yet")
+			await ShotHelper.snap(tree, "deck_9_tomorrow_card")
+			await _close_sheets()
+	DayDeck.from_day = ""
 	print("DECK WALK %s" % ("ok" if fails == 0 else "%d FAILED" % fails))

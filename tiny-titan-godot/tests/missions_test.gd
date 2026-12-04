@@ -49,6 +49,8 @@ func names(list: Array) -> Array:
 
 
 func _init() -> void:
+	# (the deck as it is from DayDeck.FROM on, whatever date the test pretends)
+	DayDeck.from_day = ""
 	# Fridays: a back day. Mondays: a chest day. Squats every five days. A PT
 	# exercise on most days. Climbing on Saturdays.
 	var back = {"Lat Pulldown - Single arm": [[12, 36], [10, 36], [10, 36]], "Bent Over Row - Barbell": [[8, 60], [8, 60], [8, 60]]}

@@ -1727,6 +1727,18 @@ is the Windows handoff.
     `deck_done`), `open(m)` the sheet (meta `deck_sheet`). `Parts.quest_progress_text` knows units "reps" and "sets".
   - Tests: `tests/day_deck_test.gd`; walkthrough `tests/shots/deck.gd` (year data, also --fingers); home, today, focus,
     goals, challenges, swap updated (no Show up on a lift day, a challenge per lift, rows moved).
+  - THE DECK STARTS 2026-12-04 (the same evening, after it was published mid-day: "Just make sure it doesn't override my
+    workout from today, have it start that way and allow me to prep for tomorrow for it"). `DayDeck.FROM` "2026-12-04",
+    `DayDeck.from_day` (static: tests and the walkthrough runner set "" = every day), `dealt_on(day)`: a day before it
+    keeps the missions it had (Show up, `Missions.OLD_BEATS` 3 lift challenges at `OLD_BEAT_XP` 250, Record hunter; no
+    deck), so the day of the update (and "From yesterday" the day after) is unchanged. Nothing of the log is touched.
+  - PREP TOMORROW: once a lift workout is saved today (`App.lift_today()`) or today is a rest day, the Today card's prep
+    key is for tomorrow ("Prep tomorrow" / "Edit tomorrow", meta `prep_next` = prepped). CHALLENGES then has TOMORROW'S
+    DECK (home.gd `_tomorrow`, group meta `mission_group` "next"; also shown whenever tomorrow is prepped): a line where
+    it comes from with a Prep it / Edit key (meta `deck_prep_next`), and tomorrow's cards small (`DeckView.next_grid`,
+    meta `deck_next`; a tap is `DeckView.open(m, true)`, sheet meta `deck_sheet_ahead`, nothing to claim). The cards
+    are `App.tomorrow_deck()` = `Missions.daily(tomorrow)`'s deck, cached in `quests()` (key "tomorrowDeck"): the same
+    cards the day will deal unless the log or the prep changes.
 - Overnight 2026-11-28/29: helper workflows ran into the 5-hour limit and took the weekly allowance from 51% to 97% while
   building little. Do not start agent fan-outs for this user unless they ask for one in so many words.
 - A `*_local*` file is never in a build (2026-11-28: the owner's one-off book repair, app/fixes_local.gd, had been

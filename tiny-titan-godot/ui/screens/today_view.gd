@@ -497,10 +497,20 @@ static func _start_row(plan: Dictionary):
 ## meta `prep_today` = prepped) and Start / Continue workout (green, meta `start_workout`). Side by side when
 ## they fit, else one under the other (a flow: never wider than the card). A rest day has no Prep key; null
 ## when there is neither key.
+## Once today's lifting is in (a lift workout saved today) or today is a rest day, the Prep key is for TOMORROW
+## (2026-12-03, the user: "allow me to prep for tomorrow"): "Prep tomorrow" / "Edit tomorrow" (meta `prep_next` =
+## prepped), PrepView for tomorrow; tomorrow's challenges are drawn from that prep (home.gd: TOMORROW'S DECK).
 static func _keys_row(plan: Dictionary):
 	var start = _start_row(plan)
 	var prep = null
-	if not bool(plan.get("off", false)):
+	if App.lift_today() != null or bool(plan.get("off", false)):
+		var tmr = Dates.add_days(App.today, 1)
+		var next_prepped = Prep.of(App.settings(), tmr) != null
+		prep = Kit.button("Edit tomorrow" if next_prepped else "Prep tomorrow", "secondary", PrepView.open.bind(tmr), "lg", "edit")
+		prep.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		prep.tooltip_text = "Today's lifting is in. Pick tomorrow's lifts the way you'll do them: tomorrow's challenges are drawn from them"
+		prep.set_meta("prep_next", next_prepped)
+	elif not bool(plan.get("off", false)):
 		var prepped = Prep.of(App.settings(), App.today) != null
 		# ("Edit prep", not "Edit today's prep": short enough to stay beside Start workout, so the two keys never
 		# fall to two lines when the day gets prepped from a way or a record above them)

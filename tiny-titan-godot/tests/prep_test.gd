@@ -28,6 +28,8 @@ func _lift(date: String, exs: Dictionary) -> Dictionary:
 
 
 func _init() -> void:
+	# (the deck as it is from DayDeck.FROM on, whatever date the test pretends)
+	DayDeck.from_day = ""
 	var push = {"Bench Press - Barbell": [[5, 80], [5, 80], [5, 80]], "Overhead Press - Barbell": [[6, 50], [6, 50]], "Tricep Pushdown - Rope": [[12, 25], [12, 25]]}
 	var pull = {"Lat Pulldown - Cable": [[10, 55], [10, 55]], "Bent Over Row - Barbell": [[8, 60], [8, 60]], "Bicep Curl - Dumbbell": [[10, 12], [10, 12]]}
 	var log = [_lift("2026-11-20", push), _lift("2026-11-21", pull), _lift("2026-11-24", push), _lift("2026-11-25", pull), _lift("2026-11-26", push)]

@@ -215,6 +215,7 @@ func _missions() -> Control:
 		_mission_group(c, daily)
 		if not perfect.is_empty():
 			c.add(TodayView.perfect_row(perfect[0]))
+	_tomorrow(c)
 	if not weekly.is_empty():
 		var left = Dates.days_between(App.today, Dates.add_days(Dates.week_key(App.today), 6))
 		var wl = Kit.label("last day!" if left == 0 else "%d days left" % left, 11, Pal.DANGER_DARK if left == 0 else Pal.MUTED, true)
@@ -223,6 +224,35 @@ func _missions() -> Control:
 		c.add(wh)
 		_mission_group(c, weekly)
 	return c
+
+
+## TOMORROW'S DECK (2026-12-03, "allow me to prep for tomorrow for it"): once today's lifting is in, today is a rest
+## day, or tomorrow is prepped, tomorrow's challenge cards as they stand now (App.tomorrow_deck), small, with what
+## they come from and a key to prep tomorrow (meta `deck_prep_next` = prepped). Group meta `mission_group` "next".
+func _tomorrow(c: Card) -> void:
+	var tmr = Dates.add_days(App.today, 1)
+	var prepped = Prep.of(App.settings(), tmr) != null
+	if not (prepped or App.lift_today() != null or bool(App.plan().get("off", false))):
+		return
+	var cards = App.tomorrow_deck()
+	var day = Dates.format_date(tmr, {"weekday": "long"})
+	var nh = Kit.sub_head("TOMORROW'S DECK", Pal.REALM, Kit.label(day, 11, Pal.MUTED, true), "Tomorrow's challenges, drawn from tomorrow's lifts as they stand now")
+	nh.set_meta("mission_group", "next")
+	c.add(nh)
+	var line = Kit.hbox(8)
+	var words = ("From your prep for %s. Change the prep and they can change." % day) if prepped else ("From the game's plan for %s. Prep it to pick the lifts they come from." % day)
+	if cards.is_empty():
+		words = ("No lifts in your prep for %s yet, so no deck." % day) if prepped else ("No lifts planned for %s yet. Prep it to get a deck." % day)
+	var lw = Kit.para(words, 11, Pal.MUTED)
+	lw.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(lw)
+	var pk = Kit.button("Edit" if prepped else "Prep it", "secondary", PrepView.open.bind(tmr), "sm", "edit")
+	pk.tooltip_text = "Prep %s's workout" % day
+	pk.set_meta("deck_prep_next", prepped)
+	line.add_child(Kit.vcenter(pk))
+	c.add(line)
+	if not cards.is_empty():
+		c.add(DeckView.next_grid(cards))
 
 
 ## A group's missions: the done ones as rows (Claim, or DONE once claimed), the open ones as tiles two across.

@@ -143,11 +143,33 @@ static func tile(m: Dictionary) -> Control:
 	return t
 
 
-## A card in full: its strip, what it asks, what counts, how far, its reward or the Claim key.
-static func open(m: Dictionary) -> void:
+## Tomorrow's cards, small (a preview: home.gd's TOMORROW'S DECK): two across, each its strip and what it asks on
+## one line; a tap opens it (`open(m, true)`). Meta `deck_next` = the card's slug.
+static func next_grid(cards: Array) -> Container:
+	var g = Kit.grid(2, 6)
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for m in cards:
+		var col = color_of(str(m.get("family", "")))
+		var t = Kit.row(open.bind(m, true), col, null, 4, 3, 0.15)
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.tooltip_text = Icons.strip_emoji(str(m.get("desc", "")))
+		t.set_meta("deck_next", str(m.get("card", "")))
+		t.set_meta("anchor_id", "deck_next:" + str(m.get("card", "")))
+		t.add(_strip(m, col, 9))
+		var ask = Kit.clip(str(m.get("ask", "")), 11, Pal.TEXT, true)
+		ask.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		t.add(ask)
+		g.add_child(t)
+	return g
+
+
+## A card in full: its strip, what it asks, what counts, how far, its reward or the Claim key. `ahead`: one of
+## tomorrow's cards (nothing to claim yet; the sheet says it is a preview).
+static func open(m: Dictionary, ahead: bool = false) -> void:
 	Sfx.tap()
 	var sh = Kit.sheet(Icons.strip_emoji(str(m.title)))
 	sh.set_meta("deck_sheet", str(m.get("card", "")))
+	sh.set_meta("deck_sheet_ahead", ahead)
 	var col = color_of(str(m.get("family", "")))
 	sh.box.add_child(_strip(m, Pal.GOOD if bool(m.done) else col, 12))
 	sh.box.add_child(Kit.para(str(m.get("ask", "")), 17, Pal.TEXT, true))
@@ -161,5 +183,8 @@ static func open(m: Dictionary) -> void:
 	foot.add_child(Kit.vcenter(pl))
 	foot.add_child(_slot(m, false))
 	sh.box.add_child(foot)
-	sh.box.add_child(Kit.para("Today's challenges are drawn from the lifts planned (your prep, when you made one). They count your sets by themselves; the deck is new every day.", 11, Pal.MUTED))
+	if ahead:
+		sh.box.add_child(Kit.para("One of tomorrow's challenges, drawn from tomorrow's lifts as they stand now (your prep, when you made one). It counts tomorrow: change the prep and the deck can change with it.", 11, Pal.MUTED))
+	else:
+		sh.box.add_child(Kit.para("Today's challenges are drawn from the lifts planned (your prep, when you made one). They count your sets by themselves; the deck is new every day.", 11, Pal.MUTED))
 	sh.open()

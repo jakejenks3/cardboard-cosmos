@@ -43,6 +43,10 @@ const PLAN_LIFTS = 6
 ## missions"): up to this many, each BEAT_XP.
 const BEAT_MISSIONS = 8
 const BEAT_XP = 200
+## A day before the deck began (DayDeck.dealt_on false) keeps what it had: three lift challenges at 250 XP, Show up
+## and Record hunter.
+const OLD_BEATS = 3
+const OLD_BEAT_XP = 250
 ## Records to set in a week (the weekly "Record week").
 const RECORDS_A_WEEK = 3
 
@@ -1588,6 +1592,7 @@ static func daily(today: String, data: Dictionary, state: Dictionary, claims: Ar
 	# way of the movement (equipment taken) any record of that way counts. With a training focus the lifts of
 	# the muscles being built come first; a kept muscle's lifts are challenged like any other on their day.
 	var beats = 0
+	var deck_day = DayDeck.dealt_on(today)
 	var ranked = plan.lifts.duplicate()
 	if focus:
 		var rank = func(l): return {"build": 0, "keep": 1}.get(str(l.get("mode", "")), 2)
@@ -1595,7 +1600,7 @@ static func daily(today: String, data: Dictionary, state: Dictionary, claims: Ar
 	# A lift the player gave a goal in the day's prep (Prep.with_goal) is challenged first: they picked it.
 	TTUtil.stable_sort(ranked, func(a, b): return (not (a.get("goal", {}) as Dictionary).is_empty()) and (b.get("goal", {}) as Dictionary).is_empty())
 	for l in ranked:
-		if beats >= BEAT_MISSIONS or bool(l.pt) or l.has("dose") or is_optional(l):
+		if beats >= (BEAT_MISSIONS if deck_day else OLD_BEATS) or bool(l.pt) or l.has("dose") or is_optional(l):
 			continue
 		var main = l.options[0]
 		var aim = LiftTrend.next_target(main.last, _step_kg(wu))
@@ -1647,7 +1652,7 @@ static func daily(today: String, data: Dictionary, state: Dictionary, claims: Ar
 		if not alts.is_empty():
 			desc += (" Or another way (%s): beat its last time." % ", ".join(PackedStringArray(alts))) if not opts.is_empty() else (" Or: %s." % ", ".join(PackedStringArray(alts)))
 		out.append(_mission("t:%s:beat:%s" % [today, Xp.normalize_exercise(str(l.get("planned_as", l.name)))], "daily", today, "%s challenge" % str(main.move), desc, "sword", "lift",
-			1, 1 if did else 0, "", BEAT_XP, claims,
+			1, 1 if did else 0, "", BEAT_XP if deck_day else OLD_BEAT_XP, claims,
 			{"lift": str(main.name), "why": str(l.why), "aim": aim.sets, "ways": ways, "planned": str(l.name), "options": opts, "hit": hit_types, "challenge": true,
 			"goal": goal}))
 		beats += 1
@@ -1660,6 +1665,20 @@ static func daily(today: String, data: Dictionary, state: Dictionary, claims: Ar
 	if not deck.is_empty() and show_at >= 0:
 		out.remove_at(show_at)
 	out.append_array(deck)
+	# A day before the deck began keeps its Record hunter: any record on any lift today (a lift day only).
+	if not deck_day and beats > 0:
+		var any_rec = 0
+		for s in todays:
+			if str(s.get("discipline", "")) != "lift":
+				continue
+			for ex in s.get("exercises", []):
+				var nm = str(ex.get("name", ""))
+				if Pt.is_pt(marks, nm):
+					continue
+				if Challenges.any_record(sets_on(sessions, nm, today), _history_before(sessions, nm, today)):
+					any_rec = 1
+		out.append(_mission("t:%s:records" % today, "daily", today, "Record hunter", "Set any record today: heavier than ever, or more reps at a weight than ever, on any lift.", "trophy", "lift",
+			1, any_rec, "", 150, claims))
 
 	if plan.new != null:
 		# Done by the movement suggested, or by any movement never done before.

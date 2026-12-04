@@ -48,6 +48,8 @@ func three(reps: int, kg: float) -> Array:
 
 
 func _init() -> void:
+	# (the deck as it is from DayDeck.FROM on, whatever date the test pretends)
+	DayDeck.from_day = ""
 	var PUSH = {"Chest Fly - Cable": three(12, 15), "Arnold Press - Dumbbell": three(8, 20), "Lateral Raise - Dumbbell": three(12, 8), "Tricep Pushdown": three(10, 30)}
 	var PULL = {"Bent Over Row - Barbell": three(8, 60), "Lat Pulldown": three(10, 50), "Bicep Curl - Dumbbell": three(10, 12)}
 	var LEGS = {"Squat - Barbell": three(5, 100), "Romanian Deadlift - Barbell": three(5, 80), "Calf Raise": three(12, 60)}

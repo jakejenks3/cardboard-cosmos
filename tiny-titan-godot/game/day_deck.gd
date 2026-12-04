@@ -33,6 +33,14 @@ extends RefCounted
 ##   complete  By the Book (every prepped lift with all its sets), Beat 'Em All (every lift beats last time), Full
 ##             Coverage (3 sets for each of the day's muscles)
 
+## The first day with a deck (2026-12-03, the user, after it was published mid-day: "Just make sure it doesn't
+## override my workout from today, have it start that way and allow me to prep for tomorrow for it"). A day before
+## it keeps the missions it had before the deck (Show up, three lift challenges at OLD_BEAT_XP, Record hunter:
+## Missions.daily), so a day under way when the game was updated keeps what it showed and paid. `from_day` is FROM
+## unless a test sets it ("" = every day has a deck).
+const FROM = "2026-12-04"
+static var from_day: String = FROM
+
 const DECK_SIZE = 4
 ## Most cards of heat 3 in one day's deck.
 const HOT_MAX = 1
@@ -80,6 +88,8 @@ const COVER_SETS = 3
 ## {"deck": [missions], "spare": [missions]}. `lift_missions`: the day's lift challenge missions
 ## (Missions.daily's, with "options", "hit", "goal").
 static func deal(today: String, plan: Dictionary, sessions: Array, marks: Dictionary, settings: Dictionary, lift_missions: Array, claims: Array) -> Dictionary:
+	if not dealt_on(today):
+		return {"deck": [], "spare": []}
 	var ctx = context(today, plan, sessions, marks, settings, lift_missions)
 	if ctx.rows.is_empty():
 		return {"deck": [], "spare": []}
@@ -107,6 +117,11 @@ static func deal(today: String, plan: Dictionary, sessions: Array, marks: Dictio
 		else:
 			spare.append(m)
 	return {"deck": deck, "spare": spare}
+
+
+## Whether `day` has a deck (from FROM on; a day before it keeps the missions it had).
+static func dealt_on(day: String) -> bool:
+	return from_day == "" or day >= from_day
 
 
 static func _seed(today: String, slug: String) -> int:
