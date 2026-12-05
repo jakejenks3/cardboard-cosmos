@@ -364,16 +364,28 @@ func _init() -> void:
 	var vdata = {"sessions": vlog, "pt": {}, "settings": {"weightUnit": "kg", "split": "pull_push_legs"}, "reading": []}
 	var vday = Missions.daily(sat, vdata, state, [])
 	var vfm = find(vday, ":beat:chest fly - gym cable")
-	ok(vfm != null and vfm.title == "Chest Fly challenge" and vfm.lift == "Chest Fly - Gym cable" and str(vfm.desc).begins_with("Pick one: ") and str(vfm.desc).contains("Or another way (home cable, Pullover (dumbbell)): beat its last time."), "the challenge: records on the gym cable, or beat the home cable or a pullover", vfm.desc if vfm != null else null)
+	ok(vfm != null and vfm.title == "Chest Fly challenge" and vfm.lift == "Chest Fly - Gym cable" and str(vfm.desc).begins_with("Pick one: ") and str(vfm.desc).contains("Another way instead (home cable, Pullover (dumbbell)): its own records count."), "the challenge: records on the gym cable; another way done instead has its own", vfm.desc if vfm != null else null)
 	var beat_with = func(exs: Dictionary) -> Dictionary:
 		var d = vdata.duplicate()
 		d.sessions = vlog + [lift(sat, exs)]
 		var m = find(Missions.daily(sat, d, state, []), ":beat:chest fly - gym cable")
 		var lm2 = find(Missions.daily(sat, d, state, []), ":beat:lateral raise - gym cable")
-		return {"fly": m.done, "lat": lm2.done if lm2 != null else null}
-	ok(beat_with.call({"Chest Fly - Home cable": [[12, 17.5], [12, 15]]}).fly, "more than last time on the home cable beats it (lighter than the gym cable, which has its own aim)")
-	ok(beat_with.call({"Chest Fly - Machine": [[10, 30]]}).fly, "a variation written the first time counts")
-	ok(beat_with.call({"Pullover - Dumbbell": [[12, 15]]}).fly, "a movement standing in for it counts too")
+		return {"fly": m.done, "lat": lm2.done if lm2 != null else null, "m": m}
+	# DONE INSTEAD (2026-12-05, "When I swap in a lift after a prep, it gives me challenges saying that the thing I
+	# swapped beat the original exercise mission"): another way done in the planned lift's place makes the challenge
+	# that lift's own (its records, its first time); never "it beat the planned lift's mission".
+	var home_in = beat_with.call({"Chest Fly - Home cable": [[12, 17.5], [12, 15]]})
+	ok(home_in.fly and str(home_in.m.lift) == "Chest Fly - Home cable" and str(home_in.m.get("instead", "")) == "Chest Fly - Gym cable" and str(home_in.m.desc).begins_with("Pick one: ") and not str(home_in.m.desc).contains("gym cable")
+		and (home_in.m.options as Array).all(func(o): return float(o.get("kg", 0.0)) < 25.0) and home_in.m.hit == ["record"],
+		"the home cable done instead: ITS challenge, its own records (lighter than the gym cable's); heavier than ever on it does it", [home_in.m.lift, home_in.m.desc, home_in.m.hit])
+	ok(not beat_with.call({"Chest Fly - Home cable": [[12, 15], [12, 15], [8, 15]]}).fly, "the home cable done instead as last time: no record, not done")
+	ok(str(home_in.m.id).ends_with(":beat:chest fly - gym cable") and str(home_in.m.planned) == "Chest Fly - Gym cable", "the same mission (its id and planned lift stay)")
+	var mach = beat_with.call({"Chest Fly - Machine": [[10, 30]]})
+	ok(mach.fly and str(mach.m.lift) == "Chest Fly - Machine" and mach.m.hit == ["first"] and (mach.m.options as Array).is_empty(), "a variation written the first time: its first time does it", [mach.m.lift, mach.m.hit])
+	var pull_in = beat_with.call({"Pullover - Dumbbell": [[12, 15]]})
+	ok(pull_in.fly and str(pull_in.m.lift) == "Pullover - Dumbbell" and str(pull_in.m.title) == "Pullover challenge", "a movement standing in for it: its own challenge", [pull_in.m.lift, pull_in.m.title])
+	ok(not beat_with.call({"Chest Fly - Gym cable": [[8, 25]], "Chest Fly - Home cable": [[12, 17.5], [12, 15]]}).fly, "the planned lift done with no record: another way beating its last time does not do it")
+	ok(beat_with.call({"Chest Fly - Gym cable": [[8, 25]]}).m.get("instead") == null, "the planned lift done: no 'instead'")
 	ok(not beat_with.call({"Push-up": [[22, 0]]}).fly, "a press is not a fly: push-ups do not stand in for it")
 	ok(not beat_with.call({"Chest Fly - Home cable": [[10, 15]]}).fly and not beat_with.call({"Lateral Raise - Dumbbell": [[10, 8]]}).lat, "less than last time on the same way does not")
 	var vtext = Missions.morning_text(vp, vday, "kg")

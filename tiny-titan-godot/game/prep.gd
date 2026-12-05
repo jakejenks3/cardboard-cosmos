@@ -118,7 +118,9 @@ static func skipped_of(settings: Dictionary, date: String) -> Array:
 ## to that lift drops it). Its sets are the aim after `last_sets`; no goal (a goal belongs to one lift). The prep
 ## is made from the plan first when the day has none. Unchanged when `to` is that lift already, or is another
 ## lift of the prep.
-static func with_swap(settings: Dictionary, date: String, planned: String, to: String, today: String, plan_lifts: Array, step_kg: float, last_sets: Array = [], at_ms: int = 0) -> Dictionary:
+## `exact`: the sets to keep for it as they are (a swap made in the Log tab: the workout's sets, so the workout and
+## the prep agree), instead of the aim after `last_sets`.
+static func with_swap(settings: Dictionary, date: String, planned: String, to: String, today: String, plan_lifts: Array, step_kg: float, last_sets: Array = [], at_ms: int = 0, exact: Array = []) -> Dictionary:
 	var lifts = _lifts_for(settings, date, plan_lifts, step_kg)
 	var i = _index_of(lifts, planned)
 	var tk = Xp.normalize_exercise(to)
@@ -128,7 +130,7 @@ static func with_swap(settings: Dictionary, date: String, planned: String, to: S
 		if Xp.normalize_exercise(str(lifts[j].name)) == tk:
 			return settings.get(KEY, {})
 	var was = str(lifts[i].get("from", lifts[i].name))
-	var x = {"name": to, "sets": aim_of(last_sets, step_kg), "ss": int(lifts[i].get("ss", 0))}
+	var x = {"name": to, "sets": aim_of(last_sets, step_kg) if LiftTrend.real_sets(exact).is_empty() else exact.duplicate(true), "ss": int(lifts[i].get("ss", 0))}
 	if Xp.normalize_exercise(was) != tk:
 		x["from"] = was
 	lifts[i] = x

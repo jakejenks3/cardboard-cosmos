@@ -879,10 +879,15 @@ static func _lift_row(l: Dictionary, wu: String, same: Dictionary = {}, shared_w
 			var was = Kit.clip("last %s · %s" % [LiftHistory.describe_sets(dw.last, fmt_w), _when(str(dw.lastDate))], 12, Pal.MUTED)
 			left.add_child(was)
 		var planned_key = Xp.normalize_exercise(str(main.name))
-		if Xp.normalize_exercise(done_name) != planned_key and not bool(l.pt):
+		if Xp.normalize_exercise(done_name) == planned_key and str(l.get("from", "")) != "" and not bool(l.pt):
+			# (2026-12-05) swapped in for a lift the day had planned (Prep.with_swap): say which
+			var sw_words = Kit.para("Done instead of %s." % Missions.short_name(str(l.from)), 11, Pal.MUTED)
+			sw_words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			left.add_child(sw_words)
+		elif Xp.normalize_exercise(done_name) != planned_key and not bool(l.pt):
 			## (2026-11-27 review: cut off mid-word it said nothing) wrapped, so the one line that explains the
 			## row can be read whole.
-			var pl_words = Kit.para("Planned: %s. Done another way, so it counts." % Missions.short_name(str(main.name)), 11, Pal.MUTED)
+			var pl_words = Kit.para("Done instead of %s." % Missions.short_name(str(main.name)), 11, Pal.MUTED)
 			pl_words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			left.add_child(pl_words)
 		main_row.add_child(left)

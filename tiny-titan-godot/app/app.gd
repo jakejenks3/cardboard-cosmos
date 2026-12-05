@@ -1218,12 +1218,12 @@ func prep_way(planned: String, way: String, date: String = "") -> void:
 
 
 ## Swap a lift of `date`'s plan for another (Prep.with_swap: the Today card's Swap sheet). The new lift takes its
-## place in the day's prep and remembers the one it stands in for.
-func swap_lift(planned: String, to: String, date: String = "") -> void:
+## place in the day's prep and remembers the one it stands in for. `exact`: its sets as they are (the Log tab's swap).
+func swap_lift(planned: String, to: String, date: String = "", exact: Array = []) -> void:
 	var d = today if date == "" else date
 	var p = plan_on(d)
 	var lifts = p.get("lifts", []) if p != null else []
-	update_settings({Prep.KEY: Prep.with_swap(saved.settings, d, planned, to, today, lifts, lift_step_kg(to), step_tagged(to, _last_sets_before(to, d)), now_ms())})
+	update_settings({Prep.KEY: Prep.with_swap(saved.settings, d, planned, to, today, lifts, lift_step_kg(to), step_tagged(to, _last_sets_before(to, d)), now_ms(), exact)})
 
 
 ## Take a lift out of `date`'s plan for that day (Prep.without); false when it cannot be (the day's only lift).
@@ -1749,8 +1749,12 @@ func _mission_events(done_before: Dictionary) -> Array:
 			if hit is Array and hit.has(str(o.get("type", ""))):
 				words = "%s: %s" % [str(o.get("title", "")), str(o.get("chip", o.get("words", "")))]
 				break
-		if words == "" and hit is Array and hit.has("other"):
-			words = "Done another way: it beat its last time"
+		if words == "" and hit is Array and hit.has("first"):
+			words = "First time: %s" % Missions.short_name(str(m.get("lift", "")))
+		elif words == "" and hit is Array and hit.has("record"):
+			words = "%s: a new record" % Missions.short_name(str(m.get("lift", "")))
+		elif words == "" and hit is Array and hit.has("beat"):
+			words = "%s: beat its last time" % Missions.short_name(str(m.get("lift", "")))
 		out.append({"type": "mission", "id": str(m.id), "title": str(m.title), "xp": int(m.xp), "lift": str(m.get("lift", "")),
 			"words": words, "icon": str(m.get("icon", "")), "discipline": m.get("discipline")})
 	return out

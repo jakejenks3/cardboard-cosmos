@@ -1603,8 +1603,25 @@ static func daily(today: String, data: Dictionary, state: Dictionary, claims: Ar
 		if beats >= (BEAT_MISSIONS if deck_day else OLD_BEATS) or bool(l.pt) or l.has("dose") or is_optional(l):
 			continue
 		var main = l.options[0]
+		# DONE INSTEAD (2026-12-05, the user: "When I swap in a lift after a prep, it gives me challenges saying that
+		# the thing I swapped beat the original exercise mission"): the planned lift not done today and another way
+		# of it done in its place (a swap in the Log tab, a way picked there, another variation typed) makes the
+		# challenge THAT lift's own: its records, its first time. It never says the lift done beat the planned one's.
+		var instead = ""
+		if sets_on(sessions, str(main.name), today).is_empty():
+			var dn = lift_done(l, plan, sessions, today)
+			if dn != "" and Xp.normalize_exercise(dn) != Xp.normalize_exercise(str(main.name)):
+				instead = str(main.name)
+				var hit_o = l.options.filter(func(o): return Xp.normalize_exercise(str(o.name)) == Xp.normalize_exercise(dn))
+				if not hit_o.is_empty():
+					main = hit_o[0]
+				else:
+					var ih = _history_before(sessions, dn, today)
+					var isp = LiftNames.split(dn)
+					main = {"name": dn, "move": str(isp.move), "variation": str(isp.variation), "new": ih.is_empty(),
+						"last": ih[0].sets if not ih.is_empty() else [], "lastDate": str(ih[0].date) if not ih.is_empty() else ""}
 		var aim = LiftTrend.next_target(main.last, _step_kg(wu))
-		if l.has("aimSets"):
+		if l.has("aimSets") and instead == "":
 			# (a prepped day: the aim is the prep's sets)
 			aim = {"kind": "prep", "sets": l.aimSets}
 		var ways = l.options.map(func(o): return str(o.name))
@@ -1616,7 +1633,8 @@ static func daily(today: String, data: Dictionary, state: Dictionary, claims: Ar
 			opts = opts.filter(func(o): return float(o.get("kg", 0.0)) <= cap + LiftTrend.SAME_KG)
 		# The goal picked in the prep is one of the records to go for, first (picked on another day, it may no
 		# longer be among today's three: it is put in front of them).
-		var goal: Dictionary = l.get("goal", {}) if l.get("goal") is Dictionary else {}
+		# (a goal picked in the prep belongs to the lift it was picked for: not to the one done instead)
+		var goal: Dictionary = l.get("goal", {}) if l.get("goal") is Dictionary and instead == "" else {}
 		if not goal.is_empty():
 			var same = opts.filter(func(o): return Challenges.same_option(o, goal))
 			var g = same[0] if not same.is_empty() else goal.duplicate()
@@ -1627,22 +1645,30 @@ static func daily(today: String, data: Dictionary, state: Dictionary, claims: Ar
 			opts = [g] + opts.filter(func(o): return not Challenges.same_option(o, goal))
 			opts = opts.slice(0, Challenges.MAX_OPTIONS)
 		var alts = []
-		for o in l.options.slice(1):
-			alts.append(way_word(o, str(main.move)))
+		if instead == "":
+			for o in l.options.slice(1):
+				alts.append(way_word(o, str(main.move)))
 		var desc = ""
 		var hit_types = []
 		var did = false
 		if opts.is_empty():
 			desc = "New: %s. Find a weight you can do for 8 to 12 good reps." % short_name(str(main.name)) if bool(main.new) else "Last time %s. Aim for %s." % [LiftHistory.describe_sets(main.last, fmt_w), LiftHistory.describe_sets(aim.sets, fmt_w)]
-			did = beat_any(sessions, ways, move_of(str(l.name)), today, same_of(str(l.name), plan))
+			if instead == "":
+				did = beat_any(sessions, ways, move_of(str(l.name)), today, same_of(str(l.name), plan))
+			else:
+				# (the lift done instead: its first time, or its own last time beaten)
+				did = beat_any(sessions, [str(main.name)], "", today)
+				if did:
+					hit_types.append("first" if bool(main.new) else "beat")
 		else:
+			# The lift itself has to set one of its records. (Until 2026-12-05 another way beating its last time
+			# also did it, said as "done another way": a swap then read as beating the planned lift's mission.)
 			hit_types = Challenges.hits(opts, sets_on(sessions, str(main.name), today))
 			did = not hit_types.is_empty()
-			# Another way of the movement (the day the equipment is taken): beating its last time, or doing it for
-			# the first time, counts; the lift itself has to set one of its records.
-			if not did and beat_any(sessions, ways, move_of(str(l.name)), today, same_of(str(l.name), plan), str(main.name)):
+			if not did and instead != "" and Challenges.any_record(sets_on(sessions, str(main.name), today), hist):
+				# (a lift done instead: its three records were not the ones on the card, so any record of it does it)
 				did = true
-				hit_types.append("other")
+				hit_types.append("record")
 			desc = "Pick one: " + "; ".join(PackedStringArray(opts.map(func(o): return "%s (%s)" % [str(o.get("name", o.title)), str(o.words)]))) + "."
 			if not goal.is_empty():
 				desc = "Your goal: %s, %s. Or any of: " % [str(goal.get("title", "")).to_lower(), str(goal.get("words", ""))] + "; ".join(PackedStringArray(opts.slice(1).map(func(o): return "%s, %s" % [str(o.title).to_lower(), str(o.words)]))) + "."
@@ -1650,11 +1676,13 @@ static func daily(today: String, data: Dictionary, state: Dictionary, claims: Ar
 				desc += " Reps are both sides added up."
 			desc += " Try: " + str(opts[0].tip)
 		if not alts.is_empty():
-			desc += (" Or another way (%s): beat its last time." % ", ".join(PackedStringArray(alts))) if not opts.is_empty() else (" Or: %s." % ", ".join(PackedStringArray(alts)))
+			desc += (" Another way instead (%s): its own records count." % ", ".join(PackedStringArray(alts))) if not opts.is_empty() else (" Or: %s." % ", ".join(PackedStringArray(alts)))
+		var extra = {"lift": str(main.name), "why": str(l.why), "aim": aim.sets, "ways": ways, "planned": str(l.name), "options": opts, "hit": hit_types, "challenge": true,
+			"goal": goal}
+		if instead != "":
+			extra["instead"] = instead
 		out.append(_mission("t:%s:beat:%s" % [today, Xp.normalize_exercise(str(l.get("planned_as", l.name)))], "daily", today, "%s challenge" % str(main.move), desc, "sword", "lift",
-			1, 1 if did else 0, "", BEAT_XP if deck_day else OLD_BEAT_XP, claims,
-			{"lift": str(main.name), "why": str(l.why), "aim": aim.sets, "ways": ways, "planned": str(l.name), "options": opts, "hit": hit_types, "challenge": true,
-			"goal": goal}))
+			1, 1 if did else 0, "", BEAT_XP if deck_day else OLD_BEAT_XP, claims, extra))
 		beats += 1
 
 	# THE CHALLENGE DECK (DayDeck, 2026-12-03): a few challenges about the whole workout, drawn by the date from

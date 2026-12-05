@@ -2583,9 +2583,31 @@ func swap_exercise(i: int, new_name: String) -> void:
 		if old.get(k) != null:
 			one[k] = old[k]
 	exercises[i] = one
+	# (2026-12-05, "When I swap in a lift after a prep, it gives me challenges saying that the thing I swapped beat the
+	# original exercise mission") A lift of today's plan swapped here is swapped in the day's plan too, as the Today
+	# card's Swap key does (App.swap_lift, with the workout's sets): the Today card then has the lift done in its
+	# place ("Instead of ..."), with its own challenge.
+	var was = str(old.get("name", "")).strip_edges()
+	var f = _form()
+	if editing_id == null and (str(f.date) if f != null else App.today) == App.today and _in_todays_plan(was):
+		var exact = sets_from_draft(one, wu)
+		if exact.is_empty():
+			# (a lift never done comes in empty: no longer "as planned", so the prep's start for it, 3x8 with no
+			# weight, never replaces the card when the workout is opened again: sync_with_prep)
+			one.erase("planned")
+		App.swap_lift(was, new_name, App.today, exact)
 	Sfx.pop()
 	App.toast("Swapped for %s" % Missions.short_name(new_name), "good", "repeat")
 	_changed(true)
+
+
+## Is this lift one of today's planned strength lifts (by its name as the plan has it)?
+func _in_todays_plan(lift_name: String) -> bool:
+	var k = Xp.normalize_exercise(lift_name)
+	if k == "":
+		return false
+	var p = App.plan()
+	return p is Dictionary and (p.get("lifts", []) as Array).any(func(l): return not bool(l.get("pt", false)) and Xp.normalize_exercise(str(l.name)) == k)
 
 
 func set_effort(i: int, id: String) -> void:

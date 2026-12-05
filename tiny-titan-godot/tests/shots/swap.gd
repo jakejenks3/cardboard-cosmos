@@ -263,6 +263,10 @@ func run(m: Node, t: SceneTree) -> void:
 	App.set_prep(App.today, [])
 
 	# (2026-11-30) The Log tab's More sheet: beside the movement's other ways, a key to the whole swap list.
+	# (2026-12-05) With today prepped, so the swap made there goes into the day's plan too.
+	App.set_prep(App.today, [
+		{"name": OHP, "sets": [{"reps": 8, "weightKg": 30.0}], "ss": 0},
+		{"name": PULL, "sets": [{"reps": 10, "weightKg": 45.0}], "ss": 0}])
 	App.pending_workout = [OHP]
 	App.open_log("lift")
 	await ShotHelper.wait(tree, 1.0)
@@ -298,6 +302,47 @@ func run(m: Node, t: SceneTree) -> void:
 		var dr = App.draft_load("lift")
 		check(dr != null and str(dr.exercises[0].name) == lpick, "the workout's lift is swapped for it, in its place (%s)" % (str(dr.exercises[0].name) if dr != null else "no draft"))
 		await ShotHelper.snap(tree, "swap_11_log_swapped")
+		# (2026-12-05, "When I swap in a lift after a prep, it gives me challenges saying that the thing I swapped beat
+		# the original exercise mission") The swap is in today's plan too: the lift in the press's place.
+		var pl = App.plan().lifts
+		check(_plan_names().has(lpick) and not _plan_names().has(OHP) and str(pl[_plan_names().find(lpick)].get("from", "")) == OHP, "the Log tab's swap is in today's plan too, in the press's place (%s)" % str(_plan_names()))
+		var pre = Prep.lift_on(App.settings(), App.today, lpick)
+		var dsets = LogLiftEditor.sets_from_draft(dr.exercises[0], "lb") if dr != null else []
+		check(pre != null and dr != null and ((dsets.is_empty() and not bool(dr.exercises[0].get("planned", false))) or dsets.map(func(x): return [int(x.reps), snappedf(float(x.weightKg), 0.01)]) == (pre.sets as Array).map(func(x): return [int(x.reps), snappedf(float(x.weightKg), 0.01)])), "with the workout's own sets, so reopening the workout changes nothing")
+		App.draft_store("lift", null)
+		App.go("home")
+		await ShotHelper.wait(tree, 0.5)
+		App.commit_sessions([{"id": "swap2", "discipline": "lift", "date": App.today, "createdAt": App.now_ms(), "source": "manual",
+			"exercises": [{"name": lpick, "sets": [{"reps": 10, "weightKg": 10.0}, {"reps": 10, "weightKg": 10.0}]}]}], "Workout logged!")
+		await _dismiss_reels()
+		await _home()
+		var ms = App.quests().daily.filter(func(q): return bool(q.get("challenge", false)))
+		var lm = ms.filter(func(q): return str(q.get("lift", "")) == lpick)
+		check(lm.size() == 1 and not ms.any(func(q): return str(q.get("lift", "")) == OHP or str(q.get("planned", "")) == OHP) and not str(lm[0].desc).contains(OHP) and not str(lm[0].desc).contains("beat its last time"),
+			"saved: the challenge is the swapped lift's own; none is the press's (%s)" % str(ms.map(func(q): return [q.lift, q.planned])))
+		var srow = _one("today_lift", lpick)
+		check(srow != null and ShotHelper.all_text(srow).contains("Done instead of Overhead Press"), "its row says what it was done instead of")
+		if srow != null:
+			ShotHelper.reveal(srow)
+			await ShotHelper.frames(tree, 3)
+			await ShotHelper.snap(tree, "swap_12_done_instead")
+	# Another variation of a planned lift logged with no swap at all: that lift's own challenge, never "it beat the
+	# planned one's".
+	var pvar = "Lat Pulldown - Single arm"
+	App.commit_sessions([{"id": "swap3", "discipline": "lift", "date": App.today, "createdAt": App.now_ms(), "source": "manual",
+		"exercises": [{"name": pvar, "sets": [{"reps": 12, "weightKg": 20.0}, {"reps": 10, "weightKg": 20.0}]}]}], "Workout logged!")
+	await _dismiss_reels()
+	await _home()
+	var vm = App.quests().daily.filter(func(q): return bool(q.get("challenge", false)) and str(q.get("planned", "")) == PULL)
+	check(vm.size() == 1 and str(vm[0].lift) == pvar and str(vm[0].get("instead", "")) == PULL and str(vm[0].title) == "Lat Pulldown challenge" and not str(vm[0].desc).contains("beat its last time"),
+		"another variation done instead: its own challenge (%s)" % (str([vm[0].lift, vm[0].get("instead", ""), vm[0].hit]) if not vm.is_empty() else "none"))
+	var prow = _one("today_lift", PULL)
+	check(prow != null and ShotHelper.all_text(prow).count("Done instead of") == 1 and not ShotHelper.all_text(prow).contains("beat its last time"), "its row says once what it was done instead of")
+	if prow != null:
+		ShotHelper.reveal(prow)
+		await ShotHelper.frames(tree, 3)
+		await ShotHelper.snap(tree, "swap_13_variation_instead")
+	App.set_prep(App.today, [])
 	App.draft_store("lift", null)
 	App.go("home")
 	await ShotHelper.wait(tree, 0.5)

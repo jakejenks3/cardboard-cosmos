@@ -210,6 +210,8 @@ func run(m: Node, t: SceneTree) -> void:
 	# --- the day the deck came (2026-12-03): today keeps what it had, tomorrow has the deck ----------------------------
 	# (as if the game was updated today, with today's workout already in)
 	DayDeck.from_day = Dates.add_days(App.today, 1)
+	# (a training split, so tomorrow has lifts whatever the weekday: the demo player has none planned on some days)
+	App.update_settings({"split": "push_pull_legs"})
 	App._quests = null
 	App.changed.emit()
 	await _home()

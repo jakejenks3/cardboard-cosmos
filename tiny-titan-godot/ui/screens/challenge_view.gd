@@ -204,9 +204,11 @@ static func strip(m: Dictionary, gi: int = 0) -> Control:
 			foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			foot.set_meta("challenge_foot", "goal" if not goal.is_empty() else "pick")
 			v.add_child(foot)
-	if hit.has("other"):
-		var ol = Kit.clip("Done another way: it counts.", 11, Pal.GOOD_DARK, true)
-		ol.set_meta("challenge_other", true)
+	if str(m.get("instead", "")) != "" and not shown.is_empty():
+		# (2026-12-05) another lift done in the planned one's place: the records above are its own
+		var tail = "a new record on it." if hit.has("record") else ("its first time." if hit.has("first") else "its own records count.")
+		var ol = Kit.clip("Done instead of %s: %s" % [Missions.short_name(str(m.instead)), tail], 11, Pal.GOOD_DARK if bool(m.done) else Pal.MUTED, true)
+		ol.set_meta("challenge_instead", str(m.instead))
 		v.add_child(ol)
 	p.add_child(v)
 	return p

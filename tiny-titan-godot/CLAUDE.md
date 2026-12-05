@@ -1410,6 +1410,17 @@ is the Windows handoff.
   - The PREP SHEET has the same Swap key on every lift (meta `prep_swap`, at the end of its WAY line): `SwapView.open_pick(lift, from, taken, on_pick)` opens the same lists over it (no Skip: the prep has its cross); a pick is `PrepView._swap_to` (place, superset and `from` kept; saved with Save prep).
   - Tests: prep_test (swap, back, a second swap, skip, the only lift, put back, kept on save); walkthrough
     `tests/shots/swap.gd` (year data, also --fingers).
+  - DONE INSTEAD (2026-12-05, the user: "When I swap in a lift after a prep, it gives me challenges saying that the
+    thing I swapped beat the original exercise mission"). A swap in the Log tab (More sheet: another way, or "Another
+    lift") of a lift of today's plan also goes into today's prep (`LogLiftEditor.swap_exercise` -> `App.swap_lift(..,
+    exact)` with the workout's own sets, `Prep.with_swap(..., exact)`; a never-done lift's empty card loses "planned" so
+    `sync_with_prep` leaves it). And `Missions.daily`: when the planned lift itself has no sets today and another lift
+    did it (`lift_done`), the challenge becomes THAT lift's own (`lift`, its options, `instead` = the planned lift; the
+    same id): done by one of its records, any record of it (hit "record"), or its first time (hit "first"); a prep's
+    goal does not follow it. The old "other" hit ("Done another way: it beat its last time") is gone: another way
+    beating its last time no longer does the planned lift's challenge. Words: the Today row "Done instead of X." (also
+    for a lift swapped in the prep, `l.from`), the strip's line under its tiles (meta `challenge_instead`), the reel
+    "First time: X" / "X: a new record". Tests: missions_test, the swap walkthrough.
 - Workout updates (2026-11-30, the user: "Think of and implement a few updates for workout section including prep,
   logging, hero tab"; a Realm card for stats a workout raised was started and dropped on the user's word, "No realm stat
   more"):
