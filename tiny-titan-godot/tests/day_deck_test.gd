@@ -108,6 +108,21 @@ func _init() -> void:
 		ok(bool(after[slug].done), "%s done by the workout" % slug, after[slug].progress)
 	for slug in ["giant_set", "drop_set", "five_by_five", "deep_water", "new_angle", "hundred"]:
 		ok(not bool(after[slug].done), "%s not done" % slug, after[slug].progress)
+	# By the Book is the prep AS WRITTEN (2026-12-05, after a swap: "And I got the mission for doing my lifts as prepped"):
+	# a lift swapped in for the prepped one, or a lift done another way, does not count.
+	var sw_lifts = prep_lifts.duplicate(true)
+	sw_lifts[2]["from"] = "Overhead Press - Barbell"
+	var sw_settings = settings.duplicate(true)
+	sw_settings.preps[TODAY].lifts = sw_lifts
+	var sw_plan = Missions.day_plan(log, TODAY, {}, sw_settings)
+	var sw_book = DayDeck.card("by_the_book", DayDeck.context(TODAY, sw_plan, done, {}, sw_settings, []), [])
+	ok(sw_book != null and int(sw_book.progress) == 3 and not bool(sw_book.done) and str(sw_book.desc).contains("Swapped today: Lateral Raise (dumbbell) for Overhead Press (barbell)"), "a lift swapped in: not by the book (3 of 4)", [sw_book.progress, sw_book.desc] if sw_book != null else null)
+	_n += 1
+	var other_way = today_s.duplicate(true)
+	other_way["id"] = "s%d" % _n
+	other_way.exercises[0]["name"] = "Bench Press - Dumbbell"
+	var ow_book = DayDeck.card("by_the_book", DayDeck.context(TODAY, plan, log + [other_way], {}, settings, []), [])
+	ok(ow_book != null and int(ow_book.progress) == 3 and not bool(ow_book.done), "the bench done with dumbbells, not the barbell prepped: not by the book", ow_book.progress if ow_book != null else null)
 	ok(int(after.hundred.progress) == 0, "153 reps: the Hundred Club is a bust (0)", after.hundred.progress)
 	ok(int(after.half_century.progress) == 42 and not after.half_century.done, "Half Century: the pull-ups' 42 is the closest under 50", after.half_century.progress)
 	ok(int(after.flush.progress) == 2 and int(after.combo_chain.progress) == 1 and int(after.century.progress) == 42, "a flush of 7s on two lifts; one superset; 42 pull-ups", [after.flush.progress, after.combo_chain.progress, after.century.progress])

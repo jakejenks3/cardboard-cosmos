@@ -297,6 +297,11 @@ static func _round_up(kg: float, wu: String, step: float) -> float:
 	return Fmt.unit_to_kg(ceilf(v / step) * step, wu)
 
 
+## Was a row's lift done as the prep wrote it: not swapped in for another (`from`), and done as itself, not another way?
+static func as_prepped(r: Dictionary) -> bool:
+	return str(r.lift.get("from", "")) == "" and bool(r.done) and Xp.normalize_exercise(str(r.as)) == Xp.normalize_exercise(str(r.name))
+
+
 static func _names(rows: Array, most: int = 3) -> String:
 	var n = rows.map(func(r): return Missions.short_name(str(r.name)))
 	if n.size() > most:
@@ -433,9 +438,15 @@ static func card(slug: String, ctx: Dictionary, claims: Array):
 			if not bool(ctx.plan.get("prepped", false)) or rows.size() < 2:
 				return null
 			target = rows.size()
-			progress = rows.filter(func(r): return (r.sets as Array).size() >= maxi(1, LiftTrend.real_sets(r.aim if r.aim is Array else []).size())).size()
+			# (2026-12-05, the user, after a swap: "And I got the mission for doing my lifts as prepped") The prep AS
+			# WRITTEN: a lift swapped in for the prepped one (Prep.with_swap, `from`) or the lift done another way
+			# does not count.
+			progress = rows.filter(func(r): return as_prepped(r) and (r.sets as Array).size() >= maxi(1, LiftTrend.real_sets(r.aim if r.aim is Array else []).size())).size()
 			ask = "All %d prepped lifts" % rows.size()
-			desc = "Every lift of your prep, with all its sets: %s." % _names(rows)
+			desc = "Every lift of your prep as written, with all its sets: %s. A lift swapped or done another way does not count." % _names(rows)
+			var swapped = rows.filter(func(r): return str(r.lift.get("from", "")) != "")
+			if not swapped.is_empty():
+				desc += " Swapped today: %s." % ", ".join(PackedStringArray(swapped.map(func(r): return "%s for %s" % [Missions.short_name(str(r.name)), Missions.short_name(str(r.lift.from))])))
 		"explorer":
 			if rows.is_empty():
 				return null

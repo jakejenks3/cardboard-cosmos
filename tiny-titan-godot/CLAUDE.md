@@ -1421,6 +1421,9 @@ is the Windows handoff.
     beating its last time no longer does the planned lift's challenge. Words: the Today row "Done instead of X." (also
     for a lift swapped in the prep, `l.from`), the strip's line under its tiles (meta `challenge_instead`), the reel
     "First time: X" / "X: a new record". Tests: missions_test, the swap walkthrough.
+    The deck's By the Book is the prep AS WRITTEN (the same day: "And I got the mission for doing my lifts as prepped"):
+    `DayDeck.as_prepped(row)`: not swapped in (`from`) and done as itself, not another way; its words name the swaps.
+    Test: day_deck_test.
 - Workout updates (2026-11-30, the user: "Think of and implement a few updates for workout section including prep,
   logging, hero tab"; a Realm card for stats a workout raised was started and dropped on the user's word, "No realm stat
   more"):
