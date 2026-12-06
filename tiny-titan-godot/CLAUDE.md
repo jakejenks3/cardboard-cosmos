@@ -1804,6 +1804,34 @@ is the Windows handoff.
   - Tests: `tests/weekly_boss_test.gd`, `tests/day_deck_test.gd` (rewritten), bounty_test; walkthrough
     `tests/shots/boss.gd` (year data, also --fingers): the section, the sheet, a workout made to hit it, the reel card,
     a claim in place, the Adventure page. home, adventure, bounty, misc walkthroughs updated.
+- MINI GAMES: THE PUSH-UP SCOREBOARD (2026-12-06, the user: "I want to add a mini game section... a push-up challenge for a
+  football game I want to watch. Every point scored by a team, I will do that many push-ups up to the score that they have
+  at that moment... adding up throughout the entire game for both teams... put in the date and who's playing... something
+  I can set up for different games"). `game/score_game.gd` (`ScoreGame`, pure; its head comment is the contract).
+  - STORED: `saved.games` = [{id, kind "pushups", date, away / home {name, abbr, color}, scores [{id, team "away" |
+    "home", pts, done, joined?}], ended, at}] (kept by `App.parse_saved`, in `SaveMerge.RECORD_LISTS`). A score's
+    push-ups are NOT stored: `sets(g)` = the scoring team's score once it went in, so taking a score out puts every later
+    count right. `TEAMS` = the 32 NFL teams [abbr, nickname, city, colour] (`suggest`, `team_of`: a typed name that is
+    not one keeps its words and gets a colour of `OTHER_COLORS` by its letters).
+  - Keys +7 TD, +3 FG, +6 TD, +8 TD, +2, +1 (`KEYS`). A +1 / +2 right after the same team's TD +6 that is still to do
+    JOINS it (one set of 7 / 8: the extra point or the two-point try); any other time it is a score of its own.
+  - A ticked set pays `XP_PER_PUSHUP` 3 a push-up (a bodyweight rep's XP in a workout) as a claim, questId
+    "game:<game id>:<score id>", ONCE (unticking takes nothing back). NOT A SESSION: the push-ups never enter the log, so
+    the day's plan, missions, deck, weekly sets and split never see them (the user had just reported two mission bugs;
+    a game must never tick or move a lift of the day). Saving them as a Push-up workout was left for the user to ask.
+  - App: `games()`, `add_game(date, away_typed, home_typed)`, `game_score(id, team, pts)`, `game_set_done(id, sid, done)`
+    (returns the XP), `game_remove_score`, `game_end(id, ended)`, `remove_game` (the XP stays), `game_on()` (the
+    scoreboard's game: `game_open`, else `ScoreGame.current`: today's not over, else today's final, else the next to
+    come, else the newest played), `open_game(id)`.
+  - Screens: Adventure -> Games (fourth sub-tab, `AdventureScreen`; `ui/screens/games_view.gd`, `GamesView.page`): the
+    SCOREBOARD (metas in the file's head comment: team plates in their colours with the score big, each team's keys in
+    its colour with anchor_id "game_key:<team>:<pts>", "N PUSH-UPS" rising from the key, DO NOW with Done (one height),
+    the push-ups done with a bar and the XP paid, every set newest first (a tap ticks, a cross takes the score out with
+    taps ignored for QUIET_MS), End game / Back on (FINAL keeps the board, no keys) and Delete); YOUR GAMES (New game,
+    a row a game, lifetime). The new-game sheet: the day (< >), the two teams typed with NFL chips under each (a row of
+    one height; the team the words say is lit). The Hero tab's notices: "Game day: Bills @ Chiefs" with the push-ups to
+    do (meta `game_notice`), for today's games not over. Icon `football`.
+  - Tests: `tests/score_game_test.gd`; walkthrough `tests/shots/games.gd` (year data, also --fingers).
 - Overnight 2026-11-28/29: helper workflows ran into the 5-hour limit and took the weekly allowance from 51% to 97% while
   building little. Do not start agent fan-outs for this user unless they ask for one in so many words.
 - A `*_local*` file is never in a build (2026-11-28: the owner's one-off book repair, app/fixes_local.gd, had been
@@ -3273,6 +3301,7 @@ godot --headless --path . --script res://tests/gyms_test.gd
 godot --headless --path . --script res://tests/gym_kit_test.gd
 godot --headless --path . --script res://tests/day_deck_test.gd
 godot --headless --path . --script res://tests/weekly_boss_test.gd
+godot --headless --path . --script res://tests/score_game_test.gd
 godot --headless --path . --script res://tests/rpg_shell_test.gd
 godot --headless --path . --script res://tests/rpg_stats_test.gd
 godot --headless --path . --script res://tests/rpg_boosts_test.gd
@@ -3361,6 +3390,7 @@ rounds (a superset logged as rounds: one card, a set of each lift in turn, + Rou
 boss (the weekly boss: the Hero section and its TODAY lines, the sheet, a workout that hits it, the reel card, a claim in place, the Adventure page; year data, also --fingers),
 deck (the Hero tab's challenge deck: Today holds the lifts, CHALLENGES under it, cards tick by themselves and keep their size, a claim in place; year data, also --fingers),
 photoref (progress photos against a reference day: Days sheet, archive, THEN on the reference, the two-tap line-up, the check-in's reference tile and the ghost camera's options; year data, also --fingers),
+games (the push-up scoreboard: a game set up with the NFL chips, scores for both teams under the finger, +1 joining a TD, Done paying XP once, a score taken out, the Hero notice, End game, a second game; year data, also --fingers),
 swap (a lift of today swapped on the Today card: same lift other equipment, same muscle, typed; back; logged and ticked; skipped and put back; the prep sheet's Swap; year data, also --fingers),
 realdoc (the real Google Doc, see below). Demo data: fresh, new, week, year.
 

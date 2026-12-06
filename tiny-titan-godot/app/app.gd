@@ -44,7 +44,7 @@ var today: String = ""
 
 # --- navigation -------------------------------------------------------------
 var tab: String = "home"  # home | adventure | log | journey | armory | realm
-var adventure_tab: String = "campaign"  # campaign (shown as "Bounty" while Campaign.ON_SCREEN is false) | quests | trophies
+var adventure_tab: String = "campaign"  # campaign (shown as "Bounty" while Campaign.ON_SCREEN is false) | quests | trophies | games
 var journey_tab: String = "stats"  # stats | body | chronicle | history
 ## Set by `open_shop`: the Armory shows its Shop tab the next time it is shown.
 var armory_tab_request: String = ""
@@ -567,6 +567,120 @@ func clear_done_todos() -> int:
 	saved.todos = todos().filter(func(t): return not bool(t.done))
 	_todos_changed()
 	return n
+
+
+## Mini games (game/score_game.gd): the push-up scoreboard. Stored, never derived; a change saves and redraws.
+## Only a ticked set pays (a claim, as a ticked to-do does), and that works the hero out again. Nothing of the
+## day's plan or missions reads the games.
+var game_open: String = ""  # the game on the Games page's scoreboard ("" = ScoreGame.current)
+
+func games() -> Array:
+	if not (saved.get("games") is Array):
+		saved["games"] = []
+	return saved.games
+
+
+func _games_changed() -> void:
+	saved.updatedAt = now_ms()
+	_write()
+	changed.emit()
+
+
+func _put_game(g: Dictionary) -> void:
+	var list = games()
+	for i in range(list.size()):
+		if str(list[i].id) == str(g.id):
+			list[i] = g
+			return
+	list.append(g)
+
+
+## A new game: the two teams as typed (an NFL team when the words say one) on `date`. Returns its id, "" when a
+## team has no name.
+func add_game(date: String, away_typed: String, home_typed: String) -> String:
+	var away = ScoreGame.team_of(away_typed)
+	var home = ScoreGame.team_of(home_typed)
+	if away == null or home == null:
+		return ""
+	var g = ScoreGame.new_game(Rng.uid("g"), date if date != "" else today, away, home, now_ms())
+	games().append(g)
+	game_open = str(g.id)
+	_games_changed()
+	return str(g.id)
+
+
+## A score for "away" or "home". Returns ScoreGame.add_score's {id, joined, reps} ({} for no such game).
+func game_score(id: String, team: String, pts: int) -> Dictionary:
+	var g = ScoreGame.find(games(), id)
+	if g == null:
+		return {}
+	var r = ScoreGame.add_score(g, team, pts, Rng.uid("p"))
+	_put_game(r.game)
+	_games_changed()
+	return {"id": r.id, "joined": r.joined, "reps": r.reps}
+
+
+func game_remove_score(id: String, sid: String) -> void:
+	var g = ScoreGame.find(games(), id)
+	if g == null:
+		return
+	_put_game(ScoreGame.remove_score(g, sid))
+	_games_changed()
+
+
+## A set of push-ups done (or not). Returns the XP it paid: its push-ups x ScoreGame.XP_PER_PUSHUP the first time
+## it is ticked, else 0.
+func game_set_done(id: String, sid: String, done: bool) -> int:
+	var g = ScoreGame.find(games(), id)
+	if g == null:
+		return 0
+	var one = null
+	for s in ScoreGame.sets(g):
+		if str(s.id) == sid:
+			one = s
+	if one == null or bool(one.done) == done:
+		return 0
+	_put_game(ScoreGame.set_done(g, sid, done))
+	var xp = ScoreGame.pay_for(saved.claims, id, one) if done else 0
+	if xp <= 0:
+		_games_changed()
+		return 0
+	var before = state
+	saved.claims.append({"id": Rng.uid("q"), "questId": ScoreGame.claim_id(id, sid), "xp": xp, "claimedAt": now_ms(), "date": today})
+	_commit()
+	announce_unlocks(before)
+	return xp
+
+
+func game_end(id: String, ended: bool) -> void:
+	var g = ScoreGame.find(games(), id)
+	if g == null:
+		return
+	_put_game(ScoreGame.set_ended(g, ended))
+	_games_changed()
+
+
+## Take a game off the list (the XP its sets paid stays: claims are never taken back).
+func remove_game(id: String) -> void:
+	saved.games = games().filter(func(g): return str(g.id) != id)
+	if game_open == id:
+		game_open = ""
+	_games_changed()
+
+
+## The game the scoreboard shows, or null.
+func game_on():
+	if game_open != "":
+		var g = ScoreGame.find(games(), game_open)
+		if g != null:
+			return g
+	return ScoreGame.current(games(), today)
+
+
+## Open the Games page on a game.
+func open_game(id: String) -> void:
+	game_open = id
+	go("adventure", "games")
 
 
 ## Books (game/books.gd), as stored: the shelf and the book being read. A
@@ -2351,6 +2465,7 @@ static func empty_saved() -> Dictionary:
 		"projects": [],
 		"todos": [],
 		"books": [],
+		"games": [],
 		"goals": [],
 		"rpg": RpgSave.empty(),
 	}
@@ -2385,6 +2500,7 @@ static func parse_saved(raw):
 	out.projects = Projects.parse(o.get("projects"))
 	out.todos = Todos.parse(o.get("todos"))
 	out.books = Books.parse(o.get("books"))
+	out.games = ScoreGame.parse(o.get("games"))
 	out["goals"] = LiftGoals.parse(o.get("goals"))
 	# (a Realm played under the first season's rules starts again once, its progress kept: RpgSave.new_season)
 	out.rpg = RpgSave.new_season(o.get("rpg"))

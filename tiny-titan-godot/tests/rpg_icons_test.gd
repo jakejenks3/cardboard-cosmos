@@ -263,8 +263,10 @@ func _init() -> void:
 			changed.append(n)
 	ok(OLD.size() == 86 and gone.is_empty(), "the 86 icons the game had are all still there", gone)
 	ok(changed.is_empty(), "none of them changed", changed)
-	var extra = Icons.names().filter(func(n): return not OLD.has(n) and not names.has(n))
-	ok(extra.is_empty() and Icons.names().size() == OLD.size() + names.size(), "the set is the old icons and the Realm's, nothing else", [Icons.names().size(), extra])
+	# (icons the game added after the Realm: the push-up scoreboard's football, 2026-12-06)
+	var later = ["football"]
+	var extra = Icons.names().filter(func(n): return not OLD.has(n) and not names.has(n) and not later.has(n))
+	ok(extra.is_empty() and Icons.names().size() == OLD.size() + names.size() + later.size(), "the set is the old icons, the Realm's and the later ones, nothing else", [Icons.names().size(), extra])
 	var clash = names.filter(func(n): return OLD.has(n))
 	ok(clash.is_empty(), "no new icon took an old name", clash)
 

@@ -43,6 +43,7 @@ func build() -> void:
 		{"value": "campaign", "label": "Campaign" if Campaign.ON_SCREEN else "Boss"},
 		{"value": "quests", "label": quests_label},
 		{"value": "trophies", "label": "Trophies"},
+		{"value": "games", "label": "Games"},
 	], App.adventure_tab, App.set_adventure_tab)
 	add_child(tabs)
 
@@ -51,6 +52,9 @@ func build() -> void:
 			_quests(q)
 		"trophies":
 			_trophies(state)
+		"games":
+			# Mini games (GamesView, 2026-12-06): the push-up scoreboard.
+			GamesView.page(self)
 		_:
 			if Campaign.ON_SCREEN:
 				_campaign(state)

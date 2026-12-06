@@ -138,6 +138,13 @@ func _notices() -> VBoxContainer:
 		# Everything in the note is in the game: the player can clear it.
 		var n_in = App.inbox.note_all_in()
 		notes.add_child(Kit.notice("check", "Phone note all imported", "%d entr%s: safe to clear it" % [n_in, "y" if n_in == 1 else "ies"], Pal.MUTED, null, InboxSheet.open_pending))
+	# Game day: a push-up game set for today and not over (GamesView; 2026-12-06).
+	for g in ScoreGame.today_on(App.games(), App.today):
+		var t = ScoreGame.totals(g)
+		var sub = ("%d push-ups to do" % int(t.left)) if int(t.left) > 0 else ("%d push-ups done" % int(t.done) if int(t.sets) > 0 else "Tap to keep score")
+		var gn = Kit.notice("football", "Game day: " + ScoreGame.title(g), sub, Pal.tab("adventure"), Kit.button("Open", "orange", App.open_game.bind(str(g.id)), "sm"), App.open_game.bind(str(g.id)))
+		gn.set_meta("game_notice", str(g.id))
+		notes.add_child(gn)
 	# The phone app: a newer version is on the phone, one restart away.
 	if WebUpdate.ready():
 		notes.add_child(PhoneAppCard.update_card())
