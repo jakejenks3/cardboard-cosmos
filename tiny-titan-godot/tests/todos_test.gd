@@ -97,6 +97,23 @@ func _run() -> void:
 		var kept = app.parse_saved(JSON.parse_string(JSON.stringify(app.saved)))
 		ok(kept != null and kept.claims.size() == 7, "and the claims are in what gets saved")
 
+	# The player's order.
+	var abc = [{"id": "a", "text": "A"}, {"id": "b", "text": "B"}, {"id": "c", "text": "C"}, {"id": "d", "text": "D"}]
+	var ids_of = func(l): return l.map(func(t): return str(t.id))
+	ok(ids_of.call(Todos.reorder(abc, ["c", "a", "b", "d"])) == ["c", "a", "b", "d"] and ids_of.call(abc) == ["a", "b", "c", "d"], "reorder: the list in the order given, the list itself untouched")
+	ok(ids_of.call(Todos.reorder(abc, ["d", "zz", "b", "d"])) == ["d", "b", "a", "c"], "an item not named keeps its order after the others; an unknown id or one named twice is passed over")
+	if app != null:
+		app.replace_all(app.empty_saved())
+		for w in ["One", "Two", "Three"]:
+			app.add_todo(w)
+		var o = app.todos().map(func(t): return str(t.id))
+		ok(app.order_todos([o[2], o[0], o[1]]) and app.todos().map(func(t): return str(t.text)) == ["Three", "One", "Two"], "order_todos stores the new order")
+		ok(not app.order_todos([o[2], o[0], o[1]]), "the same order again changes nothing")
+		app.add_todo("Four")
+		ok(str(app.todos()[3].text) == "Four", "a new item goes to the bottom")
+		var kept2 = app.parse_saved(JSON.parse_string(JSON.stringify(app.saved)))
+		ok(kept2.todos.map(func(t): return str(t.text)) == ["Three", "One", "Two", "Four"], "the order is in what gets saved")
+
 	# Two copies of a save: an item added on each, one ticked on one side, one removed on the other.
 	var base = {"updatedAt": 10, "sessions": [], "todos": [list[0], list[1], list[3]]}
 	var mine = {"updatedAt": 20, "sessions": [], "todos": [{"id": "t1", "text": "Email the landlord", "done": true, "at": 5, "doneOn": "2026-11-23"}, list[1], list[3], {"id": "m1", "text": "Added here", "done": false, "at": 20, "doneOn": ""}]}

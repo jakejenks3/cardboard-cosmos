@@ -559,6 +559,17 @@ func remove_todo(id: String) -> void:
 	_todos_changed()
 
 
+## Put the list in a new order (the sheet's drag): `ids` from the top
+## (Todos.reorder). Returns whether anything moved.
+func order_todos(ids: Array) -> bool:
+	var now = Todos.reorder(todos(), ids)
+	if now.map(func(t): return str(t.id)) == todos().map(func(t): return str(t.id)):
+		return false
+	saved.todos = now
+	_todos_changed()
+	return true
+
+
 ## Take every ticked item off the list. Returns how many went.
 func clear_done_todos() -> int:
 	var n = Todos.done_count(todos())

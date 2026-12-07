@@ -2,12 +2,16 @@ extends RefCounted
 ## The to-do list (run with the "year" data): the card on the Hero tab, its
 ## sheet, adding several items without the Add key moving, ticking one without
 ## the rows moving, the card showing the open ones and the one ticked today,
-## clearing the done ones, taking one off, a long list that scrolls. None of it
-## earns anything. Prints CHECK lines.
+## clearing the done ones, taking one off, a long list that scrolls, and the
+## order: a row dragged by its grip with the mouse and with a finger (the rows
+## step aside, the row lands where it was let go, nothing is ticked, the card
+## follows), a tap on a grip, and a drag held at the sheet's bottom edge that
+## scrolls it. None of it earns anything but the two ticks. Prints CHECK lines.
 
 var main: Node
 var tree: SceneTree
 var fails = 0
+var _finger = 70
 
 
 func check(cond: bool, what: String) -> void:
@@ -62,6 +66,106 @@ func _add(text: String) -> Array:
 	await ShotHelper.wait(tree, 0.35)
 	var key2 = _find("todo_add", _sheet())
 	return [y0, key2.global_position.y]
+
+
+func _win(p: Vector2) -> Vector2:
+	return main.get_viewport().get_final_transform() * p
+
+
+func _mouse(pos: Vector2, button = null, rel: Vector2 = Vector2.ZERO, held: bool = false) -> void:
+	var ev
+	if button == null:
+		ev = InputEventMouseMotion.new()
+		ev.relative = rel
+		ev.button_mask = MOUSE_BUTTON_MASK_LEFT if held else 0
+	else:
+		ev = InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = bool(button)
+		ev.button_mask = MOUSE_BUTTON_MASK_LEFT if bool(button) else 0
+	ev.position = pos
+	ev.global_position = pos
+	tree.root.push_input(ev)
+	await tree.process_frame
+
+
+func _grip(text: String):
+	var sh = _sheet()
+	for t in App.todos():
+		if str(t.text) == text:
+			for g in _all("todo_grip", sh):
+				if str(g.get_meta("todo_grip")) == str(t.id):
+					return g
+	return null
+
+
+func _names() -> Array:
+	return App.todos().map(func(t): return str(t.text))
+
+
+## A mouse drag of `by` from the middle of `c`, in steps; with `snap`, a picture is taken while it is still held.
+## Returns where the pointer was let go.
+func _mouse_drag(c: Control, by: Vector2, snap: String = "") -> Vector2:
+	var p = c.get_global_rect().get_center()
+	await _mouse(p)
+	await _mouse(p, true)
+	var steps = 10
+	for k in range(steps):
+		var d = by / float(steps)
+		p += d
+		await _mouse(p, null, d, true)
+		await ShotHelper.wait(tree, 0.02)
+	if snap != "":
+		await ShotHelper.frames(tree, 3)
+		check(c.get_parent() != null and c.row.z_index > 0, "while it is dragged the row is lifted over the others")
+		await ShotHelper.snap(tree, snap)
+	await _mouse(p, false)
+	await ShotHelper.wait(tree, 0.5)
+	return p
+
+
+## A finger on `c`, moved by `by` in steps, held `hold` seconds, then lifted. Returns where it was lifted.
+func _finger_drag(c: Control, by: Vector2, hold: float = 0.0) -> Vector2:
+	var p = c.get_global_rect().get_center()
+	_finger += 1
+	var d0 = InputEventScreenTouch.new()
+	d0.index = _finger
+	d0.pressed = true
+	d0.position = _win(p)
+	Input.parse_input_event(d0)
+	await ShotHelper.wait(tree, 0.05)
+	var steps = 12
+	for k in range(steps):
+		var d = by / float(steps)
+		p += d
+		var mv = InputEventScreenDrag.new()
+		mv.index = _finger
+		mv.position = _win(p)
+		mv.relative = d
+		Input.parse_input_event(mv)
+		await ShotHelper.wait(tree, 0.02)
+	if hold > 0.0:
+		await ShotHelper.wait(tree, hold)
+	var u = InputEventScreenTouch.new()
+	u.index = _finger
+	u.pressed = false
+	u.position = _win(p)
+	Input.parse_input_event(u)
+	await ShotHelper.wait(tree, 0.5)
+	return p
+
+
+func _ftap(c: Control) -> void:
+	var p = c.get_global_rect().get_center()
+	_finger += 1
+	for down in [true, false]:
+		var ev = InputEventScreenTouch.new()
+		ev.index = _finger
+		ev.pressed = down
+		ev.position = _win(p)
+		Input.parse_input_event(ev)
+		await ShotHelper.wait(tree, 0.07)
+	await ShotHelper.wait(tree, 0.5)
 
 
 func run(p_main: Node, p_tree: SceneTree) -> void:
@@ -191,6 +295,71 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 		ShotHelper.reveal(card)
 		await ShotHelper.frames(tree, 3)
 		await ShotHelper.snap(tree, "todo_7_card_long")
+
+	# --- the order: a row dragged by its grip ------------------------------------------------------
+	for t in App.todos().duplicate():
+		App.remove_todo(str(t.id))
+	for text in ["Alpha", "Bravo", "Charlie", "Delta", "Echo"]:
+		App.add_todo(text)
+	await _close_sheets()
+	await ShotHelper.click(tree, _find("todo_plus"))
+	await ShotHelper.wait(tree, 0.7)
+	var sh = _sheet()
+	check(_all("todo_grip", sh).size() == 5 and ShotHelper.all_text(sh).contains("drag to reorder"), "every row of the sheet has a grip, and the sheet says what it is for")
+	var pitch = _row(sh, str(App.todos()[1].id)).global_position.y - _row(sh, str(App.todos()[0].id)).global_position.y
+	var g = _grip("Delta")
+	var let_go = await _mouse_drag(g, Vector2(0, -2.0 * pitch), "todo_8_dragging")
+	check(_names() == ["Alpha", "Delta", "Bravo", "Charlie", "Echo"], "a mouse drag of two rows up: Delta is second (%s)" % str(_names()))
+	g = _grip("Delta")
+	check(g != null and absf(g.get_global_rect().get_center().y - let_go.y) < pitch / 2.0, "it lands where it was let go (%.1f px off)" % (g.get_global_rect().get_center().y - let_go.y if g != null else -1.0))
+	check(App.todos().all(func(t): return not bool(t.done)), "a drag ticks nothing")
+	await ShotHelper.snap(tree, "todo_9_dragged")
+	# A click on a grip only says how it works.
+	g = _grip("Bravo")
+	var gp = g.get_global_rect().get_center()
+	await _mouse(gp)
+	await _mouse(gp, true)
+	await _mouse(gp, false)
+	await ShotHelper.wait(tree, 0.5)
+	check(_names() == ["Alpha", "Delta", "Bravo", "Charlie", "Echo"] and App.todos().all(func(t): return not bool(t.done)), "a click on a grip moves and ticks nothing")
+	# A finger drag: TouchScroll hands it to the grip, the sheet does not scroll.
+	var ts = TouchScroll.new()
+	main.add_child(ts)
+	ts.only_fingers = true
+	await ShotHelper.frames(tree, 2)
+	var scroll0 = sh._scroll.scroll_vertical
+	var lifted = await _finger_drag(_grip("Alpha"), Vector2(0, 3.2 * pitch))
+	check(_names() == ["Delta", "Bravo", "Charlie", "Alpha", "Echo"] and sh._scroll.scroll_vertical == scroll0, "a finger drag three rows down: Alpha is fourth, and the sheet did not scroll (%s)" % str(_names()))
+	g = _grip("Alpha")
+	check(g != null and absf(g.get_global_rect().get_center().y - lifted.y) < pitch / 2.0, "it lands under the finger")
+	await _ftap(_grip("Charlie"))
+	check(_names() == ["Delta", "Bravo", "Charlie", "Alpha", "Echo"] and App.todos().all(func(t): return not bool(t.done)), "a finger tap on a grip moves and ticks nothing")
+	await _close_sheets()
+	App.go("home")
+	await ShotHelper.wait(tree, 0.6)
+	card = _find("todo_card")
+	var card_ids = _all("todo_row", card).map(func(r): return str(r.get_meta("todo_row")))
+	check(card_ids == App.todos().slice(0, Todos.CARD_ROWS).map(func(t): return str(t.id)), "the Hero tab's card shows the top three in the new order")
+	if card != null:
+		ShotHelper.reveal(card)
+		await ShotHelper.frames(tree, 3)
+		await ShotHelper.snap(tree, "todo_10_card_order")
+	# A long list: held at the sheet's bottom edge, the sheet scrolls and the row goes with it.
+	for i in range(16):
+		App.add_todo("Later thing %d" % (i + 1))
+	_find("todo_plus").pressed.emit()
+	await ShotHelper.wait(tree, 0.8)
+	sh = _sheet()
+	var view = sh._scroll.get_global_rect()
+	var first = _grip("Delta")
+	var before_scroll = sh._scroll.scroll_vertical
+	lifted = await _finger_drag(first, Vector2(0, view.end.y - 20.0 - first.get_global_rect().get_center().y), 1.2)
+	var at = _names().find("Delta")
+	check(sh._scroll.scroll_vertical > before_scroll + 40 and at >= 8, "held at the bottom edge the sheet scrolls and the row goes far down (place %d, scrolled %d px)" % [at, sh._scroll.scroll_vertical - before_scroll])
+	g = _grip("Delta")
+	check(g != null and absf(g.get_global_rect().get_center().y - lifted.y) < pitch, "and it lands under the finger")
+	await ShotHelper.snap(tree, "todo_11_long_dragged")
+	await _close_sheets()
 
 	check(int(App.state.xp.hero) == xp0 + 2 * Todos.BONUS_XP and App.sessions().size() == sessions0 and not App.quests().daily.any(func(m): return str(m.title).to_lower().contains("to do")), "two ticks paid a small bonus each; nothing was logged and no mission was made")
 	print("TODO %s" % ("ok" if fails == 0 else "%d FAILED" % fails))

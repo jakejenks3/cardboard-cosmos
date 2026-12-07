@@ -1003,7 +1003,16 @@ is the Windows handoff.
     quiet, unseen), the XP rises from the row (`TodoView._tap_fx`, called BEFORE the list changes; the
     row reaches the tap as its FIRST argument, since a later `bind` goes in front), and the sheet has a
     line "+20 XP for each one ticked off · N of 5 left today" (meta `todo_pays`). Keep it small.
-  Tests: `tests/todos_test.gd`; walkthrough `tests/shots/todo.gd` (year data).
+  - THE ORDER IS THE PLAYER'S (2026-12-06, "Add ability to move tasks around to prioritize order"): every row of
+    the sheet starts with a grip (`TodoView.Grip`, six dots, meta `todo_grip` = the item's id; meta `tt_pan` +
+    `pan_by`, so a finger's drag comes from TouchScroll, a mouse's through its `_gui_input`). A drag lifts the row
+    (gold, a little bigger, drawn over the others, `_drag_row`) and it follows the finger; the others step aside a
+    place at a time once it is `SWAP_AT` (0.25) of their height past their middle (a click each); held within
+    `EDGE_PX` of the sheet's top or bottom the sheet scrolls (`EDGE_SPEED`, the grip's `_process`). On the lift
+    `App.order_todos(ids)` (`Todos.reorder`) stores the order and the sheet is rebuilt with the row where it was
+    let go; taps are ignored for QUIET_MS. A tap on a grip only says how it works (a toast). New items go to the
+    bottom; the Hero card shows the first rows of the order. Sync keeps the newer save's order.
+  Tests: `tests/todos_test.gd`; walkthrough `tests/shots/todo.gd` (year data, also --fingers).
 - A --script test that needs the App autoload must wait a frame and take `root.get_node_or_null("App")`
   (as doc_clear_test and todos_test do): `load("res://app/app.gd")` in `_init` fails to compile
   ("Identifier not found: Sfx"), and a test that errors there never quits. Run tests under `timeout`.
@@ -3336,7 +3345,7 @@ phone (rename a lift, small backups, the phone's own morning message: see above,
 long_names (long lift names on every screen that lists lifts: nothing wider than the column, year data),
 focus (the training focus: an added press, weekly sets, no rest day by itself, the Rest chip / Lift today, a leg day left alone, Settings; `new` data),
 ahead (the Coming up card and sheet: the next days as they will probably go, and a day's Rest / Lift key; year data),
-todo (the to-do list: the card, the sheet, adding without the Add key moving; year data),
+todo (the to-do list: the card, the sheet, adding without the Add key moving, rows dragged into a new order by mouse and finger; year data, also --fingers),
 splits (a run's best splits: the fields that come with the distance, the sheet, Journey, the record; year data),
 sides (reps logged as both sides added up: the lift page's switch, the Log tab's L+R key, the Today aim; year data),
 dumbbells (a dumbbell lift typed per dumbbell: totals and XP count both, the lift page's switch, the Log tab's ×2 line; year data, also --fingers),

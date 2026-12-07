@@ -5,9 +5,14 @@ extends RefCounted
 ## doesn't need to connect. Goals or points or anything, just to keep a list
 ## and check boxes"). STORED, not derived: saved.todos = [{"id", "text", "done",
 ## "at" (when it was added, ms), "doneOn" (the day it was ticked, or "")}], in
-## the order added. No mission, no streak and no plan reads it.
-## App has the commands (add_todo, set_todo_done, remove_todo,
-## clear_done_todos); the screen is ui/screens/todo_view.gd.
+## the player's order (new items go to the bottom). No mission, no streak and no
+## plan reads it. App has the commands (add_todo, set_todo_done, remove_todo,
+## clear_done_todos, order_todos); the screen is ui/screens/todo_view.gd.
+##
+## THE ORDER IS THE PLAYER'S (the user, 2026-12-06: "Add ability to move tasks
+## around to prioritize order"): in the sheet every item has a grip to drag it
+## up or down, and the list is stored in that order (`reorder`). The Hero tab's
+## card shows the first CARD_ROWS of it, so what is put on top is what shows.
 ##
 ## A SMALL BONUS for ticking one off (the user, 2026-11-23: "Add some small
 ## bonuses for doing to do list tasks, changed my mind about that"; the list
@@ -93,3 +98,24 @@ static func done_count(list: Array) -> int:
 ## ticking never moves the rows under the finger.
 static func shown(list: Array, today: String) -> Array:
 	return list.filter(func(t): return not bool(t.done) or str(t.get("doneOn", "")) == today)
+
+
+## The list in the order of `ids` (from the top: the sheet's rows after a
+## drag). An item `ids` does not name keeps its place after them, in the order
+## it had; an id that names no item is passed over. A new array: `list` is not
+## changed.
+static func reorder(list: Array, ids: Array) -> Array:
+	var by = {}
+	for t in list:
+		by[str(t.id)] = t
+	var out = []
+	var seen = {}
+	for id in ids:
+		var k = str(id)
+		if by.has(k) and not seen.has(k):
+			seen[k] = true
+			out.append(by[k])
+	for t in list:
+		if not seen.has(str(t.id)):
+			out.append(t)
+	return out
