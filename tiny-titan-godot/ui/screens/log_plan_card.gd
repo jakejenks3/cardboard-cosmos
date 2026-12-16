@@ -145,7 +145,7 @@ static func _done_row(ctx: Dictionary, r: Dictionary) -> Control:
 	top.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(Kit.soft_name(str(sp.move), 12, null, true, 150.0))
 	if str(sp.variation) != "":
-		top.add_child(SessionView.variation_tag(str(sp.variation), 10, true))
+		top.add_child(SessionView.variation_tag(str(sp.variation), 10, true, str(sp.move)))
 	h.add_child(top)
 	var words = _words(ctx, r, "done")
 	var said = Kit.clip_fit(str(words.said), 11, Pal.MUTED, true, 130.0)
@@ -312,7 +312,7 @@ static func _row(ctx: Dictionary, r: Dictionary, here: Dictionary) -> Control:
 	var top = Kit.squeeze(6)
 	top.add_child(Kit.soft_name(str(sp.move), 13, null, true, 170.0))
 	if str(sp.variation) != "":
-		top.add_child(SessionView.variation_tag(str(sp.variation), 10, true))
+		top.add_child(SessionView.variation_tag(str(sp.variation), 10, true, str(sp.move)))
 	if state != "done" and str(r.kind) == "extra":
 		top.add_child(Kit.vcenter(Kit.tag("FOR " + Dose.part_name(str(r.part)).to_upper(), JourneyLifts.part_color(str(r.part)), true, 10)))
 	elif state != "done" and str(r.kind) == "new":

@@ -39,15 +39,22 @@ func build() -> void:
 
 	add_child(Kit.h1("Adventure"))
 	var quests_label = "Missions" if claimable == 0 else "Missions (%d)" % claimable
-	var tabs = Kit.sub_tabs([
+	var subs = [
 		{"value": "campaign", "label": "Campaign" if Campaign.ON_SCREEN else "Boss"},
 		{"value": "quests", "label": quests_label},
 		{"value": "trophies", "label": "Trophies"},
 		{"value": "games", "label": "Games"},
-	], App.adventure_tab, App.set_adventure_tab)
+	]
+	var at = App.adventure_tab
+	# (Slim, 2026-12-15: no boss and no missions on the screens; the trophies and the games stay)
+	if not Slim.GOALS:
+		subs = subs.filter(func(x): return x.value == "trophies" or x.value == "games")
+		if at != "games":
+			at = "trophies"
+	var tabs = Kit.sub_tabs(subs, at, App.set_adventure_tab)
 	add_child(tabs)
 
-	match App.adventure_tab:
+	match at:
 		"quests":
 			_quests(q)
 		"trophies":

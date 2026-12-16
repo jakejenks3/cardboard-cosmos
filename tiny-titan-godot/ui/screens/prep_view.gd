@@ -58,6 +58,9 @@ static var _quiet_until: int = 0
 static var _just_added: String = ""
 static var _hist: Dictionary = {}
 static var _dirty: bool = false
+## The lifts the game suggested when the sheet opened on a day not prepped yet (2026-12-15): one taken out before
+## Save counts against it (App.note_prep_drop), and one taken out often is no longer suggested.
+static var _guessed: Array = []
 
 
 ## The day's plan: today's (App.plan) or one of the look-ahead (App.ahead); null when the day is not in them.
@@ -81,8 +84,11 @@ static func open(date: String) -> void:
 	_kind = str(plan.get("kind", "")) if plan != null else ""
 	_label = str(plan.get("label", "")) if plan != null else ""
 	var src = Prep.lifts_of(Prep.of(App.settings(), date))
+	_guessed = []
 	if src.is_empty() and plan != null:
 		src = Prep.from_plan(plan.get("lifts", []), Missions._step_kg(wu))
+		# (what the game suggested: a lift taken out of it before Save is remembered, PrepGuess)
+		_guessed = src.map(func(x): return str(x.name))
 	_lifts = []
 	for x in src:
 		_lifts.append(_to_edit(x, wu))
@@ -113,7 +119,10 @@ static func _to_edit(x: Dictionary, wu: String) -> Dictionary:
 			# (a set mark with no goal on the lift, as a plan's aim can carry, is no goal)
 			s.erase("goal")
 		sets.append(s)
-	return {"name": str(x.name), "sets": sets, "ss": int(x.get("ss", 0)), "goal": goal, "from": str(x.get("from", ""))}
+	var out = {"name": str(x.name), "sets": sets, "ss": int(x.get("ss", 0)), "goal": goal, "from": str(x.get("from", ""))}
+	if x.get("idea") is Dictionary:
+		out["idea"] = (x.idea as Dictionary).duplicate()
+	return out
 
 
 static func _set_to_edit(one: Dictionary, wu: String) -> Dictionary:
@@ -196,7 +205,8 @@ static func _fill() -> void:
 		sh.box.remove_child(ch)
 		ch.queue_free()
 	var head = Kit.hbox(8)
-	var intro = Kit.para("Pick how you'll do each lift with what you'll have, its sets, and what to superset. Tap a record to beat to make it the lift's goal: the last set goes for it, the ones before work up to it. This becomes the day's plan; you can still change anything when you log it.", 12, Pal.MUTED)
+	var intro = Kit.para(("Pick how you'll do each lift with what you'll have, its sets, and what to superset. Tap a record to beat to make it the lift's goal: the last set goes for it, the ones before work up to it. This becomes the day's plan; you can still change anything when you log it." if Slim.GOALS
+		else "Pick each lift's way on its dial (variation, equipment, brand), its sets, and what to superset. This becomes the day's plan; you can still change anything when you log it. A lift you take out of the suggestion twice stops being suggested."), 12, Pal.MUTED)
 	intro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(intro)
 	if _label != "":
@@ -271,7 +281,7 @@ static func _lift_card(i: int, glabel: String) -> Control:
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nm.add_child(Kit.soft_name(str(sp.move), 17, null, true, 220.0))
 	if str(sp.variation) != "":
-		nm.add_child(SessionView.variation_tag(str(sp.variation), 11, true))
+		nm.add_child(SessionView.variation_tag(str(sp.variation), 11, true, str(sp.move)))
 	head.add_child(nm)
 	var up = Kit.icon_button("arrow_up", PrepView._move.bind(i, -1), "Move %s up" % str(x.name), 30)
 	up.disabled = i == 0
@@ -288,16 +298,19 @@ static func _lift_card(i: int, glabel: String) -> Control:
 	var st = _hist.get(Xp.normalize_exercise(str(x.name)))
 	var done_before = st != null and not (st.history as Array).is_empty()
 	var recs = []
-	if done_before:
+	# (Slim, 2026-12-15: no records to beat and no goals in the prep)
+	if done_before and Slim.GOALS:
 		recs = App.challenge_options(str(x.name)) if _date == App.today else Challenges.options(str(x.name), st.history, _date, App.lift_step_kg(str(x.name)), fmt_w)
-	var goal = _goal(x)
+	var goal = _goal(x) if Slim.GOALS else {}
 	if not goal.is_empty() and not recs.any(func(o): return Challenges.same_option(o, goal)):
 		var g = goal.duplicate()
 		if not g.has("chip"):
 			g["chip"] = str(g.get("words", ""))
 		recs = ([g] + recs).slice(0, Challenges.MAX_OPTIONS)
 	# ## The goal, right under the name: always there (a line of one height), so picking a record moves nothing.
-	c.add(_goal_line(x, not recs.is_empty(), done_before))
+	# (Slim, 2026-12-15: no goals, so only a lift new to the player gets a line here)
+	if Slim.GOALS or not done_before:
+		c.add(_goal_line(x, not recs.is_empty(), done_before))
 	# The way to do it: variation and equipment. (The chips keep their order when another is picked.)
 	var ways = x.get("_ways", [])
 	if not (ways is Array and (ways as Array).any(func(w): return Xp.normalize_exercise(str(w)) == Xp.normalize_exercise(str(x.name)))):
@@ -307,24 +320,26 @@ static func _lift_card(i: int, glabel: String) -> Control:
 	var swap = Kit.button("Swap", "secondary", PrepView._open_swap.bind(i), "sm", "repeat")
 	swap.tooltip_text = "Swap %s for another lift: other equipment, the same muscle, or any lift" % str(x.name)
 	swap.set_meta("prep_swap", str(x.name))
-	if ways.size() > 1:
-		var wr = Kit.flow(5)
-		var cap = Kit.label("WAY", 9, Pal.MUTED, true)
-		cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		wr.add_child(cap)
-		for w in ways:
-			var on = Xp.normalize_exercise(str(w)) == Xp.normalize_exercise(str(x.name))
-			var k = Kit.chip(_way_word(str(w), str(sp.move)), on, PrepView._set_way.bind(i, str(w)), Pal.LIFT, 11)
-			k.tooltip_text = "%s: do it as %s" % [str(sp.move), str(w)]
-			k.set_meta("prep_way", str(w))
-			wr.add_child(k)
-		wr.add_child(swap)
-		c.add(wr)
-	else:
-		var sl = HBoxContainer.new()
-		sl.alignment = BoxContainer.ALIGNMENT_END
-		sl.add_child(swap)
-		c.add(sl)
+	# (2026-12-15) How it is done: one key that says it ("Bayesian · LF cable") and opens the three dials
+	# (LiftDial: variation, equipment, brand), then Swap. It was a row of chips, a key for every way.
+	var wr = Kit.hbox(6)
+	var said = LiftSpec.said(str(x.name))
+	var wk = Kit.button("%s ▾" % (said if said != "" else "Pick the way"), "secondary", PrepView._open_dial.bind(i), "sm")
+	wk.tooltip_text = "%s: pick the variation, equipment and brand" % str(sp.move)
+	wk.set_meta("prep_dial", str(x.name))
+	wk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wk.clip_text = true
+	wr.add_child(wk)
+	wr.add_child(swap)
+	c.add(wr)
+	# (another way to try, when it has been the same way every time lately: PrepGuess; a tap makes it the way)
+	var idea = x.get("idea")
+	if idea is Dictionary and Xp.normalize_exercise(str(idea.get("name", ""))) != Xp.normalize_exercise(str(x.name)):
+		var il = Kit.link("Idea: try %s ▸" % LiftSpec.said(str(idea.name)) if LiftSpec.said(str(idea.name)) != "" else "Idea: try %s ▸" % str(idea.name), PrepView._take_idea.bind(i), 12, Pal.SECOND)
+		il.tooltip_text = "%s. Tap to do %s this time" % [str(idea.get("why", "")), str(idea.name)]
+		il.set_meta("prep_idea", str(idea.name))
+		il.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		c.add(il)
 	# Last time and the best, that way. (Never done: the goal line says "new to you".)
 	if done_before:
 		var info = "LAST %s: %s" % [Dates.format_date(str(st.history[0].date), {"month": "short", "day": "numeric"}).to_upper(), LiftHistory.describe_sets(st.history[0].sets, fmt_w)]
@@ -810,6 +825,23 @@ static func _set_way(i: int, way: String) -> void:
 	_changed()
 
 
+## The three dials for a lift of the prep (LiftDial): what is picked becomes its way.
+static func _open_dial(i: int) -> void:
+	if i < 0 or i >= _lifts.size():
+		return
+	LiftDial.open(str(_lifts[i].name), func(n): _set_way(i, n), {"gym": App.day_gym(_date), "word": "Use this"})
+
+
+## The idea under a lift taken: its way for this prep.
+static func _take_idea(i: int) -> void:
+	if i < 0 or i >= _lifts.size() or not (_lifts[i].get("idea") is Dictionary):
+		return
+	var n = str(_lifts[i].idea.name)
+	_set_way(i, n)
+	_lifts[i].erase("idea")
+	_changed()
+
+
 ## The Swap key of lift `i`: SwapView's lists for it; the lift picked takes its place in this prep.
 static func _open_swap(i: int) -> void:
 	if i < 0 or i >= _lifts.size():
@@ -953,6 +985,11 @@ static func _keep_add(sh, before: float) -> void:
 
 static func _save() -> void:
 	Sfx.claim()
+	var kept = _lifts.map(func(x): return Xp.normalize_exercise(Missions.move_of(str(x.name))))
+	for n in _guessed:
+		if not kept.has(Xp.normalize_exercise(Missions.move_of(str(n)))):
+			App.note_prep_drop(str(n), _date)
+	_guessed = []
 	App.set_prep(_date, _to_store(App.weight_unit()))
 	_dirty = false
 	var goals = _lifts.filter(func(x): return not (x.get("goal", {}) as Dictionary).is_empty()).size()

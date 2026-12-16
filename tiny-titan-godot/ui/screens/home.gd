@@ -40,6 +40,11 @@ func build() -> void:
 	else:
 		notes.free()
 
+	# (2026-12-15, Slim: the page is the workout, the body and what was done; the rest below is off the screens)
+	if not Slim.TODAY_CARD:
+		_build_slim(s)
+		return
+
 	# --- today: the plan, first on the page, to read before the workout ------
 	# (also sent to the phone in the morning: MorningAlert / PhonePush)
 	# (the day's lift challenges, records to go for, are inside its lift rows since 2026-11-28: the CHALLENGES
@@ -124,6 +129,40 @@ func build() -> void:
 			var sess = recent[i]
 			rc.add(Parts.session_row(sess, s.sessionXp.get(sess.id, 0), true))
 		add_child(rc)
+
+
+## The page slimmed down to training (Slim, 2026-12-15, the user: "Want pure progression and logging of exercises and
+## body process and weight stuff. Take out goals, the big daily tab thing"): TODAY'S WORKOUT (WorkoutCard: the prep or
+## the suggestion, Prep, Start), COMING UP, BODY, last week's review (Mondays), RECENT, PT and projects when there are
+## some, TO DO, READING, YOUR WEEK. No missions, challenges, boss, goals, hero card or Almost there.
+func _build_slim(s: Dictionary) -> void:
+	add_child(WorkoutCard.card())
+	var coming = AheadView.card()
+	if coming != null:
+		add_child(coming)
+	add_child(WorkoutCard.body_card())
+	var review = WeekReview.card()
+	if review != null:
+		add_child(review)
+	var sessions = App.sessions()
+	if not sessions.is_empty():
+		var jcol = Pal.tab("journey")
+		var rc = Kit.section("recent", "RECENT", "journey", jcol, Kit.link("All →", App.go.bind("journey", "history"), 13, jcol.lightened(0.5)), Callable(), 6, 10)
+		var recent = sessions.duplicate()
+		TTUtil.stable_sort(recent, func(a, b): return a.createdAt > b.createdAt)
+		for i in range(mini(3, recent.size())):
+			var sess = recent[i]
+			rc.add(Parts.session_row(sess, s.sessionXp.get(sess.id, 0), true))
+		add_child(rc)
+	var pt_card = PtView.card()
+	if pt_card != null:
+		add_child(pt_card)
+	var pj_card = ProjectsView.card()
+	if pj_card != null:
+		add_child(pj_card)
+	add_child(TodoView.card())
+	add_child(ReadingView.card())
+	add_child(_week_section(s))
 
 
 ## The slim notices above Today, in this order: the phone note, a new version,

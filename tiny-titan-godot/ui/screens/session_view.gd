@@ -37,8 +37,13 @@ static func same_tag(text, size: int = 10) -> PanelContainer:
 ## A lift's variation beside its movement: "Barbell", "Single arm". `soft`: for a
 ## Kit.squeeze row, where a long one ("Single leg balance pad") is cut off with
 ## "…" when the row has no room for it.
-static func variation_tag(variation: String, size: int = 10, soft: bool = false) -> Control:
-	var t = Kit.tag(variation, variation_color(), false, size)
+## (2026-12-15) The box is in the colour of the lift's equipment (LiftDial.family_color: dumbbells blue, a barbell red,
+## a cable orange, a machine purple, bodyweight green), so the kind of a lift reads at a glance. `move`: the
+## movement, for an equipment the variation leaves unsaid (a lat pulldown's cable).
+static func variation_tag(variation: String, size: int = 10, soft: bool = false, move: String = "") -> Control:
+	var fam = str(LiftSpec.of(LiftNames.join(move if move != "" else "?", variation)).family)
+	var t = Kit.tag(variation, LiftDial.family_color(fam), false, size)
+	t.set_meta("equip_family", fam)
 	t.tooltip_text = variation
 	if soft:
 		var l = t.get_child(0) as Label
@@ -167,7 +172,7 @@ static func _lift_row(lift: String, sets: Array, cmp: Dictionary, pt: bool, wu: 
 	var sp = LiftNames.split(lift)
 	top.add_child(Kit.soft_name(str(sp.move), 13, null, true, 210.0))
 	if str(sp.variation) != "":
-		top.add_child(variation_tag(str(sp.variation), 10, true))
+		top.add_child(variation_tag(str(sp.variation), 10, true, str(sp.move)))
 	if pt:
 		top.add_child(Kit.vcenter(pt_tag()))
 	# How hard it was and its superset, as marked in the Log tab (LogLiftMenu): shown only.

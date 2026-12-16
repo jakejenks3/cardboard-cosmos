@@ -129,11 +129,10 @@ static func listed(settings: Dictionary, sessions: Array) -> Array:
 		if places.has(str(st)):
 			all[str(st)] = true
 	# (and the stations of the player's named gyms: Gyms)
-	var gyms = settings.get("gyms", [])
-	if gyms is Array:
-		for g in gyms:
-			if g is Dictionary and places.has(str(g.get("station", ""))):
-				all[str(g.station)] = true
+	for g in Gyms.list(settings):
+		for b in Gyms.all_brands(g) + [str(g.get("station", ""))]:
+			if places.has(str(b)):
+				all[str(b)] = true
 	for st in uses(sessions).keys():
 		all[str(st)] = true
 	var out = all.keys()

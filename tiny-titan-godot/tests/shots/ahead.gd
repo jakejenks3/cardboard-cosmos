@@ -178,7 +178,9 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	var chest_sum = 0.0
 	for a in days:
 		chest_sum += float(a.week.get("chest", 0.0))
-	check(chest_sum / float(days.size()) >= 10.0, "the planned days give the chest its weekly sets (%s a week)" % Dosage._n(chest_sum / float(days.size())))
+	# (2026-12-15: a day copied from the player's own days, PrepGuess, is not topped up by the focus; only then)
+	var copied = days.any(func(a): return bool(a.plan.get("guessed", false)))
+	check(copied or chest_sum / float(days.size()) >= 10.0, "the planned days give the chest its weekly sets (%s a week%s)" % [Dosage._n(chest_sum / float(days.size())), ", copied days" if copied else ""])
 	check(_all("ahead_dose", sh).size() >= 3 and st.contains("Chest +") and st.contains("Back +"), "each lift day says what it adds to each of its muscles")
 	var tag_words = ""
 	for tag_row in _all("ahead_dose", sh):

@@ -198,12 +198,28 @@ static func from_plan(plan_lifts: Array, step_kg: float, keep_optional: bool = f
 			continue
 		var opts = l.get("options", [])
 		var o = opts[0] if not opts.is_empty() else {"name": str(l.get("name", "")), "last": l.get("last", {}).get("sets", []), "new": false}
+		# (a lift from the player's own last days, PrepGuess: the way it was done there, as the plan has it)
+		if bool(l.get("fromDays", false)):
+			o = {"name": str(l.name), "last": l.get("last", {}).get("sets", []), "new": bool(l.get("new", false))}
+			if l.get("guess") is Dictionary:
+				o["guess"] = l.guess
 		if l.has("aimSets"):
 			out.append({"name": str(l.name), "sets": (l.aimSets as Array).duplicate(true), "ss": int(l.get("ss", 0))})
 			continue
 		# (a first time at the day's gym: the guess from the other gym, Stations.guess)
 		var gs = o.get("guess")
-		out.append({"name": str(o.name), "sets": _clean_sets(gs.sets) if gs is Dictionary else aim_of(o.get("last", []), step_kg), "ss": 0})
+		var sets = _clean_sets(gs.sets) if gs is Dictionary else aim_of(o.get("last", []), step_kg)
+		# (2026-12-15) A lift from the player's own last day of the kind starts as it was done there, every set (the
+		# warm-up too: "135, 185, 225 for 5"), not as an aim ("2x6 @ 55" after a day of 10s): the user retyped every prep.
+		# The step up is the Log tab's AIM line, with its Fill key.
+		if bool(l.get("fromDays", false)) and not (gs is Dictionary) and not (o.get("last", []) as Array).is_empty():
+			sets = LiftTrend.real_sets(o.last).map(func(x): return _clean_sets([x])[0])
+			if sets.is_empty():
+				sets = _clean_sets(o.last)
+		out.append({"name": str(o.name), "sets": sets, "ss": 0})
+		# (another way to try, PrepGuess: shown in the prep sheet, never stored)
+		if l.get("idea") is Dictionary:
+			out[out.size() - 1]["idea"] = (l.idea as Dictionary).duplicate()
 		if l.get("optional") is Dictionary:
 			out[out.size() - 1]["optional"] = (l.optional as Dictionary).duplicate()
 	return out

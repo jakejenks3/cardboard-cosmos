@@ -828,7 +828,7 @@ func _refresh_filed(i: int) -> void:
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(Kit.soft_name(str(r.move), 12, null, true, 200.0))
 	if str(r.variation) != "":
-		row.add_child(SessionView.variation_tag(str(r.variation), 10, true))
+		row.add_child(SessionView.variation_tag(str(r.variation), 10, true, str(r.move)))
 	if bool(r.pt):
 		row.add_child(Kit.vcenter(SessionView.pt_tag()))
 	line.add_child(row)
@@ -1138,11 +1138,23 @@ func _fill_chips() -> void:
 				by_key[s.key] = s
 				if s.get("last") != null or int(s.get("count", 0)) > 0:
 					mine.append(str(s.name))
-		for nm in LiftLibrary.search(query, mine, limit + in_form.size()):
+		# (2026-12-15) The player's own lifts as they are; anything else once per MOVEMENT, whose key opens the three
+		# dials (variation, equipment, brand): "Seated Row", then machine or cable, then whose. It was a key for every
+		# variation of the library, "30 combinations for every exercise".
+		var moves_seen = {}
+		for nm in LiftLibrary.search(query, mine, limit * 3 + in_form.size()):
 			var k = Xp.normalize_exercise(nm)
 			if in_form.has(k) or shown.size() >= limit:
 				continue
-			shown.append(by_key.get(k, {"key": k, "name": nm, "count": 0}))
+			if by_key.has(k) and (by_key[k].get("last") != null or int(by_key[k].get("count", 0)) > 0):
+				shown.append(by_key[k])
+				continue
+			var mv = str(LiftSpec.of(nm).move)
+			var mk = Xp.normalize_exercise(mv)
+			if moves_seen.has(mk):
+				continue
+			moves_seen[mk] = true
+			shown.append({"key": "move:" + mk, "name": mv, "count": 0, "move": true})
 	else:
 		for s in _suggestions:
 			if in_form.has(s.key):
@@ -1153,7 +1165,7 @@ func _fill_chips() -> void:
 			shown.append(s)
 	_shown_names = shown.map(func(x): return str(x.name))
 	for s in shown:
-		_chips.add_child(_ex_chip(s))
+		_chips.add_child(_move_chip(str(s.name)) if bool(s.get("move", false)) else _ex_chip(s))
 	if q == "" and (more_left or show_all_chips):
 		var more = LogWidgets.mini_chip("Less" if show_all_chips else "More…", false, _toggle_more_chips)
 		more.tooltip_text = "Show fewer exercises" if show_all_chips else "Show more exercises"
@@ -1173,6 +1185,57 @@ func _fill_chips() -> void:
 	if is_instance_valid(_add_btn):
 		_add_btn.disabled = q == ""
 	_fill_area()
+
+
+## A movement's key in the search (2026-12-15): its name and a dial mark; a tap opens the three dials on the way the
+## player did it last (at the day's gym when they did it there), else the library's usual, and adds what is picked.
+func _move_chip(mv: String) -> Button:
+	var h = Kit.hbox(5)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	var nm = Kit.clip_fit(mv, 12, Pal.TEXT, true, CHIP_MOVE_W)
+	nm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(nm)
+	var pick = Kit.label("▾ pick", 11, Pal.LIFT, true)
+	pick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(pick)
+	var b = LogWidgets.key(mv, Pal.PANEL2, h, open_move.bind(mv), 9, 4, 1, Pal.LINE)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.tooltip_text = "%s: pick the variation, equipment and brand" % mv
+	b.set_meta("move_chip", mv)
+	return b
+
+
+## The dials for a movement, to add it.
+func open_move(mv: String) -> void:
+	LiftDial.open(start_name(mv, App.day_gym(_day())), func(n):
+		add_exercise(n, true, true), {"gym": App.day_gym(_day()), "word": "Add to workout"})
+
+
+## Where the dials start for a movement: the player's latest way of it (at `gym` when they did it there, else made fit
+## for the gym), else the library's usual.
+static func start_name(mv: String, gym) -> String:
+	var mk = Xp.normalize_exercise(mv)
+	var ss = App.sessions().duplicate()
+	ss.sort_custom(func(a, b): return str(a.date) > str(b.date))
+	var latest = ""
+	for s in ss:
+		if str(s.get("discipline", "")) != "lift":
+			continue
+		for ex in s.get("exercises", []):
+			var n = str(ex.get("name", ""))
+			if Xp.normalize_exercise(str(LiftSpec.of(n).move)) != mk:
+				continue
+			if latest == "":
+				latest = n
+			if gym == null or Gyms.here(n, gym) == n:
+				return n
+	if latest != "":
+		var h = Gyms.here(latest, gym) if gym != null else latest
+		return h if h != "" else latest
+	var e = LiftNames.movement(mv)
+	if e != null and str(e.get("usual", "")) != "":
+		return LiftNames.join(str(e.name), str(e.usual))
+	return mv
 
 
 ## One tappable exercise key: "Bench Press  Barbell  85×5" (the movement, its
@@ -1226,10 +1289,11 @@ func _changed(rebuild_all: bool) -> void:
 		f.on_draft_changed(rebuild_all)
 
 
-func add_exercise(ex_name: String, from_search: bool = false) -> void:
-	# (at the day's gym, a cable or machine lift is that gym's: Gyms.here)
+func add_exercise(ex_name: String, from_search: bool = false, exact: bool = false) -> void:
+	# (at the day's gym, a cable or machine lift is that gym's: Gyms.here; not one picked on the dials, which is the
+	# player's own pick: a gym of Hammer Strength machines may still have an LF one)
 	var gym = App.day_gym(_day())
-	if gym != null:
+	if gym != null and not exact:
 		var here = Gyms.here(ex_name.strip_edges(), gym)
 		if here != "":
 			ex_name = here
@@ -1372,6 +1436,9 @@ func move_exercise(i: int, d: int) -> void:
 
 func remove_exercise(i: int) -> void:
 	Sfx.unpop()
+	# (a lift the game put in, taken out untouched: it counts against suggesting it, PrepGuess)
+	if i >= 0 and i < exercises.size() and bool(exercises[i].get("planned", false)) and editing_id == null and Prep.of(App.settings(), _day()) == null:
+		App.note_prep_drop(str(exercises[i].name), _day())
 	exercises.remove_at(i)
 	_changed(true)
 
@@ -2131,7 +2198,7 @@ func _rounds_card(first: int, last: int) -> Card:
 		mv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		sq.add_child(mv)
 		if str(sp.variation) != "":
-			sq.add_child(SessionView.variation_tag(str(sp.variation), 10, true))
+			sq.add_child(SessionView.variation_tag(str(sp.variation), 10, true, str(sp.move)))
 		top.add_child(sq)
 		var eff = str(e.get("effort", ""))
 		if eff != "":
@@ -2363,8 +2430,16 @@ func _guessed(ex_name: String) -> Dictionary:
 	return one
 
 
+## The AT line of gym keys under a cable or machine lift (2026-11-30). Off since 2026-12-15: a tap on the card's title
+## opens the three dials (LiftDial), the brand among them.
+const STATION_LINE = false
+
+
 ## Is the AT line shown: a cable or machine lift, or one whose name says a gym (by the name it will be saved under).
 func _station_shown(e: Dictionary) -> bool:
+	# (2026-12-15: the dial on the card's title picks the brand: "a few rows of ugly boxes")
+	if not STATION_LINE:
+		return false
 	var nm = str(e.get("name", "")).strip_edges()
 	if nm == "" or bool(e.get("timed", false)) or bool(e.get("band", false)):
 		return false
@@ -2654,7 +2729,7 @@ func _name_title(i: int) -> Button:
 	for k in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		b.add_theme_stylebox_override(k, none)
 	# (the tooltip names the lift and never changes: a rebuild finds the same key again)
-	b.tooltip_text = "Rename %s" % nm
+	b.tooltip_text = "Change how %s is done" % nm
 	b.set_meta("name_title", nm)
 	var h = Kit.hbox(6)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2665,7 +2740,7 @@ func _name_title(i: int) -> Button:
 	mv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(mv)
 	if str(sp.variation) != "":
-		var vt = SessionView.variation_tag(str(sp.variation), 11, false)
+		var vt = SessionView.variation_tag(str(sp.variation), 11, false, str(sp.move))
 		var vl = vt.get_child(0) as Label
 		var vw = Kit.font_bold().get_string_size(str(sp.variation), HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 		if vw > 118.0:
@@ -2676,7 +2751,7 @@ func _name_title(i: int) -> Button:
 	var plate = _plate(i, h)
 	b.add_child(plate)
 	_fit_plate(b, plate)
-	b.pressed.connect(_rename.bind(i))
+	b.pressed.connect(open_dial.bind(i))
 	return b
 
 
@@ -2726,7 +2801,34 @@ func _paint_edge(i: int) -> void:
 		(_signs[i] as PanelContainer).add_theme_stylebox_override("panel", Kit.sign_box(_edge_color(i)))
 
 
-## The title tapped: the name box comes back for typing (a phone opens its keyboard on the next tap).
+## The title tapped (2026-12-15): the three dials, variation, equipment and brand (LiftDial); "Type another name" there
+## brings the name box back.
+func open_dial(i: int) -> void:
+	if i < 0 or i >= exercises.size():
+		return
+	var sn = _save_name(exercises[i])
+	if sn == "":
+		_rename(i)
+		return
+	LiftDial.open(sn, set_name_of.bind(i), {"gym": App.day_gym(_day()), "word": "Use this", "rename": _rename.bind(i)})
+
+
+## Exercise `i` as `to`, picked on the dials: its last sets that way come in when nothing is ticked yet (else the sets
+## stay and only the name changes).
+func set_name_of(to: String, i: int) -> void:
+	if i < 0 or i >= exercises.size() or to.strip_edges() == "":
+		return
+	var sn = _save_name(exercises[i])
+	if Xp.normalize_exercise(to) == Xp.normalize_exercise(sn):
+		return
+	var filled = _to_name(i, to)
+	Sfx.pop()
+	var how = "last time filled in" if filled else ("new to you" if _last.get(Xp.normalize_exercise(to)) == null else "sets kept")
+	App.toast("%s · %s" % [Missions.short_name(str(LiftNames.split(to).move)), how], "good", "repeat")
+	_changed(true)
+
+
+## The name box comes back for typing (a phone opens its keyboard on the next tap).
 func _rename(i: int) -> void:
 	if i >= exercises.size():
 		return
@@ -2826,7 +2928,8 @@ static func _set_bg(done: bool, goal: bool = false) -> PanelContainer:
 
 func _try_options(i: int) -> Array:
 	var f = _form()
-	if editing_id != null or f == null or str(f.date) != App.today or i >= exercises.size():
+	# (Slim, 2026-12-15: no TRY keys)
+	if not Slim.GOALS or editing_id != null or f == null or str(f.date) != App.today or i >= exercises.size():
 		return []
 	var nm = str(exercises[i].name).strip_edges()
 	if nm == "" or not _have.has(Xp.normalize_exercise(nm)):
@@ -3028,7 +3131,7 @@ static func _goal_in(e) -> Dictionary:
 ## Is the goal shown: one there is, on a new workout of today (the day's mission; a workout moved to another
 ## day keeps it in its draft, unseen, until it is back on today).
 func _goal_shown(i: int) -> bool:
-	if _goal_of(i).is_empty() or editing_id != null:
+	if not Slim.GOALS or _goal_of(i).is_empty() or editing_id != null:
 		return false
 	var f = _form()
 	return f == null or str(f.date) == App.today
@@ -3375,7 +3478,7 @@ func _closed_bar(i: int) -> Button:
 	mv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(mv)
 	if str(sp.variation) != "":
-		top.add_child(SessionView.variation_tag(str(sp.variation), 10, true))
+		top.add_child(SessionView.variation_tag(str(sp.variation), 10, true, str(sp.move)))
 	var glabel = str(_labels[i]) if i < _labels.size() else ""
 	if glabel != "":
 		var gt = Kit.tag(glabel, Pal.SECOND, true, 11)

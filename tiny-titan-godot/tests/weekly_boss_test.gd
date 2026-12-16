@@ -217,7 +217,7 @@ func _init() -> void:
 	if bool(rec.defeated) or open_rec.is_empty():
 		ok(not txt.contains("Weekly boss"), "no boss line once it is down", txt)
 	else:
-		ok(txt.contains("Weekly boss, %s" % str(rec.name)) and txt.contains(str(open_rec[0].name)), "the morning text names the boss and a part to break", txt)
+		ok((txt.contains("Weekly boss, %s" % str(rec.name)) and txt.contains(str(open_rec[0].name))) == Slim.GOALS, "the morning text names the boss only while it is on the screens (Slim)", txt)
 	ok(not Missions.morning_text(plan, [], "lb", "mi").contains("Weekly boss"), "no boss given: no boss line")
 
 	print("WEEKLY BOSS: %d/%d passed" % [passed, total])

@@ -1160,13 +1160,21 @@ static func day_plan(sessions: Array, today: String, marks: Dictionary = {}, set
 	var lifts = []
 	var strength = 0
 	var likely = likely_lifts(before, today, marks, kind)
+	# (2026-12-15) The player's own last days of this kind, when there are some (PrepGuess): no extra lifts of the
+	# focus, none marked optional, nothing from weekday habits. settings.guess "recent" (the default in App).
+	var guessed = false
+	if str(settings.get("guess", "")) == "recent":
+		var g = PrepGuess.likely(before, today, marks, kind, cycle, settings, Gyms.of_day(settings, today))
+		if not g.is_empty():
+			likely = g
+			guessed = true
 	# Every day is a lift day (see "Rest days" at the top). With a split, a day
 	# whose lifts are all still resting by their usual gap (lifts done once a
 	# week, and the split came round sooner) plans them all the same. A
 	# stretch, a lift that goes with any day and PT are not the day's work: a
 	# day with only those would not move the split on.
 	var day_work = func(l): return not bool(l.pt) and str(l.kind) != "" and not Dosage.is_mobility({"name": str(l.name), "sets": l.last.sets}, marks)
-	if kind != "" and not likely.any(day_work):
+	if kind != "" and not guessed and not likely.any(day_work):
 		likely = likely_lifts(before, today, marks, kind, true)
 	for l in likely:
 		# (physical therapy: its own row and goal, plan.pt; not one of the lifts)
@@ -1212,7 +1220,7 @@ static func day_plan(sessions: Array, today: String, marks: Dictionary = {}, set
 	var avoid = lifts.map(func(l): return Xp.normalize_exercise(move_of(str(l.name))))
 	var extra = []
 	if Dose.plan_id(settings) != "":
-		if not off and not prepped:
+		if not off and not prepped and not guessed:
 			# (the marks first, on the usual lifts, and again below with the extras in front: an optional lift is
 			# not counted on when the extras are worked out)
 			Dose.mark_optional(lifts, before, today, marks, settings, kind)
@@ -1226,7 +1234,7 @@ static func day_plan(sessions: Array, today: String, marks: Dictionary = {}, set
 		for l in lifts:
 			l["mode"] = "" if bool(l.pt) else Dose.mode_of(settings, str(l.name))
 		# A lift whose muscle has had its week's sets already is optional today (Dose.mark_optional).
-		if not off and not prepped:
+		if not off and not prepped and not guessed:
 			Dose.mark_optional(extra + lifts, before, today, marks, settings, kind)
 	var new = null
 	if group != "" and not off:
@@ -1357,7 +1365,7 @@ static func day_plan(sessions: Array, today: String, marks: Dictionary = {}, set
 		"cycle": cycle, "kind": kind, "after": dk.after, "afterDate": dk.afterDate, "picked": dk.picked, "moves": avoid, "marks": marks,
 		"focus": focus, "off": off, "call": call, "set_aside": set_aside,
 		"rest": {"due": off, "call": call},
-		"run": run_goal, "runToday": run_today, "prepped": prepped, "gym": gym,
+		"run": run_goal, "runToday": run_today, "prepped": prepped, "guessed": guessed, "gym": gym,
 		"doseToday": Dose.day_dose(extra + lifts, before, today, marks, settings, kind, group) if (focus != "" and not off) else []}
 
 
@@ -2290,6 +2298,10 @@ static func morning_text(plan: Dictionary, daily_missions: Array, wu: String, du
 		lines.append("Try: %s" % new_words(plan.new))
 	# The day's challenges, by their names (2026-11-30, the daily deck: "paging you to do new, fun, different
 	# challenges each day"): "Bench Press: Summit (climb 3 sets up to 135 lb × 6) or Encore (...)".
+	# (Slim, 2026-12-15: no challenges, deck or boss in the message while they are off the screens)
+	if not Slim.GOALS:
+		daily_missions = []
+		boss = null
 	for m in daily_missions:
 		if bool(m.get("challenge", false)) and not (m.get("options", []) as Array).is_empty():
 			lines.append("Challenge, %s: %s" % [short_name(str(m.lift)), " or ".join(PackedStringArray(m.options.map(func(o): return "%s (%s)" % [str(o.get("name", o.get("title", ""))), str(o.words)])))])

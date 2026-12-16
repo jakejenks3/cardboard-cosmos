@@ -332,7 +332,7 @@ static func _pick_row(lift: String, st, detail: String, on_tap: Callable) -> Car
 	var sp = LiftNames.split(lift) if detail == "" else {"move": lift, "variation": ""}
 	top.add_child(Kit.soft_name(str(sp.move), 14, null, true, 230.0))
 	if str(sp.variation) != "":
-		top.add_child(SessionView.variation_tag(str(sp.variation), 11, true))
+		top.add_child(SessionView.variation_tag(str(sp.variation), 11, true, str(sp.move)))
 	c.add(top)
 	var bits = []
 	if detail != "":

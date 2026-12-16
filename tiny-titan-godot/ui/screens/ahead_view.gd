@@ -50,8 +50,8 @@ static func card():
 	## tomorrow (PrepView): the lifts the way you'll do them, with what you'll have. Side by side when they fit,
 	## else one under the other.
 	var keys = Kit.flow(6)
-	# Today, on a lift day (not one called rest).
-	if not bool(App.plan().get("off", false)):
+	# Today, on a lift day (not one called rest). (Slim, 2026-12-15: TODAY'S WORKOUT above has today's Prep key.)
+	if Slim.TODAY_CARD and not bool(App.plan().get("off", false)):
 		var t_prepped = Prep.of(App.settings(), App.today) != null
 		var tk = Kit.button("Edit today's prep" if t_prepped else "Prep today", "secondary", PrepView.open.bind(App.today), "md", "check" if t_prepped else "edit")
 		tk.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -200,7 +200,7 @@ func _init() -> void:
 	var swapped = sw.filter(func(m): return bool(m.get("rerolled", false)))
 	ok(swapped.size() == 1 and bool(swapped[0].get("deck", false)) and not dm.any(func(m): return str(m.id) == str(swapped[0].id)), "the free swap brings a card the day did not draw", swapped.map(func(m): return m.id))
 	var mt = Missions.morning_text(plan, dm, "kg")
-	ok(mt.contains("Today's challenges: "), "the morning message names the deck", mt)
+	ok(mt.contains("Today's challenges: ") == Slim.GOALS, "the morning message names the deck only while challenges are on the screens (Slim)", mt)
 
 	# --- a day before the deck began (2026-12-03: the update came mid-day; that day keeps what it had) ----------------
 	DayDeck.from_day = Dates.add_days(TODAY, 1)

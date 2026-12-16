@@ -139,11 +139,14 @@ static func at_gym(session: Dictionary, gym: Dictionary, settings: Dictionary) -
 	var days = settings.get(Gyms.DAY_KEY, {})
 	if days is Dictionary and days.has(str(session.get("date", ""))):
 		return str(days[str(session.date)]) == str(gym.id)
-	var st = str(gym.get("station", ""))
-	if st == "":
+	# (any of its brands, 2026-12-15: a gym may have several)
+	var have = Gyms.all_brands(gym)
+	if have.is_empty() and str(gym.get("station", "")) != "":
+		have = [str(gym.station)]
+	if have.is_empty():
 		return false
 	for ex in session.get("exercises", []):
-		if Stations.of_name(str(ex.get("name", ""))) == st:
+		if have.has(Stations.of_name(str(ex.get("name", "")))):
 			return true
 	return false
 

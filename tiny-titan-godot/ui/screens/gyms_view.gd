@@ -8,6 +8,8 @@ static var _edit_id: String = ""
 static var _name: String = ""
 static var _station: String = ""
 static var _gear: Array = ["cable", "machine"]
+## (2026-12-15) Brands by kind, several a gym: a gym's machines can be Hammer Strength and its cables LF.
+static var _brands: Dictionary = {"cable": [], "machine": []}
 static var _sheet = null
 static var _after: Callable = Callable()
 
@@ -68,6 +70,7 @@ static func open(after: Callable = Callable()) -> void:
 	_name = ""
 	_station = ""
 	_gear = ["cable", "machine"]
+	_brands = {"cable": [], "machine": []}
 	var s = Kit.sheet("Your gyms")
 	s.set_meta("gyms_sheet", true)
 	_sheet = s
@@ -97,24 +100,21 @@ static func _fill() -> void:
 	nb.set_meta("gym_name_box", true)
 	nb.text_changed.connect(func(t): _name = str(t))
 	s.box.add_child(nb)
-	s.box.add_child(Kit.label("ITS CABLES AND MACHINES", 11, Pal.MUTED, true))
-	var brands = Kit.flow(6)
-	for c in Stations.COMMON:
-		var st = str(c[0])
-		var k = LogWidgets.mini_chip(st, st == _station, _set_station.bind(st), Pal.LIFT, 8)
-		k.tooltip_text = str(c[1])
-		k.set_meta("gym_brand", st)
-		brands.add_child(k)
-	s.box.add_child(brands)
-	var gear = Kit.hbox(6)
+	# Its cables' brands and its machines' brands, as many of each as it has (2026-12-15, "some gyms have multiple
+	# types"). None picked in a row: it has none of those.
 	for kind in ["cable", "machine"]:
-		var on = _gear.has(kind)
-		var k2 = LogWidgets.mini_chip("Cables" if kind == "cable" else "Machines", on, _toggle_gear.bind(kind), Pal.LIFT, 9)
-		k2.tooltip_text = "It has %s" % ("cables" if kind == "cable" else "machines")
-		k2.set_meta("gym_gear", kind)
-		gear.add_child(k2)
-	gear.add_child(Kit.vcenter(Kit.clip("+ dumbbells and barbells", 11, Pal.MUTED)))
-	s.box.add_child(gear)
+		s.box.add_child(Kit.label("ITS CABLES (BRANDS)" if kind == "cable" else "ITS MACHINES (BRANDS)", 11, Pal.MUTED, true))
+		var brands = Kit.flow(6)
+		for c in Stations.COMMON:
+			var st = str(c[0])
+			var on = Array(_brands.get(kind, [])).has(st)
+			var k = LogWidgets.mini_chip(st, on, _toggle_brand.bind(kind, st), Pal.LIFT, 8)
+			k.tooltip_text = "%s: %s" % ["Cables" if kind == "cable" else "Machines", str(c[1])]
+			k.set_meta("gym_brand", st)
+			k.set_meta("gym_brand_kind", kind)
+			brands.add_child(k)
+		s.box.add_child(brands)
+	s.box.add_child(Kit.clip("Dumbbells, barbells and the rest are at every gym", 11, Pal.MUTED))
 	var keys = Kit.hbox(8)
 	var save = Kit.button("Save gym" if _edit_id != "" else "Add gym", "primary", _save, "sm", "check")
 	save.set_meta("gym_save", true)
@@ -136,6 +136,18 @@ static func _edit(id: String) -> void:
 	_name = str(g.name) if g != null else ""
 	_station = str(g.station) if g != null else ""
 	_gear = Array(g.gear).duplicate() if g != null else ["cable", "machine"]
+	_brands = {"cable": Gyms.brands_of(g, "cable"), "machine": Gyms.brands_of(g, "machine")} if g != null else {"cable": [], "machine": []}
+	_fill()
+
+
+static func _toggle_brand(kind: String, st: String) -> void:
+	Sfx.tick()
+	var l = Array(_brands.get(kind, [])).duplicate()
+	if l.has(st):
+		l.erase(st)
+	else:
+		l.append(st)
+	_brands[kind] = l
 	_fill()
 
 
@@ -160,18 +172,29 @@ static func _save() -> void:
 		App.toast("Give the gym a name", "warn")
 		Sfx.error()
 		return
-	if _station == "" and not _gear.is_empty():
-		App.toast("Pick the brand its cables and machines are (or Gym)", "warn")
-		Sfx.error()
-		return
 	var id = _edit_id if _edit_id != "" else Gyms.new_id(App.settings(), nm)
-	App.save_gym({"id": id, "name": nm, "station": _station, "gear": _gear.duplicate()})
+	# (what the gym already holds, its kit and its heaviest dumbbells, stays)
+	var old = Gyms.by_id(App.settings(), id)
+	var g = old.duplicate(true) if old != null else {"id": id}
+	g["name"] = nm
+	g["gear"] = []
+	g["station"] = ""
+	g.erase("brands")
+	g = Gyms.with_brands(g, "cable", Array(_brands.get("cable", [])))
+	g = Gyms.with_brands(g, "machine", Array(_brands.get("machine", [])))
+	var gear = []
+	for kind in ["cable", "machine"]:
+		if not Array(_brands.get(kind, [])).is_empty():
+			gear.append(kind)
+	g["gear"] = gear
+	App.save_gym(g)
 	Sfx.pop()
 	App.toast("%s saved" % nm, "good", "check")
 	_edit_id = ""
 	_name = ""
 	_station = ""
 	_gear = ["cable", "machine"]
+	_brands = {"cable": [], "machine": []}
 	_fill()
 	if _after.is_valid():
 		_after.call()

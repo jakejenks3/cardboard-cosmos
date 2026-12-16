@@ -92,7 +92,10 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	check(sh != null and str(sh.get_meta("prep_sheet", "")) == tomorrow, "it opens tomorrow's prep")
 	var cards = _all("prep_lift", sh)
 	# (some weekdays the demo's plan for tomorrow has one lift only: a lift of the same muscles is added then)
-	if cards.size() == 1:
+	# (2026-12-15: the demo log has no leg day of its own, so a leg day tomorrow can have nothing to copy: two are added)
+	for k in range(2):
+		if cards.size() >= 2:
+			break
 		var sug0 = _one("prep_suggest", null, sh)
 		if sug0 != null:
 			await _press(sug0)
@@ -114,7 +117,7 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 			rec = r
 			rec_i = i
 			break
-	check(rec != null, "a lift shows its records to beat")
+	check((rec != null) == Slim.GOALS, "a lift shows its records to beat only while goals are on the screens (Slim)")
 	if rec != null:
 		await _press(rec)
 		var s0 = PrepView._lifts[rec_i].sets[-1]
@@ -122,21 +125,27 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	sh = _sheet()
 	cards = _all("prep_lift", sh)
 
-	# Another way for the first lift.
+	# Another way for the first lift: its dial key (2026-12-15: the three wheels, LiftDial; the WAY chips are gone).
 	var first_name = str(cards[0].get_meta("prep_lift"))
-	var other = null
-	for w in _all("prep_way", cards[0]):
-		if str(w.get_meta("prep_way")) != first_name:
-			other = w
-			break
-	check(other != null, "the first lift offers other ways (%s)" % first_name)
-	if other != null:
-		var way = str(other.get_meta("prep_way"))
-		await _press(other)
-		sh = _sheet()
-		cards = _all("prep_lift", sh)
-		check(str(cards[0].get_meta("prep_lift")) == way and PrepView._lifts[0].name == way, "a tap makes it that way: %s" % way)
-		first_name = way
+	var dk = _one("prep_dial", null, cards[0])
+	check(dk != null, "the first lift has its dial key (%s)" % first_name)
+	if dk != null:
+		await _press(dk)
+		var dsh = _sheet()
+		var eq = null
+		for n in ShotHelper.walk(dsh):
+			if n is Roller and str(n.id) == "equip":
+				eq = n
+		check(eq != null, "it opens the wheels")
+		if eq != null:
+			eq._step_to(eq.index + 1 if eq.index + 1 < eq.items.size() - 1 else eq.index - 1)
+			await ShotHelper.wait(tree, 0.4)
+			var way = LiftDial.current()
+			await _press(_one("dial_use", null, dsh))
+			sh = _sheet()
+			cards = _all("prep_lift", sh)
+			check(way != first_name and str(cards[0].get_meta("prep_lift")) == way and PrepView._lifts[0].name == way, "a turn of the equipment wheel makes it that way: %s" % way)
+			first_name = way
 
 	# A lift of the same muscles.
 	sh = _sheet()

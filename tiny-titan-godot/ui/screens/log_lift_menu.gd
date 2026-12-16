@@ -163,7 +163,7 @@ static func open(ed, i: int) -> void:
 			var line = Kit.squeeze(6)
 			line.add_child(Kit.soft_name(str(wsp.move), 14, null, true, 220.0))
 			if str(wsp.variation) != "":
-				line.add_child(SessionView.variation_tag(str(wsp.variation), 11, true))
+				line.add_child(SessionView.variation_tag(str(wsp.variation), 11, true, str(wsp.move)))
 			row.add(line)
 			var sub = "New to you" if bool(w.new) else "Last " + LiftHistory.describe_sets(w.last, func(kg): return Fmt.fmt_weight(float(kg), ed.wu))
 			row.add(Kit.clip(sub, 11, Pal.SECOND if bool(w.new) else Pal.MUTED))

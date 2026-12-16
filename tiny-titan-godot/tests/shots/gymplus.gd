@@ -220,6 +220,10 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	if lf != null:
 		await _tap(lf)
 		await ShotHelper.wait(tree, 0.6)
+	elif form != null:
+		# (2026-12-15: no AT line; the wheels' pick goes the same way, LogLiftEditor.set_name_of)
+		form.lift.set_name_of("Chest Fly - LF cable", 0)
+		await ShotHelper.wait(tree, 0.6)
 	var gl = _find("guess_line")
 	check(form != null and str(form.lift.exercises[0].name) == "Chest Fly - LF cable" and str(form.lift.exercises[0].sets[0].weight) == "30" and gl != null, "switched to South Gym's cable: 30 lb, and a line says it is a guess")
 	if gl != null:

@@ -1278,7 +1278,7 @@ func _beat_card(ev: Dictionary) -> Control:
 		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nm.add_child(Kit.soft_name(str(sp.move), 13, null, true, 170.0))
 		if str(sp.variation) != "":
-			nm.add_child(SessionView.variation_tag(str(sp.variation), 10, true))
+			nm.add_child(SessionView.variation_tag(str(sp.variation), 10, true, str(sp.move)))
 		top.add_child(nm)
 		var pill = Kit.tag(("BEST EVER · " if bool(r.record) and up and not bool(r.rung_up) else "") + str(r.words).to_upper() if up else str(r.words), col, up, 10)
 		top.add_child(Kit.vcenter(pill))

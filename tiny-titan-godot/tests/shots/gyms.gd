@@ -172,7 +172,10 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	check(sk2 != null and bool(sk2.get_meta("gym_on")) and sk2.get_global_rect().position.distance_to(at) < 1.5, "the key is lit and stayed under the finger")
 	check(_find("gym_words", null, "south") != null and str(_find("gym_words", null, "south").text).contains("South Gym"), "a line says what South Gym has")
 	var at_line = _find("station_line")
-	check(at_line != null and _find("station_key", at_line, "LF") != null and str(_find("station_key", at_line, "LF").text) == "South Gym", "the fly's AT keys are named by gym")
+	if LogLiftEditor.STATION_LINE:
+		check(at_line != null and _find("station_key", at_line, "LF") != null and str(_find("station_key", at_line, "LF").text) == "South Gym", "the fly's AT keys are named by gym")
+	else:
+		check(at_line == null, "no AT line (2026-12-15: the exercise's title opens the wheels, LiftDial)")
 	await ShotHelper.wait(tree, 2.5)
 	await ShotHelper.snap(tree, "gyms_2_south")
 	form.lift.add_exercise("Lat Pulldown - Nautilus machine")

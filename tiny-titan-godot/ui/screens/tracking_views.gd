@@ -50,7 +50,7 @@ static func goal_row(g: Dictionary) -> Card:
 	var sp = LiftNames.split(str(g.lift))
 	nm.add_child(Kit.soft_name(str(sp.move), 14, null, true, 200.0))
 	if str(sp.variation) != "":
-		nm.add_child(SessionView.variation_tag(str(sp.variation), 10, true))
+		nm.add_child(SessionView.variation_tag(str(sp.variation), 10, true, str(sp.move)))
 	top.add_child(nm)
 	top.add_child(Kit.vcenter(Kit.label("%s × %d" % [_w(float(g.kg)), int(g.reps)], 13, Pal.ACCENT, true)))
 	c.add(top)
@@ -311,7 +311,7 @@ static func _report_row(r: Dictionary, state: String, col: Color) -> Card:
 	var sp = LiftNames.split(str(r.name))
 	h.add_child(Kit.soft_name(str(sp.move), 13, null, true, 180.0))
 	if str(sp.variation) != "":
-		h.add_child(SessionView.variation_tag(str(sp.variation), 10, true))
+		h.add_child(SessionView.variation_tag(str(sp.variation), 10, true, str(sp.move)))
 	var gap = Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(gap)

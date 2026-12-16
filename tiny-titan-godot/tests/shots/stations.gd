@@ -111,6 +111,11 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	main = p_main
 	tree = p_tree
 	await ShotHelper.wait(tree, 1.0)
+	# (2026-12-15: the AT line is off, LogLiftEditor.STATION_LINE; a gym's brand is picked on the wheels, which the slim
+	# walkthrough drives)
+	if not LogLiftEditor.STATION_LINE:
+		print("STATIONS: the AT line is off (LiftDial picks the brand); see tests/shots/slim.gd")
+		return
 	var clean = App.saved.duplicate(true)
 	var this_wd = Dates.weekday_index(App.today)
 	clean.sessions = clean.sessions.filter(func(s): return Dates.weekday_index(str(s.date)) != this_wd)

@@ -808,7 +808,8 @@ static func open_detail(e: Dictionary, rows: Array, opts: Dictionary = {}) -> vo
 	var fill_goal = func(me):
 		Kit.clear(goal_holder)
 		goal_holder.add_child(TrackingViews.goal_block(lift, func(): me.call(me)))
-	fill_goal.call(fill_goal)
+	if Slim.GOALS:
+		fill_goal.call(fill_goal)
 
 	if not e.own:
 		box.add_child(Kit.section_title("How to do it"))

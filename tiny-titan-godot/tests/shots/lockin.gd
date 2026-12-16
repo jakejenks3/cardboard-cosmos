@@ -125,7 +125,7 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	var n_sets = ed.exercises[0].sets.size()
 	var gi = n_sets - 1
 	var goal_on = not goal.is_empty() and bool(ed.exercises[0].sets[gi].get("goal", false))
-	check(goal.is_empty() or (goal_on and _one("goal_set", "0:%d" % gi) != null), "the bench comes with its goal, its last set set up for it (%s)" % str(goal.get("words", "no goal today")))
+	check(not Slim.GOALS or goal.is_empty() or (goal_on and _one("goal_set", "0:%d" % gi) != null), "the bench comes with its goal, its last set set up for it (%s)" % str(goal.get("words", "no goal today")))
 	var prog = _one("lock_progress")
 	check(prog != null and str(prog.get_meta("lock_progress")) == "0 of 3", "the form's head counts the exercises done (%s)" % (str(prog.get_meta("lock_progress")) if prog != null else "none"))
 	check(_one("lock_exercise", 0) != null and _one("lock_exercise", 0).disabled, "each card ends in Lock in, switched off while no set is locked in")
@@ -205,7 +205,7 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	check(bar != null and bar.get_global_rect().has_point(key_at) and absf(bar.get_global_rect().position.y - key_top) < 2.0, "the bar is under the finger where the key was (%.0f -> %.0f)" % [key_top, bar.get_global_rect().position.y if bar != null else -1.0])
 	check(bar != null and _one("bar_sets", null, bar) != null and str(_one("bar_sets", null, bar).get_meta("bar_sets")) != "", "the bar says its sets (%s)" % (str(_one("bar_sets", null, bar).get_meta("bar_sets")) if bar != null and _one("bar_sets", null, bar) != null else ""))
 	if goal_on:
-		check(bar != null and bool(bar.get_meta("bar_mission")), "its goal was met: the bar says MISSION DONE")
+		check(bar != null and bool(bar.get_meta("bar_mission")) == Slim.GOALS, "its goal was met: the bar says MISSION DONE only while goals are on the screens (Slim)")
 	prog = _one("lock_progress")
 	check(prog != null and str(prog.get_meta("lock_progress")) == "1 of 3", "the head says 1 of 3 (%s)" % (str(prog.get_meta("lock_progress")) if prog != null else "none"))
 	await ShotHelper.snap(tree, "lockin_3_folded")

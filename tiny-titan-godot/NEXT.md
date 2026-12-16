@@ -1,4 +1,4 @@
-# Next up (handoff written 2026-11-29, updated 2026-12-04)
+# Next up (handoff written 2026-11-29, updated 2026-12-15)
 
 Read CLAUDE.md first: it holds every feature, rule and change so far. This file is only the to-do list the last
 session left.
@@ -73,6 +73,19 @@ sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish
   (poker hands, exact numbers, rules, new / old lifts, supersets, the boss). See CLAUDE.md "FOCUS ON TRAINING". Ask
   how the boss's numbers feel after a week (too easy / too hard: `WeeklyBoss._need`), and which deck cards are fun or
   annoying in the gym (cut freely).
+
+- [x] 2026-12-06: the push-up scoreboard (Adventure -> Games) and to-dos dragged into order. Still to ask: should a
+  game's push-ups also be saved as a Push-up workout (today they are XP only, never in the log)?
+- [x] 2026-12-15: THE SLIM-DOWN (CLAUDE.md "SLIMMED TO TRAINING"): goals, missions, the deck, the boss, Almost there and
+  the big Today card off the screens (flags in game/slim.gd); the Hero tab is TODAY'S WORKOUT (the prep or the
+  suggestion, Prep, Start), Coming up, BODY, recent. A lift is picked on three swipe wheels (variation, equipment,
+  brand); a gym has brands for its cables and for its machines; variation tags coloured by equipment. The day's
+  suggestion copies the player's last day of that kind (PrepGuess), leaves out a lift taken out twice, and suggests one
+  or two other ways. The user's log cleaned (sync rev 226): their third gym's Freemotion names to LF cable / Hammer Strength
+  machine, seven lifts renamed. Ask: how the suggestion does in the gym for a week (the PC's check on December's days:
+  36 lifts exactly right against 20 before, of about 76 suggested); whether the wheels feel right on the iPhone (never
+  tried there); whether "Lat Pulldown - LF machine" at the third gym was really a machine or the LF cable stack; whether the
+  heavy / light rep switch in the aims (2x6 after 10, 9) is part of why preps got retyped.
 
 ## Ideas the user has seen and not yet picked (for giving the app to other people)
 First run that asks what they do and their focus (today it defaults to the owner's "upper body first"); a warning

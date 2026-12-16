@@ -64,6 +64,8 @@ const VOCAB = [
 	[["concentration"], "Concentration", "pos", ""],
 	[["spider"], "Spider", "pos", ""],
 	[["bayesian"], "Bayesian", "pos", ""],
+	[["iso", "lateral"], "Iso-lateral", "pos", ""],
+	[["isolateral"], "Iso-lateral", "pos", ""],
 	[["hang"], "Hang", "pos", ""],
 	[["power"], "Power", "pos", ""],
 	[["box"], "Box", "pos", ""],

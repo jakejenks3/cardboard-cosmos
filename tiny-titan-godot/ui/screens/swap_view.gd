@@ -159,7 +159,7 @@ static func _row(n: String) -> Control:
 	top.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(Kit.soft_name(str(sp.move), 14, null, true, 180.0))
 	if str(sp.variation) != "":
-		top.add_child(SessionView.variation_tag(str(sp.variation), 10, true))
+		top.add_child(SessionView.variation_tag(str(sp.variation), 10, true, str(sp.move)))
 	v.add_child(top)
 	var st = _hist.get(Xp.normalize_exercise(n))
 	var said = "New to you"

@@ -361,6 +361,47 @@ func _learn_gym_kit(sessions: Array) -> Array:
 	return said
 
 
+## A brand used at the day's gym that the gym did not list goes on its list (2026-12-15, the user: "some gyms have
+## multiple types and it locks me out of using certain ones"): an LF machine logged at a gym of Hammer Strength machines
+## makes it a gym of both. Not saved here (the caller saves).
+func _learn_gym_brands(sessions: Array) -> Array:
+	var said = []
+	var gyms = Gyms.list(saved.settings)
+	var changed = false
+	for s in sessions:
+		if str(s.get("discipline", "")) != "lift":
+			continue
+		var g0 = Gyms.of_day(saved.settings, str(s.get("date", "")))
+		if g0 == null:
+			continue
+		for gi in range(gyms.size()):
+			if str(gyms[gi].id) != str(g0.id):
+				continue
+			for ex in s.get("exercises", []):
+				var sp = LiftSpec.of(str(ex.get("name", "")))
+				var fam = str(sp.family)
+				if str(sp.brand) == "" or not LiftSpec.BRANDED.has(fam):
+					continue
+				var have = Gyms.brands_of(gyms[gi], fam)
+				if have.has(str(sp.brand)):
+					continue
+				gyms[gi] = Gyms.with_brands(gyms[gi], fam, have + [str(sp.brand)])
+				said.append("%s %s" % [Stations.full_name(str(sp.brand)), "cables" if fam == "cable" else "machines"])
+				changed = true
+	if changed:
+		saved.settings[Gyms.KEY] = gyms
+		toast("%s: %s" % [str(Gyms.of_day(saved.settings, str(sessions[0].get("date", ""))).name) if Gyms.of_day(saved.settings, str(sessions[0].get("date", ""))) != null else "Gym", ", ".join(PackedStringArray(said))], "good", "plus")
+	return said
+
+
+## A lift the game suggested for a day, taken out by the player (the prep sheet before Save, or a planned card taken
+## out in the Log tab): remembered in settings.prepDrops; taken out often, it is no longer suggested (PrepGuess).
+func note_prep_drop(lift_name: String, date: String) -> void:
+	if lift_name.strip_edges() == "":
+		return
+	update_settings({PrepGuess.DROP_KEY: PrepGuess.with_drop(saved.settings, lift_name, date, today)})
+
+
 func remove_gym(id: String) -> void:
 	var days = Gyms.with_day(saved.settings, "", "", today)
 	for d in days.keys():
@@ -1393,6 +1434,9 @@ func ahead() -> Array:
 
 ## How many finished quests are waiting to be claimed (the weekly boss's rewards too).
 func claimable_quests() -> int:
+	# (Slim, 2026-12-15: no missions on the screens, so no dot)
+	if not Slim.GOALS:
+		return 0
 	var q = quests()
 	var n = 0
 	var r = boss_rewards()
@@ -1611,6 +1655,7 @@ func commit_sessions(new_sessions: Array, title: String) -> void:
 	if fresh.is_empty():
 		return
 	_learn_gym_kit(fresh)
+	_learn_gym_brands(fresh)
 	if JSON.stringify([Pairs.marks(saved.settings), Sides.marks(saved.settings)]) != marks_was:
 		# The Log tab's ×2 or L+R key changed how this lift's older workouts count (Pairs): the reel compares with
 		# the old log counted the new way, so it shows what this workout did, not what the switch did to the others.
@@ -1629,11 +1674,13 @@ func commit_sessions(new_sessions: Array, title: String) -> void:
 	var fresh_ids = fresh.map(func(s): return s.id)
 	events = Sides.fix_estimates(events, fresh, saved.sessions.filter(func(s): return not fresh_ids.has(s.id)), settings())
 	# (the weekly boss first: every extra added after it goes in front of it, so its card comes after the records)
-	events = _with_extras(events, _boss_events(before, fresh))
+	if Slim.GOALS:
+		events = _with_extras(events, _boss_events(before, fresh))
 	events = _with_extras(events, Diff.diff_extras(before, state, fresh[0].discipline if fresh.size() == 1 else null, settings()))
 	events = _with_extras(events, _project_events(fresh))
 	events = _with_extras(events, _split_events(fresh))
-	events = _with_extras(events, _goal_events())
+	if Slim.GOALS:
+		events = _with_extras(events, _goal_events())
 	if fresh.size() == 1 and str(fresh[0].get("discipline", "")) == "lift":
 		var olds = saved.sessions.filter(func(s): return not fresh_ids.has(s.id))
 		var rr = rep_record_event(fresh[0], olds)
@@ -1646,7 +1693,8 @@ func commit_sessions(new_sessions: Array, title: String) -> void:
 		var rc = receipt_of(fresh[0], events)
 		if rc != null:
 			events = _with_extras(events, [rc])
-	events = _with_extras(events, _mission_events(ch_before))
+	if Slim.GOALS:
+		events = _with_extras(events, _mission_events(ch_before))
 	var ids = []
 	for s in fresh:
 		ids.append(s.id)
@@ -2459,6 +2507,8 @@ static func empty_saved() -> Dictionary:
 	# that way and then found nothing had changed, 2026-11-22). "" = From my log.
 	var settings = TT.DEFAULT_SETTINGS.duplicate(true)
 	settings["focus"] = "upper"
+	# (2026-12-15) The day's lifts are guessed from the player's own last days of that kind (PrepGuess).
+	settings["guess"] = "recent"
 	return {
 		"profile": null,
 		"settings": settings,

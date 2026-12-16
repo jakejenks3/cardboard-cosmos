@@ -1813,6 +1813,73 @@ is the Windows handoff.
   - Tests: `tests/weekly_boss_test.gd`, `tests/day_deck_test.gd` (rewritten), bounty_test; walkthrough
     `tests/shots/boss.gd` (year data, also --fingers): the section, the sheet, a workout made to hit it, the reel card,
     a claim in place, the Adventure page. home, adventure, bounty, misc walkthroughs updated.
+- SLIMMED TO TRAINING (2026-12-15, the user: "Slim down app. Want pure progression and logging of exercises and body process
+  and weight stuff. Take out goals, the big daily tab thing that is redundant now, etc. want to focus on workout prepping,
+  logging, and in workout logging", with the lift dials and the guesses below in the same message).
+  - OFF THE SCREENS, NOT DELETED: `game/slim.gd` (`Slim.GOALS`, `Slim.TODAY_CARD`, both false). With GOALS off: no missions,
+    deck, challenges (the Log tab's TRY keys, `_try_options` returns []; goal sets and banners, `_goal_shown`), no records to
+    beat or goals in the prep sheet, no weekly boss, no goals with a date (the lift page's block), no Almost there, no
+    mission / boss / goal cards in the reel (`App.commit_sessions`), no mission dot (`claimable_quests` 0), nothing of them in
+    the morning message (`Missions.morning_text`); Adventure has Trophies and Games only. The rules still run (parity, XP,
+    claims made). true brings each back. Walkthroughs of the hidden screens (today, deck, boss, goals, challenges, home's old
+    order, swap's Today keys) do not work while the flags are off.
+  - THE HERO TAB (`HomeScreen._build_slim`): TODAY'S WORKOUT (`ui/screens/workout_card.gd`, `WorkoutCard.card()`, section
+    `workout`: the day's kind and Rest, the gym, then the day's prep or else the suggestion as a prep starts
+    (`Prep.from_plan`), a row a lift (metas `workout_lift` = name, `workout_done`, `workout_idea`; head `workout_head`, line
+    `workout_why`), Prep today / Edit prep (Prep tomorrow once today's lifting is in) and Start / Continue workout), COMING
+    UP (no Prep today key of its own), BODY (`WorkoutCard.body_card()`, section `body_card`: the latest weight, the trend a
+    week from `TrainingReport.body_trend`, the last photos, Check in), last week's review, RECENT, PT, projects, to-do,
+    reading, your week. No hero card.
+  - A LIFT IS MOVEMENT + VARIATION + EQUIPMENT + BRAND: `game/lift_spec.gd` (`LiftSpec`, pure) reads a stored name into
+    {move, style, equip, brand, family} and writes one back (`make`, through `LiftNames.canon`, so names stay as before:
+    "Seated Row - Hammer Strength machine", "Seated Row - LF" (a cable, its only equipment unsaid), "Bicep Curl - Bayesian
+    LF cable"); `with_part`, `styles`, `equips` (`EQUIP`, families `RANK`), `brands`, `said` ("Bayesian · LF cable"). A
+    brand is only for cable and machine (`BRANDED`). VOCAB gained "Iso-lateral". Test: `tests/lift_spec_test.gd`.
+  - THE DIALS: `ui/widgets/roller.gd` (`Roller`): a wheel like a lotto machine's: a finger or mouse drag spins it (meta
+    `tt_pan`, `pan_by`), it glides and snaps, a tap or the mouse wheel steps it, a click a word passed, long words shrink to
+    fit; meta `roller` = its id, `roller_value`; signal `picked`. `ui/screens/lift_dial.gd` (`LiftDial.open(name, on_pick,
+    opts)`, sheet meta `lift_dial` = the movement): YOURS (the ways done, meta `dial_yours`), three wheels VARIATION /
+    EQUIPMENT / BRAND (ids style, equip, brand; the brand wheel dimmed for equipment without brands, its list the day's gym's
+    brands first), what it will be (meta `dial_result`, `dial_last`), the key (meta `dial_use`), "Type another name instead"
+    (meta `dial_rename`). Opened by a Log tab exercise's title (`LogLiftEditor.open_dial`; the AT line is gone,
+    `STATION_LINE` false), a movement found by the search (one key a movement, meta `move_chip`, `open_move`,
+    `start_name`), and the prep sheet's way key (meta `prep_dial`; the WAY chips are gone).
+  - COLOURS BY EQUIPMENT: `SessionView.variation_tag(variation, size, soft, move)` colours a variation by its equipment's
+    family (`LiftDial.family_color`: dumbbell blue, barbell red, cable orange, machine purple, bodyweight green, band...;
+    meta `equip_family`). Pass the movement where it is known.
+  - SEVERAL BRANDS PER GYM: a gym has `brands` = {cable: [...], machine: [...]} (`Gyms.brands_of`, `all_brands`,
+    `with_brands`; `station` = the first, for older code; a gym without `brands` reads its station as before). `Gyms.here`
+    keeps a lift whose brand is one of the gym's for its kind; `GymKit.at_gym` and `Stations.listed` read every brand. The
+    gyms sheet has a row of brand chips for cables and one for machines (metas `gym_brand`, `gym_brand_kind`); `_save`
+    keeps the kit and the heaviest dumbbells. A brand used at the day's gym and not listed is added by itself, with a
+    toast (`App._learn_gym_brands`). The user's third gym: cables LF, machines Hammer Strength and LF.
+  - THE DAY'S SUGGESTION FROM THE PLAYER'S OWN DAYS: `game/prep_guess.gd` (`PrepGuess`, pure). On with `settings.guess` ==
+    "recent" (the default from `App.empty_saved`). `Missions.day_plan` asks `PrepGuess.likely` first: the last `DAYS` 3
+    days of the day's kind (at the day's gym first, `days_of_kind`), every movement of the newest in its order, plus a
+    movement of both older days whose body part got nothing new on the newest; each the way done last (there first);
+    `MAX_LIFTS` 8; why "Your last pull day: Saturday"; entries flagged `fromDays`. `plan.guessed`; then no focus extras, no
+    optional marks, no rest-by-gap retry. With no day of the kind, the old guess. `Prep.from_plan` keeps a `fromDays` lift
+    as it is (and its `idea`), WITH LAST TIME'S SETS, every one (the warm-up too), not an aim: the user's sets are steady
+    ("135, 185, 225 for 5") and the aim's heavy / light switch made "2x6 @ 55" of a day of 10s. The step up is the Log
+    tab's AIM line and its Fill key.
+    - Taken out: `settings.prepDrops` = {movement: [dates]} (`PrepGuess.with_drop`, `DROP_DAYS` 30): a suggested lift
+      taken out of the prep sheet before Save (`PrepView._guessed`) or an untouched planned card taken out in the Log tab
+      on a day not prepped (`App.note_prep_drop`). `DROPS_TO_SKIP` 2 drops and not logged since: no longer suggested
+      (`skipped`); logging it again brings it back.
+    - Ideas: at most `IDEAS` 2 lifts done the same way `SAME_RUN` 3 times running get `idea` {name, why}: the player's
+      own other way not done for 21 days, else a library way on the same equipment, else other equipment, fitted to the
+      gym. Shown under the row (Hero card) and as a link in the prep sheet (meta `prep_idea`; a tap makes it the way).
+    - On the user's December days (a read-only check, `guess_eval.gd` in the scratchpad): 36 of the lifts they did were
+      suggested exactly, against 20 by the old guess.
+  - The user's log, the same day (backup "2026-12-15 before lift name cleanup (phone copy rev 225)", sent as rev 226):
+    the third gym's brands set; Lateral Raise / Rear Delt Fly "Freemotion cable" -> "LF cable", "Leg Curl - Lying Freemotion" ->
+    "Leg Curl - Lying Hammer Strength", "Tricep Extension - Hammer Strength cable" -> "LF cable", "Iso-lateral Row -
+    Hammer Strength" -> "Seated Row - Iso-lateral Hammer Strength machine", "Bent Over Row - LF 1/2 kneel cable" -> "Bent
+    Over Row - Half kneel LF cable", "Rear Delt Fly - LF pec dec" -> "Rear Delt Fly - LF machine", that gym's day's
+    Bayesian curl -> LF cable. 55 sessions and the weight moved unchanged; +300 hero XP (two lifts at that gym now beat the same
+    LF lifts done at their LF gym).
+  - Tests: lift_spec_test, prep_guess_test, gyms_test (brands), day_deck_test and weekly_boss_test (the morning text
+    follows Slim); walkthrough `tests/shots/slim.gd` (year data, also --fingers).
 - MINI GAMES: THE PUSH-UP SCOREBOARD (2026-12-06, the user: "I want to add a mini game section... a push-up challenge for a
   football game I want to watch. Every point scored by a team, I will do that many push-ups up to the score that they have
   at that moment... adding up throughout the entire game for both teams... put in the date and who's playing... something
@@ -3311,6 +3378,8 @@ godot --headless --path . --script res://tests/gym_kit_test.gd
 godot --headless --path . --script res://tests/day_deck_test.gd
 godot --headless --path . --script res://tests/weekly_boss_test.gd
 godot --headless --path . --script res://tests/score_game_test.gd
+godot --headless --path . --script res://tests/lift_spec_test.gd
+godot --headless --path . --script res://tests/prep_guess_test.gd
 godot --headless --path . --script res://tests/rpg_shell_test.gd
 godot --headless --path . --script res://tests/rpg_stats_test.gd
 godot --headless --path . --script res://tests/rpg_boosts_test.gd
@@ -3400,6 +3469,7 @@ boss (the weekly boss: the Hero section and its TODAY lines, the sheet, a workou
 deck (the Hero tab's challenge deck: Today holds the lifts, CHALLENGES under it, cards tick by themselves and keep their size, a claim in place; year data, also --fingers),
 photoref (progress photos against a reference day: Days sheet, archive, THEN on the reference, the two-tap line-up, the check-in's reference tile and the ghost camera's options; year data, also --fingers),
 games (the push-up scoreboard: a game set up with the NFL chips, scores for both teams under the finger, +1 joining a TD, Done paying XP once, a score taken out, the Hero notice, End game, a second game; year data, also --fingers),
+slim (the slimmed Hero tab, the lift dials by mouse and finger, a movement from the search, the prep's dial keys and a lift taken out, gym brands, equipment colours; year data, also --fingers),
 swap (a lift of today swapped on the Today card: same lift other equipment, same muscle, typed; back; logged and ticked; skipped and put back; the prep sheet's Swap; year data, also --fingers),
 realdoc (the real Google Doc, see below). Demo data: fresh, new, week, year.
 

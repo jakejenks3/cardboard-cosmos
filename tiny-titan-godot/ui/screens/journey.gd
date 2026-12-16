@@ -368,7 +368,7 @@ func _then_now_chip(label_text: String, then_text: String, now_text: String) -> 
 	var sp = LiftNames.split(label_text)
 	top.add_child(Kit.soft_name(str(sp.move), 12, Pal.TEXT, true, 160.0, 50.0))
 	if str(sp.variation) != "":
-		top.add_child(SessionView.variation_tag(str(sp.variation), 10, true))
+		top.add_child(SessionView.variation_tag(str(sp.variation), 10, true, str(sp.move)))
 	c.add(top)
 	var vals = Kit.flow(5)
 	vals.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -839,7 +839,7 @@ static func chronicle_filters() -> Array:
 ## off the screens; the trophies and gear it brought stay, in their own words.
 static func story(s: Dictionary) -> Array:
 	# (the weekly boss's moments since 2026-12-04; the old bounty's only while the gear and coins are shown)
-	var chron = s.chronicle + WeeklyBoss.chronicle(s) + (Bounty.chronicle(s) if Items.ON_SCREEN else [])
+	var chron = s.chronicle + (WeeklyBoss.chronicle(s) if Slim.GOALS else []) + (Bounty.chronicle(s) if Items.ON_SCREEN else [])
 	# Nothing of what is off the screens: gear and companions found (Items.ON_SCREEN), a trophy no screen shows
 	# (Achievements.shown), a campaign boss going down (Campaign.ON_SCREEN).
 	if not Items.ON_SCREEN:

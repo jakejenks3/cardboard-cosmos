@@ -266,7 +266,8 @@ static func poster(r: Dictionary) -> Control:
 		var boss = Campaign.boss_by_id(id)
 		lines.add_child(_line("skull", Pal.HP, "Defeated %s" % (boss.name if boss != null else "an Echo of Doubt"), boss.epithet if boss != null else ""))
 	var wb = r.get("wbosses", {"weeks": []})
-	if not wb.weeks.is_empty():
+	# (Slim, 2026-12-15: the weekly boss is off the screens, so off the poster)
+	if Slim.GOALS and not wb.weeks.is_empty():
 		# The weekly boss (2026-12-04): felled, crushed, or how many parts broke.
 		if week:
 			var brec = wb.weeks[0]
