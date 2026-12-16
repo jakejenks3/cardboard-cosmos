@@ -8,8 +8,9 @@ extends RefCounted
 ##     big (meta `game_team` = away | home, `game_points`), under each its score keys (meta `game_key` =
 ##     "<team>:<pts>", anchor_id the same, so the key stays under the finger after the page is rebuilt), the DO NOW
 ##     box (meta `game_now`; one height whatever it says; key `game_now_done`), the push-ups done of all (meta
-##     `game_total`), every set newest first (rows meta `game_set` = the score's id, `game_set_done`; a tap ticks it
-##     and the XP rises from it; a cross takes a score out, meta `game_remove`), then End game / Back on
+##     `game_total`), the workout they are in the log (meta `game_workout` = there is one: a link to its sheet;
+##     ScoreGame.sync_game), every set newest first (rows meta `game_set` = the score's id, `game_set_done`; a tap
+##     ticks it and the XP rises from it; a cross takes a score out, meta `game_remove`), then End game / Back on
 ##     (`game_end`) and Delete (`game_delete`).
 ##   - YOUR GAMES (section `game_list`): New game (meta `game_new`), a row a game (meta `game_row` = id, the one on
 ##     the scoreboard `game_row_on`), the lifetime line (meta `game_lifetime`).
@@ -103,12 +104,26 @@ static func board(g: Dictionary) -> Control:
 	var tl = Kit.clip("%d of %d push-ups done" % [int(tot.done), int(tot.owed)], 14, null, true)
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	th.add_child(tl)
-	var xp = ScoreGame.xp_paid(App.saved.claims, id)
+	var xp = ScoreGame.session_xp(App.game_session(id))
 	var xpt = Kit.tag("+%s XP" % Xp.fmt_int(xp), Pal.ACCENT, true, 11)
 	xpt.modulate.a = 1.0 if xp > 0 else 0.0
 	th.add_child(Kit.vcenter(xpt))
 	c.add(th)
 	c.add(Kit.bar(float(tot.done) / float(maxi(1, int(tot.owed))), Pal.GOOD, 12))
+	# The workout the ticked sets are (2026-12-15): a line of one height, a link once there is one.
+	var ws = App.game_session(id)
+	var wl = Control.new()
+	wl.custom_minimum_size = Vector2(0, 26)
+	wl.set_meta("game_workout", ws != null)
+	if ws != null:
+		var lk = Kit.link("In your log: a Push-up workout, %d sets ›" % (ws.exercises[0].sets as Array).size(), SessionView.open.bind(ws), 12, Pal.GOOD)
+		lk.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+		wl.add_child(lk)
+	else:
+		var hint = Kit.clip("Ticked sets go into your log as a workout.", 12, Pal.MUTED)
+		hint.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+		wl.add_child(hint)
+	c.add(wl)
 	# Every set, the newest first.
 	var ss = ScoreGame.sets(g)
 	if ss.is_empty():
@@ -345,11 +360,7 @@ static func _score(at: Control, id: String, team: String, pts: int) -> void:
 
 static func _tap_fx(at: Control, id: String, sid: String, done: bool) -> void:
 	var g = ScoreGame.find(App.games(), id)
-	var xp = 0
-	if done and g != null:
-		for s in ScoreGame.sets(g):
-			if str(s.id) == sid:
-				xp = ScoreGame.pay_for(App.saved.claims, id, s)
+	var xp = App.game_tick_xp(id, sid, done) if g != null else 0
 	if not done:
 		Sfx.unpop()
 		return
@@ -398,7 +409,7 @@ static func _delete(id: String) -> void:
 	var g = ScoreGame.find(App.games(), id)
 	if g == null:
 		return
-	Kit.confirm("Delete this game?", "%s, %s. Its scores go; the XP its push-ups paid stays." % [ScoreGame.title(g), day_words(str(g.date))], "Delete", func():
+	Kit.confirm("Delete this game?", "%s, %s. Its scores go; its push-ups stay in your log as a workout." % [ScoreGame.title(g), day_words(str(g.date))], "Delete", func():
 		App.remove_game(id))
 
 

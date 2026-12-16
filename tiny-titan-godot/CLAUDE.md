@@ -1891,10 +1891,21 @@ is the Windows handoff.
     not one keeps its words and gets a colour of `OTHER_COLORS` by its letters).
   - Keys +7 TD, +3 FG, +6 TD, +8 TD, +2, +1 (`KEYS`). A +1 / +2 right after the same team's TD +6 that is still to do
     JOINS it (one set of 7 / 8: the extra point or the two-point try); any other time it is a score of its own.
-  - A ticked set pays `XP_PER_PUSHUP` 3 a push-up (a bodyweight rep's XP in a workout) as a claim, questId
-    "game:<game id>:<score id>", ONCE (unticking takes nothing back). NOT A SESSION: the push-ups never enter the log, so
-    the day's plan, missions, deck, weekly sets and split never see them (the user had just reported two mission bugs;
-    a game must never tick or move a lift of the day). Saving them as a Push-up workout was left for the user to ask.
+  - THE PUSH-UPS ARE A WORKOUT (2026-12-15, asked "should they count as a workout?", the user: "They can count as a
+    workout"). A game's ticked sets are ONE lift session (`ScoreGame.sync_game`, called by `App._game_changed` after every
+    tick, untick, score or score taken out): id `ScoreGame.session_id` "game_<game id>" (the same on every device),
+    `source` "game", `game` = its id, one exercise "Push-up" with a set a ticked score in the order scored (weight 0),
+    on the game's day, notes "Push-up scoreboard: Jaguars @ Bears", no gear bonus. No set ticked: no session. It pays
+    XP, levels, records, streaks and weekly sets as any workout; the Games page's "+N XP" is its `ScoreGame.session_xp`
+    and a tick floats `App.game_tick_xp`; a line under the bar links to its sheet (meta `game_workout`). Taking a game
+    off the list leaves its workout. NOT for the plan: `Missions.training_of(sessions)` drops game sessions at the
+    top of day_plan, ahead, day_kind, combo, done_kinds, lift_done, new_by, picks, pt_today (so a football Sunday is
+    never a push day of the split, never copied by PrepGuess, never ticks a planned push-up); `Dose.is_hard` is false
+    for one (a rest day stays one), `App.lift_today()` and `WorkoutCard._done_today` skip it.
+    Before that a ticked set paid `XP_PER_PUSHUP` 3 a push-up as a claim (questId "game:<game id>:<score id>").
+    `ScoreGame.migrate` (in `App.parse_saved`) turns a game with such claims into its workout once (createdAt = its
+    first claim's time) and drops the claims; reading a save without them never puts a workout back. On a copy of the
+    user's log: the Dec 6 game became a workout of 7 sets (323 XP of its own, the claims had paid 288; hero +185).
   - App: `games()`, `add_game(date, away_typed, home_typed)`, `game_score(id, team, pts)`, `game_set_done(id, sid, done)`
     (returns the XP), `game_remove_score`, `game_end(id, ended)`, `remove_game` (the XP stays), `game_on()` (the
     scoreboard's game: `game_open`, else `ScoreGame.current`: today's not over, else today's final, else the next to

@@ -129,7 +129,9 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	var y_done = done_key.global_position.y
 	await ShotHelper.click(tree, done_key)
 	await ShotHelper.wait(tree, 0.5)
-	check(bool(ScoreGame.sets(_game())[0].done) and int(App.state.xp.hero) == xp0 + 7 * ScoreGame.XP_PER_PUSHUP, "Done ticks the 7 and pays 21 XP")
+	var ws = App.game_session(str(_game().id))
+	check(bool(ScoreGame.sets(_game())[0].done) and ws != null and _ws_reps() == [7] and int(App.state.xp.hero) > xp0, "Done ticks the 7: a Push-up workout in the log, and it pays XP (%s)" % str(_ws_reps()))
+	check(_find("game_workout") != null and bool(_find("game_workout").get_meta("game_workout")) and App.lift_today() == null, "the board says it is in the log; it is not today's lift workout")
 	now = _find("game_now")
 	check(ShotHelper.all_text(now).contains("3 push-ups") and absf(now.size.y - h0) < 1.5 and absf(_find("game_now_done").global_position.y - y_done) < 1.5, "DO NOW moves on to the 3; the box and its key did not move")
 	# A set ticked in its row: no row moves.
@@ -140,13 +142,14 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	await ShotHelper.click(tree, row_c)
 	await ShotHelper.wait(tree, 0.5)
 	check(bool(ScoreGame.sets(_game())[2].done) and absf(_find("game_set", null, ids[0]).global_position.y - ya) < 1.5, "a tap on a set's row ticks it; the rows stay put")
-	check(int(App.state.xp.hero) == xp0 + 17 * ScoreGame.XP_PER_PUSHUP and _find("game_total") != null and str(_find("game_total").get_meta("game_total")) == "17/30", "17 of 30 done, 51 XP")
+	var xp1 = int(App.state.xp.hero)
+	check(_ws_reps() == [7, 10] and _find("game_total") != null and str(_find("game_total").get_meta("game_total")) == "17/30", "17 of 30 done, two sets in the workout (%s)" % str(_ws_reps()))
 	# Unticked and ticked again: nothing more.
 	await ShotHelper.click(tree, _find("game_set", null, ids[2]))
 	await ShotHelper.wait(tree, 0.5)
 	await ShotHelper.click(tree, _find("game_set", null, ids[2]))
 	await ShotHelper.wait(tree, 0.5)
-	check(int(App.state.xp.hero) == xp0 + 17 * ScoreGame.XP_PER_PUSHUP, "unticked and ticked again: the XP is paid once")
+	check(int(App.state.xp.hero) == xp1 and _ws_reps() == [7, 10], "unticked and ticked again: the same workout, the same XP")
 	await ShotHelper.snap(tree, "games_6_done")
 
 	# --- a score taken out ------------------------------------------------------------------------
@@ -208,6 +211,15 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	await ShotHelper.snap(tree, "games_9_list")
 
 	# --- nothing of the log or the day's plan moved -----------------------------------------------------
-	check(App.sessions().size() == sessions0 and JSON.stringify(App.plan().get("lifts", []).map(func(l): return str(l.name))) == plan0, "no session was made and the day's plan is as it was")
+	var added = App.sessions().size() - sessions0
+	var game_ws = App.sessions().filter(func(s): return ScoreGame.is_game_session(s)).size()
+	check(added >= 1 and added == game_ws and JSON.stringify(App.plan().get("lifts", []).map(func(l): return str(l.name))) == plan0, "the only workouts added are the games' (%d), and the day's plan is as it was" % added)
 	var kept = App.parse_saved(JSON.parse_string(JSON.stringify(App.saved)))
 	check(kept.games.size() == 2, "the games are in the save")
+
+
+func _ws_reps() -> Array:
+	var s = App.game_session(str(_game().id))
+	if s == null:
+		return []
+	return (s.exercises[0].sets as Array).map(func(x): return int(x.reps))

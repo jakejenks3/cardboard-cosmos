@@ -13,16 +13,23 @@ extends RefCounted
 ## are NOT stored: they are its team's score once it went in (`sets`), so taking a score out puts every later count
 ## right by itself.
 ##
-## A ticked set pays hero XP as a claim (questId "game:<game id>:<score id>"), XP_PER_PUSHUP a push-up, the same
-## as a bodyweight rep in a workout (Xp.LIFT_XP_PER_BW_REP), ONCE per set: unticking takes nothing back. The
-## push-ups are not a session: the day's plan, missions, cards and weekly sets never see them, so a game can never
-## tick or move a lift of the day.
+## THE PUSH-UPS ARE A WORKOUT (2026-12-15, the user: "They can count as a workout"): a game's ticked sets are ONE lift
+## session (`session_sets`, App._sync_game_session), id `session_id` ("game_<game id>", the same on every device),
+## source SOURCE, one exercise EXERCISE with a set a ticked score in the order scored, on the game's day, notes
+## `session_note`. Ticking, unticking or taking a score out writes it again (no results reel); with no set ticked it
+## is gone. It pays XP as any workout does. The day's plan and the split never read it (Missions.training_of), so a
+## game can never move a lift day. Taking a game off the list leaves its workout in the log.
+## Before that a ticked set paid XP as a claim (questId "game:<game id>:<score id>", XP_PER_PUSHUP a push-up): such
+## claims are turned into the game's session once (App._games_to_sessions, from parse_saved), so nothing pays twice.
 ##
 ## +1 and +2 right after a touchdown of 6 that is not done yet JOIN it (the extra point, the two-point try): one set
 ## of 7 or 8. Any other time they are scores of their own (a safety).
 
 const KIND = "pushups"
 const CLAIM = "game:"
+## The workout a game's push-ups are (2026-12-15).
+const SOURCE = "game"
+const EXERCISE = "Push-up"
 const XP_PER_PUSHUP = 3
 ## The score keys: [points, short words, what it is].
 const KEYS = [[7, "TD", "Touchdown and extra point"], [3, "FG", "Field goal"], [6, "TD", "Touchdown, no extra point yet"],
@@ -237,6 +244,117 @@ static func set_ended(g: Dictionary, ended: bool) -> Dictionary:
 # ---------------------------------------------------------------------------
 # What a set pays (a claim, like a ticked to-do)
 # ---------------------------------------------------------------------------
+
+## The id of a game's workout: the same on every device, so two copies of the save merge into one.
+static func session_id(game_id: String) -> String:
+	return "game_" + game_id
+
+
+## The ticked sets of a game as a workout's sets, in the order they were scored ([] when none is ticked).
+static func session_sets(g: Dictionary) -> Array:
+	var out = []
+	for s in sets(g):
+		if bool(s.done) and int(s.reps) > 0:
+			out.append({"reps": int(s.reps), "weightKg": 0.0})
+	return out
+
+
+## "Push-up scoreboard: Jaguars @ Bears".
+static func session_note(g: Dictionary) -> String:
+	return "Push-up scoreboard: %s" % title(g)
+
+
+## Is this session a game's push-ups?
+static func is_game_session(s) -> bool:
+	return s is Dictionary and str(s.get("source", "")) == SOURCE
+
+
+## The game's workout as it should be now (a copy; `old` = the session there now, whose id, createdAt and anything
+## else it holds are kept), or null when no set is ticked. `at_ms` is the createdAt of a new one.
+static func session_of(g: Dictionary, old, at_ms: int):
+	var now = session_sets(g)
+	if now.is_empty():
+		return null
+	var s = old.duplicate(true) if old is Dictionary else {}
+	s["id"] = session_id(str(g.id))
+	s["discipline"] = "lift"
+	s["date"] = str(g.date)
+	s["source"] = SOURCE
+	s["game"] = str(g.id)
+	s["exercises"] = [{"name": EXERCISE, "sets": now}]
+	s["notes"] = session_note(g)
+	if s.get("createdAt") == null:
+		s["createdAt"] = at_ms
+	# (no gear bonus: the same session on every device)
+	if s.get("bonusPct") == null:
+		s["bonusPct"] = 0.0
+	if s.get("luckPct") == null:
+		s["luckPct"] = 0.0
+	return s
+
+
+## The session of a game in `sessions`, or null.
+static func session_in(sessions: Array, game_id: String):
+	var sid = session_id(game_id)
+	for s in sessions:
+		if str(s.get("id", "")) == sid:
+			return s
+	return null
+
+
+## Make one game's workout in `saved.sessions` match its ticked sets (added, written again, or taken out when no set
+## is ticked). Changes `saved` in place; true when something changed.
+static func sync_game(saved: Dictionary, g: Dictionary, now_ms: int) -> bool:
+	var sessions = saved.sessions
+	var sid = session_id(str(g.id))
+	var at = -1
+	for i in range(sessions.size()):
+		if str(sessions[i].get("id", "")) == sid:
+			at = i
+			break
+	var old = sessions[at] if at >= 0 else null
+	var s = session_of(g, old, now_ms)
+	if s == null:
+		if at < 0:
+			return false
+		sessions.remove_at(at)
+		return true
+	if at < 0:
+		sessions.append(s)
+		return true
+	if JSON.stringify(s) == JSON.stringify(old):
+		return false
+	sessions[at] = s
+	return true
+
+
+## The first scoreboards paid their push-ups as XP claims: each such game becomes its workout (dated the game's day,
+## replayed from when its first set was ticked) and its claims go, so nothing is paid twice. Changes `saved` in
+## place; true when something changed. Only games with such claims are touched.
+static func migrate(saved: Dictionary) -> bool:
+	var claims = saved.get("claims", [])
+	var old = claims.filter(func(c): return str(c.get("questId", "")).begins_with(CLAIM))
+	if old.is_empty():
+		return false
+	for g in saved.get("games", []):
+		var pre = "%s%s:" % [CLAIM, str(g.id)]
+		var first = -1
+		for c in old:
+			if str(c.get("questId", "")).begins_with(pre):
+				var t = int(c.get("claimedAt", 0))
+				first = t if first < 0 else mini(first, t)
+		if first >= 0:
+			sync_game(saved, g, first)
+	saved["claims"] = claims.filter(func(c): return not str(c.get("questId", "")).begins_with(CLAIM))
+	return true
+
+
+## The XP of a game's workout (the rules' own count of a session's reps and sets, before anything of the day).
+static func session_xp(s) -> int:
+	if not (s is Dictionary):
+		return 0
+	return int(Xp.base_session_xp(s).xp)
+
 
 static func claim_id(game_id: String, sid: String) -> String:
 	return "%s%s:%s" % [CLAIM, game_id, sid]

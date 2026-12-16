@@ -67,7 +67,7 @@ static func card() -> Control:
 ## The lift done today by this name, or by its movement ("" when not done).
 static func _done_today(lift_name: String) -> String:
 	var mk = Xp.normalize_exercise(Missions.move_of(lift_name))
-	for s in App.sessions():
+	for s in Missions.training_of(App.sessions()):
 		if str(s.get("date", "")) != App.today or str(s.get("discipline", "")) != "lift":
 			continue
 		for ex in s.get("exercises", []):

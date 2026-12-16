@@ -102,6 +102,7 @@ static func feel_of(settings: Dictionary, date: String) -> int:
 ## ending at the latest lift day), "best" (the longest this week), "kinds"
 ## (the week's lift days' kinds, in order)}. The week runs Monday to `today`.
 static func combo(sessions: Array, today: String, cycle: Array, marks: Dictionary = {}) -> Dictionary:
+	sessions = training_of(sessions)
 	var out = {"now": 0, "best": 0, "kinds": []}
 	if cycle.is_empty():
 		return out
@@ -239,6 +240,7 @@ const DONE_KIND_MIN = 2
 
 
 static func done_kinds(sessions: Array, today: String, marks: Dictionary = {}) -> Dictionary:
+	sessions = training_of(sessions)
 	var from = Dates.add_days(today, -LOOKBACK)
 	var by_date = {}
 	for s in sessions:
@@ -419,6 +421,7 @@ static func kind_of_day(exercises: Array, cycle: Array, marks: Dictionary = {}) 
 ## "afterDate", "picked" (the player chose it for today)}. `pick` is
 ## settings.dayPick; it counts on its own date only.
 static func day_kind(sessions: Array, today: String, cycle: Array, marks: Dictionary = {}, pick = null) -> Dictionary:
+	sessions = training_of(sessions)
 	var out = {"kind": "", "after": "", "afterDate": "", "picked": false}
 	if cycle.is_empty():
 		return out
@@ -722,6 +725,7 @@ static func new_done(sessions: Array, today: String, plan: Dictionary) -> bool:
 ## movement never done before WITH THE SAME GOAL (same_goal). Only sets really
 ## logged count: a lift added to the workout and left empty does not.
 static func new_by(sessions: Array, today: String, plan: Dictionary) -> String:
+	sessions = training_of(sessions)
 	var nw = plan.get("new")
 	if nw == null:
 		return ""
@@ -773,6 +777,7 @@ static func same_goal(lift_name: String, plan: Dictionary) -> bool:
 ## extra_done: an anchor only by a lift of its sort); any other lift by one of
 ## its ways, a variation of its movement or a movement standing in for it.
 static func lift_done(l: Dictionary, plan: Dictionary, sessions: Array, today: String) -> String:
+	sessions = training_of(sessions)
 	var ways = []
 	for o in l.get("options", []):
 		if not ways.has(str(o.name)):
@@ -816,6 +821,7 @@ static func pt_goal(plan: Dictionary) -> int:
 ## enough this week), the real sets of all today's lift sessions together, at
 ## most Pt.SETS_A_DAY of each lift.
 static func pt_today(plan: Dictionary, sessions: Array, today: String) -> int:
+	sessions = training_of(sessions)
 	var marks = plan.get("marks", {})
 	var per = {}
 	for s in sessions:
@@ -903,6 +909,7 @@ static func way_label(o: Dictionary, main_move: String) -> String:
 ## `sessions`: the saved ones that count as done (the Log form leaves out the
 ## session it is editing: what is in the form is not done, it is there to see).
 static func picks(plan: Dictionary, sessions: Array, today: String) -> Array:
+	sessions = training_of(sessions)
 	var out = []
 	var seen = {}
 	var lifts = plan.get("lifts", [])
@@ -1135,6 +1142,11 @@ static func likely_others(sessions: Array, today: String) -> Array:
 	return out
 
 
+## The sessions the plan is made from: not a game's push-ups (ScoreGame, 2026-12-15: they count as a workout, but a
+## football Sunday must not make a push day of the split, nor be copied as one).
+static func training_of(sessions: Array) -> Array:
+	return sessions.filter(func(s): return not ScoreGame.is_game_session(s))
+
 ## The plan of a day, from the log before it:
 ## {"date", "lifts" (the likeliest PLAN_LIFTS), "group" ("back", or ""),
 ##  "label" ("Back day", or ""), "new": a movement of that area never done
@@ -1152,6 +1164,7 @@ static func likely_others(sessions: Array, today: String) -> Array:
 ## work logged today makes it a lift day again, whatever was called.
 ## `settings`: split, dayPick, dayCalls.
 static func day_plan(sessions: Array, today: String, marks: Dictionary = {}, settings: Dictionary = {}) -> Dictionary:
+	sessions = training_of(sessions)
 	var before = sessions.filter(func(s): return str(s.get("date", "")) < today)
 	var split = str(settings.get("split", "auto"))
 	var cycle = split_cycle(split)
@@ -2139,6 +2152,7 @@ static func pretend_other(log: Array, day: String, o: Dictionary, plan: Dictiona
 ## called rest hands its lifts to the day after and every day after it
 ## follows. Nothing is stored and no session is made.
 static func ahead(sessions: Array, today: String, marks: Dictionary = {}, settings: Dictionary = {}, days: int = AHEAD_DAYS) -> Array:
+	sessions = training_of(sessions)
 	var out = []
 	var log = sessions.duplicate()
 	var invented = {}

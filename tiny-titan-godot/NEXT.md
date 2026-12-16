@@ -74,8 +74,8 @@ sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish
   how the boss's numbers feel after a week (too easy / too hard: `WeeklyBoss._need`), and which deck cards are fun or
   annoying in the gym (cut freely).
 
-- [x] 2026-12-06: the push-up scoreboard (Adventure -> Games) and to-dos dragged into order. Still to ask: should a
-  game's push-ups also be saved as a Push-up workout (today they are XP only, never in the log)?
+- [x] 2026-12-06: the push-up scoreboard (Adventure -> Games) and to-dos dragged into order. Asked 2026-12-15: a
+  game's ticked push-ups are now a Push-up workout in the log ("They can count as a workout"), kept out of the plan.
 - [x] 2026-12-15: THE SLIM-DOWN (CLAUDE.md "SLIMMED TO TRAINING"): goals, missions, the deck, the boss, Almost there and
   the big Today card off the screens (flags in game/slim.gd); the Hero tab is TODAY'S WORKOUT (the prep or the
   suggestion, Prep, Start), Coming up, BODY, recent. A lift is picked on three swipe wheels (variation, equipment,

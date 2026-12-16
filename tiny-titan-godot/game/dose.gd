@@ -660,7 +660,8 @@ static func extra_done(l: Dictionary, sessions: Array, date: String, same: Dicti
 ## with only those is a day off in the count of lifting days in a row. (Until
 ## then any climb, run or ride counted as a hard day too.)
 static func is_hard(s: Dictionary, marks: Dictionary) -> bool:
-	if str(s.get("discipline", "")) != "lift":
+	# (a game's push-ups, ScoreGame, are a workout but never make a day a lifting day: a rest day stays one)
+	if str(s.get("discipline", "")) != "lift" or ScoreGame.is_game_session(s):
 		return false
 	for ex in s.get("exercises", []):
 		if not LiftTrend.real_sets(ex.get("sets", [])).is_empty() and not Dosage.is_mobility(ex, marks):

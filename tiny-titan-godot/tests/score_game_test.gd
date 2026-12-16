@@ -10,6 +10,12 @@ var passed = 0
 var total = 0
 
 
+func _reps_of(s) -> Array:
+	if not (s is Dictionary):
+		return []
+	return (s.exercises[0].sets as Array).map(func(x): return int(x.reps))
+
+
 func ok(cond: bool, what: String, detail = "") -> void:
 	total += 1
 	if cond:
@@ -111,18 +117,42 @@ func _run() -> void:
 		var s2 = app.game_score(id, "away", 6)
 		var s3 = app.game_score(id, "away", 1)
 		ok(int(s1.reps) == 7 and int(s2.reps) == 6 and bool(s3.joined) and int(s3.reps) == 7, "scores through the App", [s1, s2, s3])
+		# (2026-12-15: the ticked push-ups are a workout in the log, not claims)
 		var xp = app.game_set_done(id, str(s1.id), true)
-		ok(xp == 7 * ScoreGame.XP_PER_PUSHUP and int(app.state.xp.hero) == xp and str(app.saved.claims[0].questId) == "game:%s:%s" % [id, s1.id], "a ticked set pays 3 XP a push-up, as a claim", [xp, app.state.xp.hero])
-		ok(app.game_set_done(id, str(s1.id), false) == 0 and app.game_set_done(id, str(s1.id), true) == 0 and int(app.state.xp.hero) == 21 and app.saved.claims.size() == 1, "unticking takes nothing back, ticking again pays nothing more")
-		ok(app.saved.sessions.is_empty() and JSON.stringify(app.plan()) == plan_before and not app.quests().daily.any(func(m): return str(m.get("id", "")).contains(id)), "no session is made and the day's plan is as it was")
+		var ws = app.game_session(id)
+		ok(ws != null and str(ws.discipline) == "lift" and str(ws.date) == app.today and str(ws.source) == ScoreGame.SOURCE and ws.exercises.size() == 1 and str(ws.exercises[0].name) == "Push-up" and _reps_of(ws) == [7], "a ticked set is a Push-up workout on the game's day", ws)
+		ok(xp > 0 and xp == ScoreGame.session_xp(ws) and int(app.state.xp.hero) >= xp and app.saved.claims.is_empty(), "it pays the XP of a workout, with no claim", [xp, app.state.xp.hero])
+		ok(app.game_set_done(id, str(s1.id), false) < 0 and app.game_session(id) == null and int(app.state.xp.hero) == 0 and app.saved.sessions.is_empty(), "unticked: the workout is gone and its XP with it")
+		app.game_set_done(id, str(s1.id), true)
+		app.game_set_done(id, str(s2.id), true)
+		ok(_reps_of(app.game_session(id)) == [7, 7] and app.saved.sessions.size() == 1, "two sets ticked: one workout, a set a score in the order scored", _reps_of(app.game_session(id)))
+		ok(JSON.stringify(app.plan()) == plan_before and app.lift_today() == null and not Dose.hard_on(app.saved.sessions, {}, app.today), "the day's plan is as it was, no lift day today")
 		app.game_remove_score(id, str(s2.id))
-		ok(ScoreGame.sets(app.games()[0]).size() == 1, "a score taken out")
+		ok(ScoreGame.sets(app.games()[0]).size() == 1 and _reps_of(app.game_session(id)) == [7], "a score taken out, and out of the workout")
 		app.game_end(id, true)
 		ok(bool(app.games()[0].ended) and app.games().size() == 1, "the game ended")
 		var kept = app.parse_saved(JSON.parse_string(JSON.stringify(app.saved)))
-		ok(kept.games.size() == 1 and bool(kept.games[0].ended) and kept.claims.size() == 1, "all of it is in what gets saved")
+		ok(kept.games.size() == 1 and bool(kept.games[0].ended) and kept.sessions.size() == 1 and kept.claims.is_empty(), "all of it is in what gets saved")
+		var hero = int(app.state.xp.hero)
 		app.remove_game(id)
-		ok(app.games().is_empty() and int(app.state.xp.hero) == 21, "a game taken off: the XP it paid stays")
+		ok(app.games().is_empty() and app.saved.sessions.size() == 1 and int(app.state.xp.hero) == hero, "a game taken off: its workout stays")
+		# The first scoreboards paid claims: such a game becomes its workout once, its claims gone.
+		var old = ScoreGame.new_game("old", "2026-12-06", ScoreGame.team_of("jaguars"), ScoreGame.team_of("bears"), 100)
+		old = ScoreGame.add_score(old, "home", 7, "a").game
+		old = ScoreGame.add_score(old, "away", 3, "b").game
+		old = ScoreGame.add_score(old, "home", 3, "c").game
+		old = ScoreGame.set_done(ScoreGame.set_done(old, "a", true), "c", true)
+		var claims = [{"id": "q1", "questId": "game:old:a", "xp": 21, "claimedAt": 5000, "date": "2026-12-06"},
+			{"id": "q2", "questId": "game:old:c", "xp": 30, "claimedAt": 4000, "date": "2026-12-06"},
+			{"id": "q3", "questId": "todo:x", "xp": 20, "claimedAt": 3000, "date": "2026-12-06"}]
+		var mig = app.parse_saved({"sessions": [], "games": [old], "claims": claims})
+		var ms = ScoreGame.session_in(mig.sessions, "old")
+		ok(ms != null and _reps_of(ms) == [7, 10] and str(ms.date) == "2026-12-06" and int(ms.createdAt) == 4000, "an old game's claims become its workout (from its first tick)", ms)
+		ok(mig.claims.size() == 1 and str(mig.claims[0].questId) == "todo:x", "its claims go, other claims stay", mig.claims)
+		var again = app.parse_saved(JSON.parse_string(JSON.stringify(mig)))
+		ok(again.sessions.size() == 1 and _reps_of(again.sessions[0]) == [7, 10] and int(again.sessions[0].createdAt) == 4000 and again.claims.size() == 1, "read again: nothing changes")
+		var gone = app.parse_saved({"sessions": [], "games": [old], "claims": []})
+		ok(gone.sessions.is_empty(), "a game's workout taken out of the log is not put back by reading the save")
 
 	# Two copies of a save: a game on each side, a score added on one.
 	var base = {"updatedAt": 10, "sessions": [], "games": [past]}

@@ -622,8 +622,8 @@ func clear_done_todos() -> int:
 
 
 ## Mini games (game/score_game.gd): the push-up scoreboard. Stored, never derived; a change saves and redraws.
-## Only a ticked set pays (a claim, as a ticked to-do does), and that works the hero out again. Nothing of the
-## day's plan or missions reads the games.
+## A game's ticked push-ups are one workout in the log (ScoreGame.sync_game, since 2026-12-15); a change to it works
+## the hero out again. The day's plan and the split never read it (Missions.training_of).
 var game_open: String = ""  # the game on the Games page's scoreboard ("" = ScoreGame.current)
 
 func games() -> Array:
@@ -661,14 +661,25 @@ func add_game(date: String, away_typed: String, home_typed: String) -> String:
 	return str(g.id)
 
 
+## A game changed: stored, and its workout (the ticked push-ups, ScoreGame.sync_game) made to match. Only a change
+## of the workout works the hero out again.
+func _game_changed(g: Dictionary) -> void:
+	_put_game(g)
+	var before = state
+	if ScoreGame.sync_game(saved, g, now_ms()):
+		_commit()
+		announce_unlocks(before)
+	else:
+		_games_changed()
+
+
 ## A score for "away" or "home". Returns ScoreGame.add_score's {id, joined, reps} ({} for no such game).
 func game_score(id: String, team: String, pts: int) -> Dictionary:
 	var g = ScoreGame.find(games(), id)
 	if g == null:
 		return {}
 	var r = ScoreGame.add_score(g, team, pts, Rng.uid("p"))
-	_put_game(r.game)
-	_games_changed()
+	_game_changed(r.game)
 	return {"id": r.id, "joined": r.joined, "reps": r.reps}
 
 
@@ -676,12 +687,25 @@ func game_remove_score(id: String, sid: String) -> void:
 	var g = ScoreGame.find(games(), id)
 	if g == null:
 		return
-	_put_game(ScoreGame.remove_score(g, sid))
-	_games_changed()
+	_game_changed(ScoreGame.remove_score(g, sid))
 
 
-## A set of push-ups done (or not). Returns the XP it paid: its push-ups x ScoreGame.XP_PER_PUSHUP the first time
-## it is ticked, else 0.
+## The game's workout now, or null (ScoreGame: its ticked push-ups are one).
+func game_session(id: String):
+	return ScoreGame.session_in(saved.sessions, id)
+
+
+## What ticking (or unticking) a set would change the XP of its game's workout by.
+func game_tick_xp(id: String, sid: String, done: bool) -> int:
+	var g = ScoreGame.find(games(), id)
+	if g == null:
+		return 0
+	var old = game_session(id)
+	return ScoreGame.session_xp(ScoreGame.session_of(ScoreGame.set_done(g, sid, done), old, now_ms())) - ScoreGame.session_xp(old)
+
+
+## A set of push-ups done (or not): it goes into (or out of) the game's workout. Returns what that changed the
+## workout's XP by.
 func game_set_done(id: String, sid: String, done: bool) -> int:
 	var g = ScoreGame.find(games(), id)
 	if g == null:
@@ -692,15 +716,8 @@ func game_set_done(id: String, sid: String, done: bool) -> int:
 			one = s
 	if one == null or bool(one.done) == done:
 		return 0
-	_put_game(ScoreGame.set_done(g, sid, done))
-	var xp = ScoreGame.pay_for(saved.claims, id, one) if done else 0
-	if xp <= 0:
-		_games_changed()
-		return 0
-	var before = state
-	saved.claims.append({"id": Rng.uid("q"), "questId": ScoreGame.claim_id(id, sid), "xp": xp, "claimedAt": now_ms(), "date": today})
-	_commit()
-	announce_unlocks(before)
+	var xp = game_tick_xp(id, sid, done)
+	_game_changed(ScoreGame.set_done(g, sid, done))
 	return xp
 
 
@@ -712,7 +729,7 @@ func game_end(id: String, ended: bool) -> void:
 	_games_changed()
 
 
-## Take a game off the list (the XP its sets paid stays: claims are never taken back).
+## Take a game off the list (its workout stays in the log).
 func remove_game(id: String) -> void:
 	saved.games = games().filter(func(g): return str(g.id) != id)
 	if game_open == id:
@@ -1615,7 +1632,8 @@ func draft_load(discipline: String):
 func lift_today():
 	var out = null
 	for s in saved.sessions:
-		if str(s.get("discipline", "")) == "lift" and str(s.get("date", "")) == today:
+		# (not a game's push-ups: ScoreGame)
+		if str(s.get("discipline", "")) == "lift" and str(s.get("date", "")) == today and not ScoreGame.is_game_session(s):
 			if out == null or float(s.get("createdAt", 0)) >= float(out.get("createdAt", 0)):
 				out = s
 	return out
@@ -2562,6 +2580,8 @@ static func parse_saved(raw):
 	out.todos = Todos.parse(o.get("todos"))
 	out.books = Books.parse(o.get("books"))
 	out.games = ScoreGame.parse(o.get("games"))
+	# (the first scoreboards paid XP claims; their push-ups are workouts now: ScoreGame.migrate)
+	ScoreGame.migrate(out)
 	out["goals"] = LiftGoals.parse(o.get("goals"))
 	# (a Realm played under the first season's rules starts again once, its progress kept: RpgSave.new_season)
 	out.rpg = RpgSave.new_season(o.get("rpg"))
