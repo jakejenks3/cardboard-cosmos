@@ -556,8 +556,22 @@ static func _fill_results() -> void:
 			if not taken.any(func(t): return Xp.normalize_exercise(str(t)) == Xp.normalize_exercise(nm)):
 				names.append({"name": nm, "own": _hist.has(Xp.normalize_exercise(nm))})
 	else:
+		# The lifts of this kind of day the player does, most done first (PrepGuess.usual, 2026-12-16), then the same
+		# muscles.
+		var usual = App.usual_lifts(_date, taken, 8)
+		if not usual.is_empty():
+			var ul = Kit.label(("YOUR %s LIFTS" % App.kind_name_on(_date)).to_upper(), 9, Pal.MUTED, true)
+			ul.set_meta("prep_usual", usual.size())
+			_results.add_child(ul)
+			for un in usual:
+				var sp0 = LiftNames.split(str(un))
+				var k0 = LogWidgets.mini_chip(str(sp0.move) + ("  " + str(sp0.variation) if str(sp0.variation) != "" else ""), false, PrepView._add_lift.bind(str(un)), Pal.LIFT, 8)
+				k0.tooltip_text = "Add %s" % str(un)
+				k0.set_meta("prep_suggest", str(un))
+				k0.set_meta("prep_usual_lift", str(un))
+				_results.add_child(k0)
 		var parts = Prep.area_parts(taken, _kind)
-		names = Prep.area_lifts(parts, App.sessions(), taken, App.pt(), 8)
+		names = Prep.area_lifts(parts, App.sessions(), taken + usual, App.pt(), 8 if usual.is_empty() else 6)
 		if not parts.is_empty():
 			cap = "SAME MUSCLES: " + ", ".join(PackedStringArray(parts.map(func(p): return LiftLibrary.part_name(str(p)).to_lower())))
 	if cap != "":

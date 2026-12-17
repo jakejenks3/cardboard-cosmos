@@ -318,7 +318,8 @@ static func _day_card(a: Dictionary, wu: String, du: String, sh = null) -> Contr
 	c.add(head)
 	# What the day's plan gives each of its muscles, and where the week then
 	# stands against its target (a training focus).
-	var dose = plan.get("doseToday", [])
+	# (targets: shown only with the goals, Slim.GOALS, since 2026-12-16)
+	var dose = plan.get("doseToday", []) if Slim.GOALS else []
 	if bool(a.lift) and not dose.is_empty():
 		var tags = Kit.flow(4)
 		tags.set_meta("ahead_dose", str(a.date))
@@ -428,7 +429,7 @@ static func _fill(sh) -> void:
 		sh.box.add_child(Kit.para("Not enough workouts yet to look ahead. After a few weeks this shows what the next days will probably be.", 13, Pal.MUTED))
 	else:
 		sh.box.add_child(Kit.para("Every day is planned as a lift day. Tap Rest on a day to take it off lifting: its lifts move to the day after and everything after that follows, a day later. Nothing here is logged.", 12, Pal.MUTED))
-		var week = _week_card(days)
+		var week = _week_card(days) if Slim.GOALS else null
 		if week != null:
 			sh.box.add_child(week)
 		for a in days:

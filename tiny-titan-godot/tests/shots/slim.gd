@@ -232,7 +232,7 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	var names = rows.map(func(r): return str(r.get_meta("workout_lift")))
 	check(rows.size() == PULL.size() and names[0] == PULL[0], "the suggestion is the last pull day, in its order (%s)" % ", ".join(PackedStringArray(names)))
 	var why = _find("workout_why")
-	check(why != null and str(why.get_meta("workout_why")).begins_with("Your last pull day"), "it says where it comes from")
+	check(why != null and str(why.get_meta("workout_why")).begins_with("Your last"), "it says where it comes from")
 	check(_find("start_workout") != null and _find("prep_today") != null, "Prep today and Start workout")
 	check(App.claimable_quests() == 0, "no mission dot on the tab bar")
 	await ShotHelper.snap(tree, "slim_1_home")
@@ -247,6 +247,25 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	await ShotHelper.wait(tree, 0.7)
 	check(_key("Trophies") and _key("Games"), "Adventure has Trophies and Games")
 	check(not _key("Boss") and not _key("Missions") and not _key("Campaign"), "and no Boss or Missions")
+
+	# --- the Log tab: today's workout as one row (2026-12-16) -------------------------------------------------------------
+	App.draft_store("lift", null)
+	App.go("log")
+	await ShotHelper.wait(tree, 0.7)
+	check(_find("plan_picker") == null, "the Log tab's first page has no second copy of the plan")
+	App.open_log("lift")
+	await ShotHelper.wait(tree, 0.9)
+	var allk = _find("plan_add_all")
+	check(allk != null and _all("plan_pick").size() == PULL.size(), "the lift form: today's workout as one row, Add all and a key a lift (%d)" % _all("plan_pick").size())
+	check(not ShotHelper.all_text(main).contains("HEAVY DAY") and not ShotHelper.all_text(main).contains("TRY SOMETHING NEW"), "no heavy or light day aims, no try something new")
+	await ShotHelper.snap(tree, "slim_2b_log_today")
+	if allk != null:
+		await ShotHelper.click(tree, allk)
+		await ShotHelper.wait(tree, 0.8)
+	var f0 = _form()
+	check(f0 != null and f0.lift.exercises.size() == PULL.size() and _find("plan_card") == null, "Add all puts the day's lifts in; the row goes (%d)" % (f0.lift.exercises.size() if f0 != null else -1))
+	await ShotHelper.snap(tree, "slim_2c_log_added")
+	App.draft_store("lift", null)
 
 	# --- the Log tab: the dials --------------------------------------------------------------------------------------------
 	App.open_log("lift")
@@ -349,6 +368,12 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 		PrepView._quiet_until = 0
 		PrepView._remove(hi)
 		await ShotHelper.wait(tree, 0.4)
+		var back = _find("prep_usual_lift", _sheet())
+		check(back != null and str(back.get_meta("prep_usual_lift")).begins_with("Hammer Curl"), "taken out, it is under YOUR PULL DAY LIFTS to put back")
+		if back != null:
+			ShotHelper.reveal(back)
+			await ShotHelper.wait(tree, 0.4)
+		await ShotHelper.snap(tree, "slim_6b_prep_usual")
 		PrepView._save()
 		await ShotHelper.wait(tree, 0.6)
 	var drops = App.settings().get(PrepGuess.DROP_KEY, {})

@@ -53,25 +53,34 @@ func run(m: Node, t: SceneTree) -> void:
 " + clip)
 		await ShotHelper.snap(tree, "j_stats_summary_key")
 
-	# Weekly chart: print the last week's stack and hover it.
+	# Weekly chart: print the last week's stack and hover it. (Not on the slimmed Stats page, 2026-12-16.)
 	var wk = _find(func(n): return n is WeeklyXpChart)
-	var last = wk.data[wk.data.size() - 1]
-	var sum = 0
-	for d in TT.DISCIPLINES:
-		sum += int(last.byDiscipline[d])
-	print("WEEKLY last week ", last.week, " total ", last.total, " stack sum ", sum, " nice_max ", wk.nice_max, " by ", last.byDiscipline)
-	var check_total = 0
-	for s in App.sessions():
-		if Dates.week_key(s.date) == last.week:
-			check_total += int(App.state.sessionXp.get(s.id, 0))
-	print("WEEKLY recomputed from sessionXp ", check_total)
-	var w9 = wk.data[9]
-	print("WEEKLY bar 9 ", w9.week, " total ", w9.total)
-	ShotHelper.reveal(wk)
-	await ShotHelper.frames(tree, 2)
-	_hover(wk, Vector2(wk.PAD_L + wk._slot() * 9.5, 60))
-	await ShotHelper.snap(tree, "j_stats_weekly_hover")
+	print("CHECK %s  the weekly XP chart is there only with the goals (Slim.GOALS)" % ["ok" if (wk != null) == Slim.GOALS else "FAIL"])
+	if wk != null:
+		var last = wk.data[wk.data.size() - 1]
+		var sum = 0
+		for d in TT.DISCIPLINES:
+			sum += int(last.byDiscipline[d])
+		print("WEEKLY last week ", last.week, " total ", last.total, " stack sum ", sum, " nice_max ", wk.nice_max, " by ", last.byDiscipline)
+		var check_total = 0
+		for s in App.sessions():
+			if Dates.week_key(s.date) == last.week:
+				check_total += int(App.state.sessionXp.get(s.id, 0))
+		print("WEEKLY recomputed from sessionXp ", check_total)
+		var w9 = wk.data[9]
+		print("WEEKLY bar 9 ", w9.week, " total ", w9.total)
+		ShotHelper.reveal(wk)
+		await ShotHelper.frames(tree, 2)
+		_hover(wk, Vector2(wk.PAD_L + wk._slot() * 9.5, 60))
+		await ShotHelper.snap(tree, "j_stats_weekly_hover")
 
+	if not Slim.GOALS:
+		var order = []
+		for n in ShotHelper.walk(main):
+			if n.has_meta("section") and n is Control and n.is_visible_in_tree():
+				order.append(str(n.get_meta("section")))
+		var li = order.find("lift_card")
+		print("CHECK %s  slimmed Stats: the lifting card first, no IN PERSPECTIVE (%s)" % ["ok" if li == 0 and not order.has("perspective") and not order.has("weekly_xp") else "FAIL", ", ".join(PackedStringArray(order.slice(0, 6)))])
 	var hm = _find(func(n): return n is HeatmapChart)
 	print("HEATMAP last day of grid ", hm.days[hm.days.size() - 1], " today ", App.today, " today in grid ", hm.days.has(App.today), " xp today ", hm.xp.get(App.today, 0))
 	var ti = hm.days.find(App.today)

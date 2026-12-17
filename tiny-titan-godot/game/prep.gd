@@ -329,6 +329,11 @@ static func area_parts(lift_names: Array, kind: String = "") -> Array:
 				out.append(p)
 	for n in lift_names:
 		var p = Missions.part_of(str(n))
+		# (on a day of a kind, a lift of another kind adds nothing: squats in a push day's prep made "same muscles"
+		# offer leg lifts, 2026-12-16)
+		var lk = Missions.kind_of(str(n))
+		if kind != "" and lk != "" and not Missions.fits(lk, kind):
+			continue
 		if p != "" and p != "mobility" and p != "full" and not out.has(p):
 			out.append(p)
 	return out

@@ -87,6 +87,77 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	await ShotHelper.wait(tree, 1.0)
 	check(_section("lift_goals") == null, "no GOALS section before a goal is set")
 
+	# (dated goals are off the screens since 2026-12-15, Slim.GOALS)
+	if Slim.GOALS:
+		await _goal_part()
+
+	# --- reached by a workout: the reel's goal card and the receipt ------------------------------------------------
+	var g = App.goals()[0] if not App.goals().is_empty() else {"reps": 5, "kg": 80.0}
+	var s = App.build_session({"discipline": "lift", "date": App.today, "exercises": [
+		{"name": BENCH, "sets": [{"reps": int(g.reps), "weightKg": float(g.kg)}, {"reps": int(g.reps), "weightKg": float(g.kg)}]},
+		{"name": "Bent Over Row - Barbell", "sets": [{"reps": 8, "weightKg": 60.0}, {"reps": 8, "weightKg": 60.0}, {"reps": 8, "weightKg": 60.0}]}]})
+	App.commit_sessions([s], "Session logged!")
+	await ShotHelper.wait(tree, 1.0)
+	var reel_goal = null
+	var receipt = null
+	for k in range(30):
+		reel_goal = _one("reel_goal")
+		receipt = _one("reel_receipt")
+		if (reel_goal != null or not Slim.GOALS) and receipt != null:
+			break
+		await ShotHelper.wait(tree, 0.5)
+	if Slim.GOALS:
+		check(str(App.goals()[0].done) == App.today, "the goal is marked reached")
+		check(reel_goal != null, "the reel has a GOAL REACHED card")
+	check(receipt != null and int(receipt.get_meta("reel_receipt")) >= 2, "the reel ends with the workout's receipt (%s muscles)" % (str(receipt.get_meta("reel_receipt")) if receipt != null else "no"))
+	if receipt != null:
+		ShotHelper.reveal(receipt)
+		await ShotHelper.wait(tree, 0.4)
+	await ShotHelper.snap(tree, "tracking_5_reel")
+	await _dismiss_reels()
+
+	# --- Journey -> Stats ------------------------------------------------------------------------------------------
+	App.set_journey_tab("stats")
+	App.go("journey")
+	await ShotHelper.wait(tree, 1.2)
+	var ws = _section("weekly_sets")
+	check(ws != null and _all("weekly_part", ws).size() >= 4, "Stats has sets a week over 8 weeks, a row a muscle")
+	check((_one("target_streak") != null) == Slim.GOALS, "with the streak on target (only with the goals)")
+	if ws != null:
+		ShotHelper.reveal(ws)
+		await ShotHelper.wait(tree, 0.4)
+	await ShotHelper.snap(tree, "tracking_6_weekly")
+	var rep = _section("lift_report")
+	check(rep != null and not _all("report_row", rep).is_empty(), "and the lift report, a row a lift")
+	if rep != null:
+		ShotHelper.reveal(rep)
+		await ShotHelper.wait(tree, 0.4)
+	await ShotHelper.snap(tree, "tracking_7_report")
+
+	# --- Journey -> Body -------------------------------------------------------------------------------------------
+	App.set_journey_tab("body")
+	await ShotHelper.wait(tree, 1.0)
+	var bt = _section("body_trend")
+	check(bt != null and _one("body_avg", null, bt) != null and _one("body_rate", null, bt) != null, "Body has the trend: a 7-day average and the change a week")
+	if bt != null:
+		ShotHelper.reveal(bt)
+		await ShotHelper.wait(tree, 0.4)
+	await ShotHelper.snap(tree, "tracking_8_body")
+
+	# --- the Weekly sets sheet -------------------------------------------------------------------------------------
+	DoseView.open()
+	await ShotHelper.wait(tree, 0.8)
+	check(_one("weekly_block", null, _sheet()) != null, "the Weekly sets sheet has the last 8 weeks")
+	await ShotHelper.snap(tree, "tracking_9_dose_sheet")
+	await _close()
+
+	# (missions are off the screens since 2026-12-15, Slim.GOALS)
+	if Slim.GOALS:
+		await _swap_part()
+	print("TRACKING %s" % ("ok" if fails == 0 else "%d FAILED" % fails))
+
+
+func _goal_part() -> void:
 	# --- a goal from the lift's page ---------------------------------------------------------------------------
 	JourneyLifts.open_named(BENCH)
 	await ShotHelper.wait(tree, 0.9)
@@ -117,65 +188,8 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 		await ShotHelper.wait(tree, 0.4)
 	await ShotHelper.snap(tree, "tracking_4_hero_goals")
 
-	# --- reached by a workout: the reel's goal card and the receipt ------------------------------------------------
-	var g = App.goals()[0]
-	var s = App.build_session({"discipline": "lift", "date": App.today, "exercises": [
-		{"name": BENCH, "sets": [{"reps": int(g.reps), "weightKg": float(g.kg)}, {"reps": int(g.reps), "weightKg": float(g.kg)}]},
-		{"name": "Bent Over Row - Barbell", "sets": [{"reps": 8, "weightKg": 60.0}, {"reps": 8, "weightKg": 60.0}, {"reps": 8, "weightKg": 60.0}]}]})
-	App.commit_sessions([s], "Session logged!")
-	await ShotHelper.wait(tree, 1.0)
-	var reel_goal = null
-	var receipt = null
-	for k in range(30):
-		reel_goal = _one("reel_goal")
-		receipt = _one("reel_receipt")
-		if reel_goal != null and receipt != null:
-			break
-		await ShotHelper.wait(tree, 0.5)
-	check(str(App.goals()[0].done) == App.today, "the goal is marked reached")
-	check(reel_goal != null, "the reel has a GOAL REACHED card")
-	check(receipt != null and int(receipt.get_meta("reel_receipt")) >= 2, "the reel ends with the workout's receipt (%s muscles)" % (str(receipt.get_meta("reel_receipt")) if receipt != null else "no"))
-	if receipt != null:
-		ShotHelper.reveal(receipt)
-		await ShotHelper.wait(tree, 0.4)
-	await ShotHelper.snap(tree, "tracking_5_reel")
-	await _dismiss_reels()
 
-	# --- Journey -> Stats ------------------------------------------------------------------------------------------
-	App.set_journey_tab("stats")
-	App.go("journey")
-	await ShotHelper.wait(tree, 1.2)
-	var ws = _section("weekly_sets")
-	check(ws != null and _all("weekly_part", ws).size() >= 4, "Stats has sets a week over 8 weeks, a row a muscle")
-	check(_one("target_streak") != null, "with the streak on target")
-	if ws != null:
-		ShotHelper.reveal(ws)
-		await ShotHelper.wait(tree, 0.4)
-	await ShotHelper.snap(tree, "tracking_6_weekly")
-	var rep = _section("lift_report")
-	check(rep != null and not _all("report_row", rep).is_empty(), "and the lift report, a row a lift")
-	if rep != null:
-		ShotHelper.reveal(rep)
-		await ShotHelper.wait(tree, 0.4)
-	await ShotHelper.snap(tree, "tracking_7_report")
-
-	# --- Journey -> Body -------------------------------------------------------------------------------------------
-	App.set_journey_tab("body")
-	await ShotHelper.wait(tree, 1.0)
-	var bt = _section("body_trend")
-	check(bt != null and _one("body_avg", null, bt) != null and _one("body_rate", null, bt) != null, "Body has the trend: a 7-day average and the change a week")
-	if bt != null:
-		ShotHelper.reveal(bt)
-		await ShotHelper.wait(tree, 0.4)
-	await ShotHelper.snap(tree, "tracking_8_body")
-
-	# --- the Weekly sets sheet -------------------------------------------------------------------------------------
-	DoseView.open()
-	await ShotHelper.wait(tree, 0.8)
-	check(_one("weekly_block", null, _sheet()) != null, "the Weekly sets sheet has the last 8 weeks")
-	await ShotHelper.snap(tree, "tracking_9_dose_sheet")
-	await _close()
-
+func _swap_part() -> void:
 	# --- the free swap -----------------------------------------------------------------------------------------------
 	App.go("home")
 	await ShotHelper.wait(tree, 1.0)
@@ -207,4 +221,3 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 			check(into != null and daily.any(func(m): return str(m.title) == str(into.title)), "and it is the one shown")
 			check(_one("mission_swap") == null, "the swap key is gone for today")
 
-	print("TRACKING %s" % ("ok" if fails == 0 else "%d FAILED" % fails))

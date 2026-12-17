@@ -1377,6 +1377,26 @@ func plan_on(date: String):
 	return null
 
 
+## The lifts the player does on the kind of day `date` is (PrepGuess.usual: a push day's for a push day, the most
+## done first, as done last at that day's gym), none of `taken`: what to add when one is taken out (2026-12-16).
+## [] without a training split or a day kind.
+func usual_lifts(date: String, taken: Array = [], limit: int = 8) -> Array:
+	var p = plan_on(date)
+	var kind = str(p.get("kind", "")) if p != null else ""
+	var cycle = Missions.split_cycle(str(saved.settings.get("split", "")))
+	if kind == "" or cycle.is_empty():
+		return []
+	var before = Missions.training_of(saved.sessions).filter(func(s): return str(s.get("date", "")) < date)
+	return PrepGuess.usual(before, date, pt(), kind, cycle, saved.settings, Gyms.of_day(saved.settings, date), taken, limit)
+
+
+## "Push day", "Leg day"... for `date` ("" when it has no kind).
+func kind_name_on(date: String) -> String:
+	var p = plan_on(date)
+	var kind = str(p.get("kind", "")) if p != null else ""
+	return str(Missions.KIND_NAMES.get(kind, ""))
+
+
 ## The last sets of `lift_name` before `date` ([] when never done).
 func _last_sets_before(lift_name: String, date: String) -> Array:
 	var hist = Missions._history_before(sessions(), lift_name, date)

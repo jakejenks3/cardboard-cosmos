@@ -216,7 +216,8 @@ static func weekly_block(n: int = TrainingReport.WEEKS) -> Control:
 
 ## The on-target streak and its badge: {row}. null without a focus.
 static func streak_row() -> Control:
-	if Dose.build_parts(App.settings()).is_empty():
+	# (weeks on target are a goal: off since 2026-12-16, Slim.GOALS)
+	if not Slim.GOALS or Dose.build_parts(App.settings()).is_empty():
 		return null
 	var st = TrainingReport.streak(App.sessions(), App.pt(), App.settings(), App.today)
 	var on = int(st.now) > 0

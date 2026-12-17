@@ -92,7 +92,9 @@ func _run() -> void:
 	ok(not LiftTrend.next_target(_sets(3, 7, 80.0), step).has("range"), "untagged sets aim as before")
 
 	# --- the plan tags a build lift, and the rotation hint ----------------------------------------------------------
-	var settings = {"focus": "upper", "weightUnit": "kg", "split": "auto"}
+	# (switched on: off unless switched on since the app was slimmed, 2026-12-16)
+	var settings = {"focus": "upper", "weightUnit": "kg", "split": "auto", "repRanges": true}
+	ok(Missions.ranges_on({}) == Slim.GOALS and Missions.ranges_on({"repRanges": true}), "heavy and light days: off unless switched on (slimmed)")
 	var press = []
 	for k in range(7):
 		press.append(_lift(28 - k * 4, {bench: _sets(3, 6, 80.0), "Bench Press - Dumbbell" if k == 0 else bench + "x": _sets(1, 1, 1.0)}))

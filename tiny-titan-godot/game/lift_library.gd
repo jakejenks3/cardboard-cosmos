@@ -603,6 +603,8 @@ static func merge_stats(keys: Array, all: Dictionary):
 static func guess_part(key: String) -> String:
 	var rules = [
 		["stretch", "mobility"], ["mobility", "mobility"],
+		# (2026-12-16: "Oblique Raise" was read as a shoulder raise and made a leg day count as a push day)
+		["oblique", "core"], ["side bend", "core"], ["sit-up", "core"], ["ab wheel", "core"],
 		["curl", "biceps"], ["tricep", "triceps"], ["pushdown", "triceps"], ["calf", "calves"], ["squat", "quads"],
 		["lunge", "quads"], ["deadlift", "back"], ["row", "back"], ["pulldown", "back"], ["pull-up", "back"],
 		["bench", "chest"], ["fly", "chest"], ["push-up", "chest"], ["press", "shoulders"], ["raise", "shoulders"],

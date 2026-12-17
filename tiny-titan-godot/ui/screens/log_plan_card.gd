@@ -168,6 +168,8 @@ static func build(ed: LogLiftEditor):
 	var f = ed._form()
 	if f == null or str(f.discipline) != "lift" or str(f.date) != App.today:
 		return null
+	if not Slim.GOALS:
+		return _today_row(ed)
 	var plan = App.plan()
 	var others = _others(ed)
 	var rows = Missions.picks(plan, others, App.today)
@@ -200,11 +202,82 @@ static func build(ed: LogLiftEditor):
 	return c
 
 
+## SLIMMED (2026-12-16, the user: "go through another round of cleanup"): the form's card is only TODAY'S WORKOUT as
+## the Hero tab has it (WorkoutCard.today_list: the prep, else the suggestion), the lifts of it not in this workout
+## and not done today: "Add all" while the workout is empty (meta `plan_add_all`), and a key a lift (meta `plan_pick`
+## = the lift, as before; LogLiftEditor.plan_toggle). No aims, no other ways, no "try something new": the old card
+## repeated the Hero tab's plan with its own aims.
+static func _today_row(ed: LogLiftEditor):
+	var tl = WorkoutCard.today_list()
+	var list: Array = tl.list
+	if list.is_empty():
+		return null
+	var here = {}
+	for e in ed.exercises:
+		here[Xp.normalize_exercise(str(e.name))] = true
+		here["m:" + Xp.normalize_exercise(Missions.move_of(str(e.name)))] = true
+	var others = _others(ed)
+	var left = []
+	for x in list:
+		var n = str(x.name)
+		if here.has(Xp.normalize_exercise(n)) or here.has("m:" + Xp.normalize_exercise(Missions.move_of(n))):
+			continue
+		if _done_other(n, others):
+			continue
+		left.append(n)
+	if left.is_empty():
+		return null
+	var count = Kit.tag("%d to add" % left.size(), Pal.LIFT, true, 12)
+	count.set_meta("plan_count", list.size() - left.size())
+	var c = Kit.section("plan_card", "TODAY'S WORKOUT", "lift", Pal.LIFT, _note(count), Callable(), 6, 10)
+	c.set_meta("plan_card", true)
+	var plan = App.plan()
+	var label = str(plan.get("label", ""))
+	var head = Kit.clip(("YOUR PREP" if bool(tl.prepped) else "SUGGESTED") + (" · " + label.to_upper() if label != "" else ""), 11, Pal.MUTED, true)
+	head.set_meta("plan_head", bool(tl.prepped))
+	c.add(head)
+	if ed.exercises.is_empty():
+		var all = Kit.button("Add all %d" % left.size(), "good", ed.add_planned.bind(left), "md", "plus")
+		all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		all.set_meta("plan_add_all", left.size())
+		c.add(all)
+	var flow = Kit.flow(5)
+	for n in left:
+		var sp = LiftNames.split(n)
+		var k = LogWidgets.mini_chip("+ " + str(sp.move) + ("  " + str(sp.variation) if str(sp.variation) != "" else ""), false, ed.plan_toggle.bind(n), Pal.LIFT, 8)
+		# (the same unseen name in every state, the lift: the rebuild finds the key again)
+		k.tooltip_text = "Plan: %s" % n
+		k.set_meta("plan_pick", n)
+		k.set_meta("plan_state", "add")
+		flow.add_child(k)
+	c.add(flow)
+	return c
+
+
+## Done today in another saved workout (by name or movement)?
+static func _done_other(n: String, others: Array) -> bool:
+	var k = Xp.normalize_exercise(n)
+	var mk = Xp.normalize_exercise(Missions.move_of(n))
+	for s in Missions.training_of(others):
+		if str(s.get("date", "")) != App.today or str(s.get("discipline", "")) != "lift":
+			continue
+		for ex in s.get("exercises", []):
+			if LiftTrend.real_sets(ex.get("sets", [])).is_empty():
+				continue
+			var en = str(ex.get("name", ""))
+			if Xp.normalize_exercise(en) == k or Xp.normalize_exercise(Missions.move_of(en)) == mk:
+				return true
+	return false
+
+
 ## The card of the Log tab's first screen, or null: what of the day's plan is
 ## still to do. A row's key (and each of its ways) opens the lift form with
 ## that lift in the workout; one that the workout kept from earlier already
 ## holds is ticked.
 static func picker():
+	# (slimmed 2026-12-16: the Hero tab's TODAY'S WORKOUT and the lift form's card are enough)
+	if not Slim.GOALS:
+		return null
 	var plan = App.plan()
 	var sessions = App.sessions()
 	var rows = Missions.picks(plan, sessions, App.today).filter(func(r): return str(r.done) == "")

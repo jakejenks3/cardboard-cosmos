@@ -170,23 +170,24 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	await _open_card()
 	sh = _sheet()
 	st = ShotHelper.all_text(sh) if sh != null else ""
-	check(not st.contains("Rest day") and st.contains("Every day is planned as a lift day") and st.contains("Counts a lift every day") and st.contains("Bench Press") and st.contains("Pull-up"), "the sheet: no rest day, the press on the next push day, a pull-up beside the pulldown")
+	# (2026-12-16: the targets, and the focus's added lifts on copied days, show only with the goals: Slim.GOALS)
+	check(not st.contains("Rest day") and st.contains("Every day is planned as a lift day") and (not Slim.GOALS or (st.contains("Counts a lift every day") and st.contains("Bench Press") and st.contains("Pull-up"))), "the sheet: no rest day, every day a lift day")
 	# The plan in numbers: the week it leads to, and what each day gives its muscles.
 	var week_card = _find("ahead_week", sh)
 	var wt = ShotHelper.all_text(week_card) if week_card != null else ""
-	check(week_card != null and wt.contains("IF IT GOES AS PLANNED") and wt.contains("Chest") and wt.contains("Triceps"), "the week the plan leads to, in sets per muscle being built")
+	check((week_card != null and wt.contains("IF IT GOES AS PLANNED") and wt.contains("Chest") and wt.contains("Triceps")) if Slim.GOALS else week_card == null, "the week the plan leads to, in sets per muscle being built (only with the goals)")
 	var chest_sum = 0.0
 	for a in days:
 		chest_sum += float(a.week.get("chest", 0.0))
 	# (2026-12-15: a day copied from the player's own days, PrepGuess, is not topped up by the focus; only then)
 	var copied = days.any(func(a): return bool(a.plan.get("guessed", false)))
 	check(copied or chest_sum / float(days.size()) >= 10.0, "the planned days give the chest its weekly sets (%s a week%s)" % [Dosage._n(chest_sum / float(days.size())), ", copied days" if copied else ""])
-	check(_all("ahead_dose", sh).size() >= 3 and st.contains("Chest +") and st.contains("Back +"), "each lift day says what it adds to each of its muscles")
+	check((_all("ahead_dose", sh).size() >= 3 and st.contains("Chest +") and st.contains("Back +")) if Slim.GOALS else _all("ahead_dose", sh).is_empty(), "each lift day says what it adds to each of its muscles (only with the goals)")
 	var tag_words = ""
 	for tag_row in _all("ahead_dose", sh):
 		tag_words += ShotHelper.all_text(tag_row) + "
 "
-	check(tag_words.contains("Chest +") and tag_words.contains("/10-16") and _all("ahead_why", sh).size() >= 3, "against the whole range of the week (the chest: 10-16), with a key to what counts")
+	check(not Slim.GOALS or (tag_words.contains("Chest +") and tag_words.contains("/10-16") and _all("ahead_why", sh).size() >= 3), "against the whole range of the week (the chest: 10-16), with a key to what counts")
 	check(st.contains("Running") and st.contains("aim 5.5 km"), "and the run with the distance to aim for")
 	await ShotHelper.snap(tree, "ahead_5_sheet_focus")
 	if sh != null:

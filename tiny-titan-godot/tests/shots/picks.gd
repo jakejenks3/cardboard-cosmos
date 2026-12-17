@@ -152,6 +152,10 @@ func tap(find: Callable, what: String, at_y: float = -1.0) -> void:
 func run(m: Node, t: SceneTree) -> void:
 	main = m
 	tree = t
+	# (2026-12-16: the plan card this walkthrough is about is slimmed to one row, TODAY'S WORKOUT, checked by slim.gd)
+	if not Slim.GOALS:
+		print("PICKS: the old plan card is off while Slim.GOALS is false; tests/shots/slim.gd checks the row")
+		return
 	# The demo player trains by the weekday: take out what it did on this
 	# weekday, today included, so the day's plan is this walkthrough's own.
 	var clean = App.saved.duplicate(true)

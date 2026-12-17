@@ -141,7 +141,8 @@ func _build_slim(s: Dictionary) -> void:
 	if coming != null:
 		add_child(coming)
 	add_child(WorkoutCard.body_card())
-	var review = WeekReview.card()
+	# (LAST WEEK said each muscle's sets against the focus's targets: off since 2026-12-16, with the goals)
+	var review = WeekReview.card() if Slim.GOALS else null
 	if review != null:
 		add_child(review)
 	var sessions = App.sessions()

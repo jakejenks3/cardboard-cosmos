@@ -395,24 +395,32 @@ static func off_moves(plan: Dictionary, to: String = "tomorrow") -> String:
 	return "%s move%s to %s" % [off_what(plan), "s" if str(plan.get("label", "")) != "" else "", to]
 
 
-## The kind of one day's lifting in a split: the kind most of its working
-## exercises belong to (PT aside), or "" when none does.
+## The kind of a day's lifting: the kind with the most working sets (a PT lift, a stretch or a lift of any day counts
+## nothing), the day's first two lifts that have a kind counting half as much again; a tie goes to the kind seen
+## first. So a leg day with a few shoulder and arm lifts after its squats stays a leg day (2026-12-16: such a day,
+## counted lift by lift, was a push day, and the push day's suggestion copied its squats).
 static func kind_of_day(exercises: Array, cycle: Array, marks: Dictionary = {}) -> String:
 	var count = {}
 	var order = []
+	var lead = 0
 	for ex in exercises:
 		var n = str(ex.get("name", ""))
-		if Pt.is_pt(marks, n) or LiftTrend.real_sets(ex.get("sets", [])).is_empty():
+		var real = LiftTrend.real_sets(ex.get("sets", []))
+		if Pt.is_pt(marks, n) or real.is_empty():
 			continue
 		var lk = kind_of(n)
-		for k in cycle:
-			if fits(lk, str(k)):
-				count[k] = int(count.get(k, 0)) + 1
-				if not order.has(k):
-					order.append(k)
+		var hits = cycle.filter(func(k): return fits(lk, str(k)))
+		if hits.is_empty():
+			continue
+		var w = float(real.size()) * (1.5 if lead < 2 else 1.0)
+		lead += 1
+		for k in hits:
+			count[k] = float(count.get(k, 0.0)) + w
+			if not order.has(k):
+				order.append(k)
 	var best = ""
 	for k in order:
-		if best == "" or int(count[k]) > int(count[best]):
+		if best == "" or float(count[k]) > float(count[best]) + 0.001:
 			best = k
 	return best
 
@@ -1421,9 +1429,15 @@ static func _tag_steps(l: Dictionary, settings: Dictionary, hist: Dictionary, to
 
 ## Heavy and light days (LiftTrend.RANGES) for a lift of a muscle being built: its sets, and those of every
 ## way to do it, say which range they are planned for, so whatever makes an aim of them aims inside it.
-## Off with settings.repRanges == false, and for physical therapy, bands, holds and bodyweight.
+## Off with settings.repRanges == false, and for physical therapy, bands, holds and bodyweight. Since the app was
+## slimmed (Slim.GOALS false, 2026-12-16) it is off unless switched on: the aims go up from last time's own sets.
+static func ranges_on(settings: Dictionary) -> bool:
+	var v = settings.get("repRanges")
+	return Slim.GOALS if v == null else bool(v)
+
+
 static func _tag_ranges(l: Dictionary, settings: Dictionary) -> void:
-	if settings.get("repRanges", true) == false or str(l.get("mode", "")) != "build" or bool(l.get("pt", false)):
+	if not ranges_on(settings) or str(l.get("mode", "")) != "build" or bool(l.get("pt", false)):
 		return
 	if l.get("last") is Dictionary:
 		var r = LiftTrend.next_range(l.last.get("sets", []))

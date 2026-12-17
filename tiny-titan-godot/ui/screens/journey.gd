@@ -420,12 +420,50 @@ func _copy_dosage() -> void:
 
 
 func _build_stats() -> void:
+	# SLIMMED (2026-12-16, the user: "go through another round of cleanup"): how the lifts are going comes first
+	# (the lifting card, the lift report), then the other disciplines, the sets a week, the totals and consistency;
+	# the weekly XP chart and "in perspective" are left out; the summary, recaps and then & now come last.
+	if not Slim.GOALS:
+		var s = App.state
+		var by = s.totals.byDiscipline
+		if int(by.lift) > 0:
+			add_child(lift_card(s, App.sessions(), App.weight_unit(), _exercise, _pick_exercise))
+		var rsec = TrackingViews.report_card()
+		if rsec != null:
+			add_child(rsec)
+		if int(by.climb) > 0:
+			add_child(ClimbCard.build(s, App.sessions()))
+		if int(by.run) > 0:
+			add_child(run_card(s, App.sessions(), App.distance_unit()))
+		var wsec = TrackingViews.weekly_card()
+		if wsec != null:
+			add_child(wsec)
+		_stats_totals()
+		_stats_charts(false)
+		if Reading.pages(s) > 0:
+			add_child(_reading_card(s))
+		_stats_misc()
+		_stats_summary()
+		_stats_recaps()
+		_then_now()
+		return
+	_then_now()
+	_stats_recaps()
+	_stats_summary()
+	_stats_totals()
+	_stats_weekly()
+	_stats_charts(true)
+	_stats_perspective()
+	_stats_disciplines()
+	_stats_misc()
+
+
+## RECAPS: a week or a month as one poster.
+func _stats_recaps() -> void:
 	var s = App.state
 	var sessions = App.sessions()
 	var t = s.totals
 	var du = App.distance_unit()
-
-	_then_now()
 
 	# --- recaps: a week or a month as one poster --------------------------------------
 	# (a wood-brown sign: the Journey tab's sky blue made the sign navy, the old look)
@@ -439,6 +477,14 @@ func _build_stats() -> void:
 	rc.add(rrow)
 	add_child(rc)
 
+
+## TRAINING SUMMARY: the training as text to paste into a chat.
+func _stats_summary() -> void:
+	var s = App.state
+	var sessions = App.sessions()
+	var t = s.totals
+	var du = App.distance_unit()
+
 	# --- the training dose as text, to paste into a chat (game/dosage.gd) -------------
 	var dc = Kit.section("summary", "TRAINING SUMMARY", "log", Pal.LIFT, null, Callable(), 6, 10)
 	var drow = Kit.hbox(8)
@@ -451,6 +497,14 @@ func _build_stats() -> void:
 	drow.add_child(Kit.vcenter(dkey))
 	dc.add(drow)
 	add_child(dc)
+
+
+## TOTALS as big-number tiles.
+func _stats_totals() -> void:
+	var s = App.state
+	var sessions = App.sessions()
+	var t = s.totals
+	var du = App.distance_unit()
 
 	# --- totals as big-number tiles ---------------------------------------------
 	# (no hours trained: NO TIME IN THE APP, 2026-11-30; the weight lifted in all instead)
@@ -473,22 +527,46 @@ func _build_stats() -> void:
 	tsec.add(_tiles(tiles))
 	add_child(tsec)
 
-	# --- weekly sets over 8 weeks, the streak on target, the lift report ----------------
-	var wsec = TrackingViews.weekly_card()
-	if wsec != null:
-		add_child(wsec)
-	var rsec = TrackingViews.report_card()
-	if rsec != null:
-		add_child(rsec)
 
+## Sets a week over 8 weeks, and the lift report.
+func _stats_weekly() -> void:
+	var s = App.state
+	var sessions = App.sessions()
+	var t = s.totals
+	var du = App.distance_unit()
+
+	# --- weekly sets over 8 weeks, the streak on target, the lift report ----------------
+	# (slimmed: the lift report first, it is about how the lifts go)
+	var wsec = TrackingViews.weekly_card()
+	var rsec = TrackingViews.report_card()
+	for x in ([rsec, wsec] if not Slim.GOALS else [wsec, rsec]):
+		if x != null:
+			add_child(x)
+
+
+## The weekly XP chart (only with `xp`) and the consistency calendar.
+func _stats_charts(xp: bool) -> void:
+	var s = App.state
+	var sessions = App.sessions()
+	var t = s.totals
+	var du = App.distance_unit()
 	# --- charts ---------------------------------------------------------------------
-	var wcard = Kit.section("weekly_xp", "WEEKLY XP", "star", Pal.ACCENT, null, Callable(), 6, 10)
-	wcard.add(Charts.weekly_xp(_weekly_points(sessions, s)))
-	add_child(wcard)
+	if xp:
+		var wcard = Kit.section("weekly_xp", "WEEKLY XP", "star", Pal.ACCENT, null, Callable(), 6, 10)
+		wcard.add(Charts.weekly_xp(_weekly_points(sessions, s)))
+		add_child(wcard)
 
 	var hcard = Kit.section("consistency", "CONSISTENCY", "calendar", Pal.GOOD, null, Callable(), 6, 10)
 	hcard.add(Charts.heatmap(s.xpByDate, App.today))
 	add_child(hcard)
+
+
+## IN PERSPECTIVE: one tile per fact.
+func _stats_perspective() -> void:
+	var s = App.state
+	var sessions = App.sessions()
+	var t = s.totals
+	var du = App.distance_unit()
 
 	# --- in perspective: one tile per fact -----------------------------------------
 	# (Not the distance ridden: cycling is kept in the Miscellaneous area. Not the
@@ -510,6 +588,14 @@ func _build_stats() -> void:
 		psec.add(g)
 		add_child(psec)
 
+
+## A card per discipline: lifting, climbing, running, reading.
+func _stats_disciplines() -> void:
+	var s = App.state
+	var sessions = App.sessions()
+	var t = s.totals
+	var du = App.distance_unit()
+
 	# --- one card per discipline ------------------------------------------------------
 	var by = t.byDiscipline
 	if int(by.lift) > 0:
@@ -521,6 +607,16 @@ func _build_stats() -> void:
 	# Reading (game/reading.gd), once any page was logged.
 	if Reading.pages(s) > 0:
 		add_child(_reading_card(s))
+
+
+## Miscellaneous: cycling and the misc activities.
+func _stats_misc() -> void:
+	var s = App.state
+	var sessions = App.sessions()
+	var t = s.totals
+	var du = App.distance_unit()
+	var by = t.byDiscipline
+
 	# Miscellaneous, last and small: cycling and the misc activities (a vest
 	# walk), each a line once it was ever logged; a tap opens its numbers.
 	var side = []

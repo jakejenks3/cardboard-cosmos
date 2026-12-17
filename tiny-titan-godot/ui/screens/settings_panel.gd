@@ -366,7 +366,7 @@ func _build_focus() -> void:
 		rl.add_child(Kit.label("Heavy and light days", 14, null, true))
 		rl.add_child(Kit.para("Lifts for the muscles you build take turns: a heavy day of 6 to 8 reps, then a light day of 10 to 12. The aims follow it.", 11, Pal.MUTED))
 		rr.add_child(rl)
-		var rsw = Kit.switch(st.get("repRanges", true) != false, _on_rep_ranges, "Take turns between heavy and light days")
+		var rsw = Kit.switch(Missions.ranges_on(st), _on_rep_ranges, "Take turns between heavy and light days")
 		rsw.set_meta("rep_ranges", true)
 		rr.add_child(Kit.vcenter(rsw))
 		card.add(rr)

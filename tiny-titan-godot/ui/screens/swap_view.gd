@@ -99,8 +99,29 @@ static func _open(lift_name: String, from: String, taken: Array, on_pick: Callab
 		for w in ways:
 			box.add_child(_row(str(w)))
 			shown.append(str(w))
+	# This kind of day's lifts (PrepGuess.usual, 2026-12-16): first for a lift that does not belong on the day (a squat
+	# on a push day), else after the same muscle's.
+	var day = date if date != "" else App.today
+	var kind_usual = []
+	for un in App.usual_lifts(day, _taken + shown + [_lift] + ([_from] if _from != "" else []), 6):
+		var hn = _here(str(un))
+		if hn != "" and not kind_usual.has(hn) and not shown.has(hn):
+			kind_usual.append(hn)
+	var plan_kind = str(App.plan_on(day).get("kind", "")) if App.plan_on(day) != null else ""
+	var off_day = plan_kind != "" and PrepGuess.fit_of(_lift, plan_kind, {}) == "off"
+	var put_usual = func():
+		if kind_usual.is_empty():
+			return
+		var kh = Kit.sub_head(("YOUR %s LIFTS" % App.kind_name_on(day)).to_upper(), Pal.LIFT)
+		kh.set_meta("swap_kind_usual", kind_usual.size())
+		box.add_child(kh)
+		for un in kind_usual:
+			box.add_child(_row(str(un)))
+			shown.append(str(un))
+	if off_day:
+		put_usual.call()
 	var part = str(Missions.part_of(_lift))
-	if part != "" and part != "mobility" and part != "full":
+	if part != "" and part != "mobility" and part != "full" and not off_day:
 		var same = []
 		for e in Prep.area_lifts([part], App.sessions(), _taken + shown + ([_from] if _from != "" else []), App.pt(), 10 if _gym != null else 6):
 			var en = _here(str(e.name))
@@ -110,6 +131,8 @@ static func _open(lift_name: String, from: String, taken: Array, on_pick: Callab
 			box.add_child(Kit.sub_head("SAME MUSCLE · " + LiftLibrary.part_name(part).to_upper(), JourneyLifts.part_color(part)))
 			for en in same:
 				box.add_child(_row(str(en)))
+	if not off_day:
+		put_usual.call()
 	box.add_child(Kit.sub_head("ANOTHER LIFT", Pal.SECOND))
 	var line = Kit.hbox(6)
 	var search = Kit.input("", "Search or type a lift")

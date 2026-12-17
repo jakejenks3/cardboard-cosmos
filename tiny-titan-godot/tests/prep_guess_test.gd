@@ -50,17 +50,28 @@ func _init() -> void:
 
 	var g = PrepGuess.likely(log, today, {}, "pull", cycle, {}, null)
 	var got = names_of(g)
-	ok(got == ["Bent Over Row - Barbell", "Bicep Curl - Reclined", "Lat Pulldown - Single arm home", "Hammer Curl - Plate", "Face Pull - Cable", "Shrug - Dumbbell"], "the last pull day in its order, and a movement of both days before it", got)
+	# (2026-12-16: the movements of the last 4 pull days done on two of them or on the newest, in their usual order)
+	ok(got.size() == 6 and got.slice(0, 3) == ["Bent Over Row - Barbell", "Bicep Curl - Reclined", "Lat Pulldown - Single arm home"] and got.has("Shrug - Dumbbell") and got.has("Face Pull - Cable") and got.has("Hammer Curl - Plate"), "the pull days' movements: on two of them or on the newest", got)
 	ok(not got.has("Rear Delt Fly - Dumbbell"), "a movement of one older day only is left out")
 	ok(str(g[3].name) == "Hammer Curl - Plate", "a movement the way it was done last")
-	ok(bool(g[0].get("fromDays", false)) and str(g[0].why).begins_with("Your last pull day"), "said where it comes from", g[0].why)
+	ok(bool(g[0].get("fromDays", false)) and str(g[0].why) == "Your last 4 pull days", "said where it comes from", g[0].why)
 	ok(g[0].last.sets.size() == 2 and str(g[0].last.date) == "2026-12-06", "last time's sets", g[0].last)
 
-	# a replaced movement: on both older days but its body part came in new on the newest
-	var log2 = log.duplicate()
-	log2[7] = lift_day("2026-12-06", ["Bent Over Row - Barbell", "Bicep Curl - Reclined", "Lat Pulldown - Single arm home", "Hammer Curl - Plate", "Upright Row - Barbell"])
-	var got2 = names_of(PrepGuess.likely(log2, today, {}, "pull", cycle, {}, null))
-	ok(not got2.has("Shrug - Dumbbell") or Missions.part_of("Upright Row - Barbell") != Missions.part_of("Shrug - Dumbbell"), "a movement replaced on the newest day stays out", got2)
+	# A leg day with a few upper lifts after its squats stays a leg day, and lends a push day nothing (2026-12-16, the
+	# user: "it gave me a bunch of leg stuff on push day").
+	var mixed = lift_day("2026-12-08", ["Squat - Barbell", "Calf Raise - Barbell", "Leg Curl - Lying", "Oblique Raise - Dumbbell", "Tricep Pushdown - Rope", "Overhead Press - Barbell", "Lateral Raise - Dumbbell"])
+	ok(Missions.kind_of_day(mixed.exercises, cycle) == "legs", "squats first and a few push lifts after: a leg day", Missions.kind_of_day(mixed.exercises, cycle))
+	ok(PrepGuess.fit_of("Oblique Raise - Dumbbell", "push", {}) == "any" and PrepGuess.fit_of("Squat - Barbell", "push", {}) == "off" and PrepGuess.fit_of("Bench Press - Barbell", "push", {}) == "in", "an oblique raise goes with any day, a squat is not a push day's")
+	var log5 = log.duplicate()
+	log5[6] = lift_day("2026-12-07", PUSH + ["Squat - Barbell", "Calf Raise - Barbell"])
+	var push5 = names_of(PrepGuess.likely(log5, "2026-12-10", {}, "push", cycle, {}, null))
+	ok(push5.has("Bench Press - Barbell") and not push5.has("Squat - Barbell") and not push5.has("Calf Raise - Barbell"), "leg lifts on the newest push day once: not suggested for a push day", push5)
+	var log6 = log.duplicate()
+	log6[2] = lift_day("2026-12-01", PUSH + ["Wrist Curl - Dumbbell"])
+	log6[5] = lift_day("2026-12-04", PUSH + ["Wrist Curl - Dumbbell"])
+	ok(names_of(PrepGuess.likely(log6, "2026-12-10", {}, "push", cycle, {}, null)).has("Wrist Curl - Dumbbell"), "a lift of any day on two push days: suggested")
+	var usual = PrepGuess.usual(log5, "2026-12-10", {}, "push", cycle, {}, null, ["Bench Press - Dumbbell"])
+	ok(not usual.has("Squat - Barbell") and not usual.any(func(n): return Missions.move_of(str(n)) == "Bench Press") and usual.has("Lateral Raise - Dumbbell"), "a push day's usual lifts to add: none of another kind, none already in", usual)
 
 	# taken out of the suggestion twice: left out until it is logged again
 	var st = {}
@@ -101,11 +112,11 @@ func _init() -> void:
 	var old = Missions.day_plan(log, today, {}, {"split": "pull_push_legs", "focus": "upper"})
 	ok(not bool(old.guessed), "without settings.guess the plan is as before")
 
-	# at a gym: its days first
-	var gym = {"id": "y", "name": "Y", "station": "LF", "gear": ["cable", "machine"], "brands": {"cable": ["LF"], "machine": ["Hammer Strength"]}}
+	# at a gym that cannot do a lift: its family's lift done there (a machine row at home becomes the bent over row)
+	var home = {"id": "home", "name": "Home", "station": "Home", "gear": ["cable"], "brands": {"cable": ["Home"]}}
 	var log4 = log.duplicate()
-	log4.append(lift_day("2026-11-20", ["Seated Row - Hammer Strength machine", "Lateral Raise - LF cable", "Bicep Curl - Bayesian LF cable"]))
-	var at_y = PrepGuess.likely(log4, today, {}, "pull", cycle, {"dayGyms": {}}, gym)
-	ok(names_of(at_y).has("Seated Row - Hammer Strength machine"), "at a gym, its own pull day comes first", names_of(at_y))
+	log4[7] = lift_day("2026-12-06", ["Seated Row - Hammer Strength machine", "Bicep Curl - Reclined", "Lat Pulldown - Single arm home", "Hammer Curl - Plate"])
+	var at_home = names_of(PrepGuess.likely(log4, today, {}, "pull", cycle, {"dayGyms": {"2026-12-03": "home"}, "gyms": [home]}, home))
+	ok(at_home.has("Bent Over Row - Barbell") and not at_home.has("Seated Row - Hammer Strength machine"), "at home, the machine row becomes the row done at home", at_home)
 	print("PREPGUESS: %d/%d passed" % [passed, total])
 	quit(0 if passed == total else 1)

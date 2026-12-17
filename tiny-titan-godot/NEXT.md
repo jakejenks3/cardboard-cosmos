@@ -1,4 +1,4 @@
-# Next up (handoff written 2026-11-29, updated 2026-12-15)
+# Next up (handoff written 2026-11-29, updated 2026-12-16)
 
 Read CLAUDE.md first: it holds every feature, rule and change so far. This file is only the to-do list the last
 session left.
@@ -86,6 +86,12 @@ sections"; a first round shipped in build 20261129-084331, see CLAUDE.md "Polish
   36 lifts exactly right against 20 before, of about 76 suggested); whether the wheels feel right on the iPhone (never
   tried there); whether "Lat Pulldown - LF machine" at the third gym was really a machine or the LF cable stack; whether the
   heavy / light rep switch in the aims (2x6 after 10, 9) is part of why preps got retyped.
+
+- [x] 2026-12-16: SECOND CLEANUP (CLAUDE.md "THE SECOND ROUND"): push day no longer suggests leg lifts (a day's kind by its
+  working sets, the first lifts counting more; a lift must fit the day's kind); "YOUR PUSH DAY LIFTS" to replace one in
+  the prep, the Log tab and the swap sheet; the Log tab's two plan lists made one row with "Add all"; heavy / light
+  aims, the LAST WEEK review and Coming up's target tags off; Journey -> Stats starts with lifting. Ask: does push / pull
+  / legs now match what they would have picked for a week; anything else that feels like clutter.
 
 ## Ideas the user has seen and not yet picked (for giving the app to other people)
 First run that asks what they do and their focus (today it defaults to the owner's "upper body first"); a warning

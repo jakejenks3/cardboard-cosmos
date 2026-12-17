@@ -1854,10 +1854,9 @@ is the Windows handoff.
     keeps the kit and the heaviest dumbbells. A brand used at the day's gym and not listed is added by itself, with a
     toast (`App._learn_gym_brands`). The user's third gym: cables LF, machines Hammer Strength and LF.
   - THE DAY'S SUGGESTION FROM THE PLAYER'S OWN DAYS: `game/prep_guess.gd` (`PrepGuess`, pure). On with `settings.guess` ==
-    "recent" (the default from `App.empty_saved`). `Missions.day_plan` asks `PrepGuess.likely` first: the last `DAYS` 3
-    days of the day's kind (at the day's gym first, `days_of_kind`), every movement of the newest in its order, plus a
-    movement of both older days whose body part got nothing new on the newest; each the way done last (there first);
-    `MAX_LIFTS` 8; why "Your last pull day: Saturday"; entries flagged `fromDays`. `plan.guessed`; then no focus extras, no
+    "recent" (the default from `App.empty_saved`). `Missions.day_plan` asks `PrepGuess.likely` first: the day's kind's
+    recent days (how it picks since 2026-12-16: see "THE SECOND ROUND" below); each the way done last (there first);
+    `MAX_LIFTS` 8; entries flagged `fromDays`. `plan.guessed`; then no focus extras, no
     optional marks, no rest-by-gap retry. With no day of the kind, the old guess. `Prep.from_plan` keeps a `fromDays` lift
     as it is (and its `idea`), WITH LAST TIME'S SETS, every one (the warm-up too), not an aim: the user's sets are steady
     ("135, 185, 225 for 5") and the aim's heavy / light switch made "2x6 @ 55" of a day of 10s. The step up is the Log
@@ -1880,6 +1879,41 @@ is the Windows handoff.
     LF lifts done at their LF gym).
   - Tests: lift_spec_test, prep_guess_test, gyms_test (brands), day_deck_test and weekly_boss_test (the morning text
     follows Slim); walkthrough `tests/shots/slim.gd` (year data, also --fingers).
+  - THE SECOND ROUND (2026-12-16, the user: "go through another round of cleanups... suggestions still don't work. it gave
+    me a bunch of leg stuff on push day. and then no good suggestions otherwise to replace those").
+    - WHY LEGS ON A PUSH DAY: the user's Dec 13 (a squat, calf raises and a press tacked on at the end) was read as a push
+      day: `Missions.kind_of_day` counted EXERCISES and an oblique raise was guessed "shoulders" (push). Now it counts
+      WORKING SETS of each kind, the first two kinded lifts of the day ×1.5 (what a day starts with is what it is for),
+      a tie goes to the kind seen first; `LiftLibrary.guess_part` has oblique, side bend, sit-up and ab wheel as core.
+    - THE SUGGESTION (`PrepGuess`, its head comment is the contract): the newest `DAYS` 4 days of the kind (any gym: the
+      gym-first pick pulled month-old home days), each movement tallied with how many of those days had it; a lift must
+      FIT the day: `fit_of(lift, kind, moved)` = "in" (its kind is the day's: on the newest day, or 2+ days), "any" (core,
+      forearms, stretches: 2+ days, or the one day there is), "off" (another kind: only when it was on at least
+      `OFF_SHARE` 0.75 of the days, so a wrist curl done every push day stays and a squat done once never comes). Ranked by
+      days (+0.5 on the newest), `MAX_LIFTS` 8, in the order they are usually done (average place). A lift the day's gym
+      cannot do becomes a movement of its family done there (`_family_here`: a machine row at home -> the bent over row),
+      else the movement on the gym's own cable. The why: "Your last 4 push days". On a copy of the user's log: push = chest
+      fly, tricep extension, lateral raise, incline bench, overhead press, lying tricep extension; no leg lift.
+    - REPLACEMENTS: `PrepGuess.usual(...)` = the day kind's lifts the player did on the last `USUAL_DAYS` 8 days of that kind,
+      the most done first, fitted to the gym, none already in the day (`App.usual_lifts(date, taken, limit)`,
+      `App.kind_name_on(date)`). Shown as "YOUR PUSH DAY LIFTS": first under the prep sheet's Add a lift (meta
+      `prep_usual`, chips `prep_usual_lift`, also `prep_suggest`; a lift taken out of the suggestion is there to put
+      back), the Log tab's Add exercise (meta `area_usual`, chips `area_lift`) and the swap sheet (meta
+      `swap_kind_usual`; FIRST, instead of SAME MUSCLE, when the lift being swapped is of another kind). `Prep.area_parts`
+      (SAME MUSCLES) leaves out the parts of a lift that does not fit the day's kind.
+    - THE LOG TAB: one row, not two plan lists. The lift form's plan card (`LogPlanCard.build` -> `_today_row`, section
+      `plan_card` "TODAY'S WORKOUT": "YOUR PREP / SUGGESTED · PULL DAY", "N to add", an "Add all N" key while the workout is
+      empty (meta `plan_add_all`, `LogLiftEditor.add_planned`), a chip a lift not in the workout yet (`plan_pick`,
+      `plan_state` "add"; a tap adds it planned). The first page's `picker()` is gone (null) while the goals are off.
+      `WorkoutCard.today_list()` is the one list both read.
+    - OFF WITH THE GOALS: heavy / light day aims (`Missions.ranges_on(settings)`: `settings.repRanges` when set, else
+      `Slim.GOALS`; Settings' switch reads it); the Hero tab's LAST WEEK review; Coming up's per-day target tags, its
+      "What counts?" key and "IF IT GOES AS PLANNED"; the weeks-on-target row (`TrackingViews.streak_row`).
+    - JOURNEY -> STATS (`JourneyScreen._build_stats`, split into `_stats_*` parts): slimmed it starts with LIFTING and the
+      LIFT REPORT, then climbing, running, sets a week, totals, consistency, reading, misc, the summary, recaps, then & now;
+      no weekly XP chart, no IN PERSPECTIVE. With the goals the old order.
+    - Tests: prep_guess_test (30), tracking_test (ranges switched on); walkthroughs slim (the Log row, Add all, the put-back
+      chip), ahead, journey, tracking (follow the flags); picks only runs with the goals (its card is the old one).
 - MINI GAMES: THE PUSH-UP SCOREBOARD (2026-12-06, the user: "I want to add a mini game section... a push-up challenge for a
   football game I want to watch. Every point scored by a team, I will do that many push-ups up to the score that they have
   at that moment... adding up throughout the entire game for both teams... put in the date and who's playing... something

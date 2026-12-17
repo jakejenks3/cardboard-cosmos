@@ -8,6 +8,18 @@ extends RefCounted
 ## in) and Start / Continue workout. BODY (section `body_card`): the latest weight and the 4-week trend
 ## (TrainingReport.body_trend), the last photos, Check in.
 
+## Today's workout as the Hero tab shows it: the day's prep, else the suggestion as a prep starts (Prep.from_plan);
+## [] on a day called rest. {list, prepped}.
+static func today_list() -> Dictionary:
+	var plan = App.plan()
+	var prep = Prep.lifts_of(Prep.of(App.settings(), App.today))
+	if not prep.is_empty():
+		return {"list": prep, "prepped": true}
+	if bool(plan.get("off", false)):
+		return {"list": [], "prepped": false}
+	return {"list": Prep.from_plan(plan.lifts, TodayView._step_kg(App.weight_unit())), "prepped": false}
+
+
 static func card() -> Control:
 	var plan = App.plan()
 	var off = bool(plan.get("off", false))
@@ -26,9 +38,9 @@ static func card() -> Control:
 		c.add(gp)
 	if off:
 		c.add(TodayView._rest_row(plan))
-	var prep = Prep.lifts_of(Prep.of(App.settings(), App.today))
-	var prepped = not prep.is_empty()
-	var list = prep if prepped else ([] if off else Prep.from_plan(plan.lifts, TodayView._step_kg(wu)))
+	var tl = today_list()
+	var prepped = bool(tl.prepped)
+	var list: Array = tl.list
 	if App.sessions().is_empty():
 		c.add(TodayView._first_day_row())
 	elif list.is_empty() and not off:

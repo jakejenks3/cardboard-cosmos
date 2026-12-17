@@ -1091,9 +1091,22 @@ func _fill_area() -> void:
 	var f = _form()
 	var kind = str(App.plan().get("kind", "")) if (f != null and str(f.date) == App.today) else ""
 	var names = exercises.map(func(e): return str(e.name))
+	# The lifts of today's kind of day the player does (PrepGuess.usual, 2026-12-16), first.
+	var usual = App.usual_lifts(App.today, names + _shown_names, 6) if kind != "" else []
+	if not usual.is_empty():
+		var ucap = Kit.clip(("YOUR %s LIFTS" % App.kind_name_on(App.today)).to_upper(), 11, Pal.MUTED, true)
+		ucap.set_meta("area_usual", usual.size())
+		_area.add_child(ucap)
+		var uflow = Kit.flow(5)
+		for un in usual:
+			var uk = Xp.normalize_exercise(str(un))
+			var uchip = _ex_chip({"key": uk, "name": str(un), "last": _last.get(uk)})
+			uchip.set_meta("area_lift", str(un))
+			uflow.add_child(uchip)
+		_area.add_child(uflow)
 	var parts = Prep.area_parts(names.filter(func(n): return str(n).strip_edges() != ""), kind)
 	# (not the keys the list above already shows)
-	var list = Prep.area_lifts(parts, App.sessions(), names + _shown_names, App.pt(), 8)
+	var list = Prep.area_lifts(parts, App.sessions(), names + _shown_names + usual, App.pt(), 8 if usual.is_empty() else 6)
 	if list.is_empty():
 		return
 	# (11 px, cut off with "…" rather than widen the card when the day has many muscles)
@@ -1330,6 +1343,28 @@ func add_exercise(ex_name: String, from_search: bool = false, exact: bool = fals
 ## with last time's sets, marked planned until it is touched, and comes out
 ## again at a second tap while it still is. One that has the player's own
 ## numbers is not taken out by a tap here: its card has the cross for that.
+## Several lifts of today's workout at once (LogPlanCard's "Add all"): each with its prepped sets, else last
+## time's, marked planned; one already in the workout is left alone.
+func add_planned(names: Array) -> void:
+	var have = exercises.map(func(e): return Xp.normalize_exercise(str(e.name)))
+	var added = 0
+	for n in names:
+		var key = Xp.normalize_exercise(str(n))
+		if key == "" or have.has(key):
+			continue
+		var one = _prepped_draft(str(n))
+		if one == null:
+			var lp = _last.get(key)
+			one = draft_from_sets(str(lp.name), lp.sets, wu) if lp != null else _blank(str(n))
+		one["planned"] = true
+		exercises.append(one)
+		have.append(key)
+		added += 1
+	if added > 0:
+		Sfx.pop()
+		_changed(true)
+
+
 func plan_toggle(ex_name: String) -> void:
 	var key = Xp.normalize_exercise(ex_name)
 	if key == "":
