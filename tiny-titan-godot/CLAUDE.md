@@ -1959,6 +1959,63 @@ is the Windows handoff.
     - Tests: every unit suite; slim walkthrough (bars and word on the rows, no flame, the weigh-in typed twice and a
       wrong weight turned down, folded cards, More -> Change -> Hide). Tried in the phone build at phone size with
       made-up touches: the weigh-in, the folded cards, More -> Change.
+- THE RUN TAB AND A RACE PLAN (2026-12-18, the user, with a 42-week plan as a PDF and a CSV for a marathon on 2027-10-10:
+  "add a marathon training section incorporating these plans and schedule as a goal and areas to add in my times etc.
+  basically make the running section separate and a training thing for marathon... add in area to put in predicted vo2
+  max and anything else my garmin might tell").
+  - A FIFTH TAB, "Run" (`main.TABS`, `ui/screens/run_screen.gd` `RunScreen`; five equal tabs, the Log key in the middle;
+    `Pal.TAB_ACCENT.run`): sub-tabs Plan | Watch | Stats (`App.run_tab`, `App.go("run", "plan" | "watch" | "stats")`).
+    The running card left Journey -> Stats (a notice there, meta `run_moved`, leads to Run -> Stats).
+  - THE PLAN IS THE PLAYER'S DATA: `settings.race` = {name, date, distanceM, goalSec (0 = open), optional (count the
+    optional runs), weeks [{n, phase, start, cutback, gym, note, runs [{date, m, kind short | easy | long | race,
+    optional}]}], guide [{title, text}] (the plan's own advice, shown as written), at}. The user's plan and its advice
+    are in THEIR SAVE only, never in the repo or a build; tests use a made-up one. A week numbered 0 is a lead-in
+    ("Before week 1"), not one of the plan's weeks.
+  - `game/race_plan.gd` (`RacePlan`, pure; its head comment is the contract): `from_csv(text, name, date)` reads a
+    table (the user's columns: week, phase, week_start, monday_run_date, monday_miles, thursday_miles,
+    thursday_optional, long_run_date, long_run_miles, cut_back_week, gym_sessions, notes; or run1_date / run1_miles /
+    run1_kind / run1_optional up to run4; the run on race day is kind "race"; a distance through `RunSplits.counted`).
+    `status(plan, sessions, today)`: each week with its runs' states (done | short | today | todo | open | missed |
+    skipped) and its own (ahead | now | done | part | missed), totals, the phases, the next run and long run. WHICH
+    LOGGED RUN IS WHICH PLANNED ONE: inside a plan week the days run are paired with the planned runs by `_cost`
+    (days apart + `OFF_DAYS` 1.5 x how far off the distance, a little more for an optional run), cheapest first; a
+    run logged BEFORE a planned run's day is that run only from `EARLY_SHARE` 0.75 of its distance (`can_be`: Monday's
+    4 miles are never Saturday's 9 cut short, 9 of 10 on Friday are the long run); done from `DONE_SHARE` 0.95. Runs
+    that pair with nothing are the week's extra miles. `due_on(plan, sessions, day)`, `as_goal` (Dose.run_goal's
+    shape, step "plan"), `parse_goal` ("430" = 4:30:00), `goal_pace`, `predict` (Riegel from the best run of the last
+    84 days, SAID AS AN ESTIMATE that assumes more running), `long_bars`, `dist`.
+  - THE DAY'S PLAN FOLLOWS IT: with a race plan covering the day, `Missions.day_plan` takes the run out of
+    `plan.others` on every day but a planned run's (never by habit, never `Dose.run_day`), and on that day `plan.run`
+    is the planned run (`runToday`); the morning text says "Long run: 10 mi, easy". An optional run is only due with
+    `race.optional`. The plan's "Sunday off" and gym-session counts are SHOWN (a week's note, "Gym: 3 of 5 sessions"),
+    never applied: a rest day is still only the player's tap.
+  - App: `race()`, `race_on()`, `race_status()` (cached), `set_race(plan)` (keeps the goal and the switch for a race
+    of the same day), `remove_race()`, `set_race_goal(sec)`, `set_race_optional(on)`, `log_planned_run(date, m)`
+    (`App.pending_run`: the run form opens on that day, never later than today, with the distance in; a line "From
+    your plan", meta `planned_run_note`).
+  - WATCH NUMBERS: `game/watch_stats.gd` (`WatchStats`, pure). STORED `saved.watch` = [{id, date, at, <field>: value}]
+    one entry a day (kept by `App.parse_saved`, in `SaveMerge.RECORD_LISTS`), `FIELDS`: vo2, marathonSec, halfSec,
+    restHr (the four always shown), hrv, tenKSec, fiveKSec, ltPace (stored s/km, typed per the player's unit), ltHr,
+    endurance, hill, load. `read(id, text, du)` (a time typed with dots, "4.40" = 4:40:00; out of range = not read),
+    `said`, `change`, `series`, `with_day` (an emptied box takes a number off the day). `App.watch()`,
+    `set_watch(date, values)`, `remove_watch(id)`. A run's own `avgHr` and `cadence` are optional fields on the run
+    session (the run form's FROM YOUR WATCH card, meta `watch_card`, boxes `watch_box` = hr | cadence). Nothing in the
+    rules reads any of it (no XP, no trophy); parity is untouched.
+  - Screens: `ui/screens/marathon_view.gd` (`MarathonView`): `card()` on the Hero tab under TODAY'S WORKOUT (section
+    `marathon`: days to go, this week's runs each with a Log it key, the week's miles); `fill_plan` (sections `race`
+    with the countdown, the goal time (`open_goal`, sheet `race_goal_sheet`), "Your runs say about..." and what the
+    watch predicts; `race_week`; `race_numbers`; `race_chart` = `PlanBars` (ui/charts/plan_bars.gd: the long runs
+    planned and done, phase bands, a tap says the week); a `race_phase` section a phase, the one going on open, the
+    others behind Show; a week row opens `open_week(n)`; `race_guide`; `race_manage`: the optional runs' switch,
+    Another plan (`open_import`: a name and a CSV file, FileDialog on the PC, the file chooser on the phone), Take it
+    off (the runs stay in the log)); `fill_stats` (the running card, miles a week against the plan, the latest runs).
+    `ui/screens/watch_view.gd` (`WatchView.fill`, `open_form(date)`: a box a number, the day stepped back and forth,
+    a wrong number named in a toast and the sheet kept). Metas are listed in each file's head.
+  - On the user's save (2026-12-18, backup "2026-12-18 before marathon plan (phone copy rev 240)"): their plan put in
+    from their CSV with nine notes of the PDF's advice as `guide`; goal time left open, as the plan says; sessions, XP
+    and trophies checked unchanged.
+  - Tests: `tests/race_plan_test.gd` (a made-up "Lakeside Half"); walkthrough `tests/shots/marathon.gd` (year data,
+    also --fingers; keys pressed by their signal, so it runs headless). splits.gd looks at Run -> Stats now.
 - MINI GAMES: THE PUSH-UP SCOREBOARD (2026-12-06, the user: "I want to add a mini game section... a push-up challenge for a
   football game I want to watch. Every point scored by a team, I will do that many push-ups up to the score that they have
   at that moment... adding up throughout the entire game for both teams... put in the date and who's playing... something
@@ -3470,6 +3527,7 @@ godot --headless --path . --script res://tests/weekly_boss_test.gd
 godot --headless --path . --script res://tests/score_game_test.gd
 godot --headless --path . --script res://tests/lift_spec_test.gd
 godot --headless --path . --script res://tests/prep_guess_test.gd
+godot --headless --path . --script res://tests/race_plan_test.gd
 godot --headless --path . --script res://tests/rpg_shell_test.gd
 godot --headless --path . --script res://tests/rpg_stats_test.gd
 godot --headless --path . --script res://tests/rpg_boosts_test.gd
@@ -3560,6 +3618,7 @@ deck (the Hero tab's challenge deck: Today holds the lifts, CHALLENGES under it,
 photoref (progress photos against a reference day: Days sheet, archive, THEN on the reference, the two-tap line-up, the check-in's reference tile and the ghost camera's options; year data, also --fingers),
 games (the push-up scoreboard: a game set up with the NFL chips, scores for both teams under the finger, +1 joining a TD, Done paying XP once, a score taken out, the Hero notice, End game, a second game; year data, also --fingers),
 slim (the slimmed Hero tab, the lift dials by mouse and finger, a movement from the search, the prep's dial keys and a lift taken out, gym brands, equipment colours; year data, also --fingers),
+marathon (the Run tab: a made-up race plan, the Hero card, the Plan page's chart, phases, week sheet and goal time, a planned run logged from its key, the Watch page's numbers, Stats, the plan taken off; year data, also --fingers),
 swap (a lift of today swapped on the Today card: same lift other equipment, same muscle, typed; back; logged and ticked; skipped and put back; the prep sheet's Swap; year data, also --fingers),
 realdoc (the real Google Doc, see below). Demo data: fresh, new, week, year.
 

@@ -133,6 +133,7 @@ const TAB_ACCENT = {
 	"adventure": Color("ff6b7a"),
 	"log": Color("58e07a"),
 	"journey": Color("5ab6ff"),
+	"run": Color("4fd6c0"),
 	"armory": Color("d59bff"),
 	"realm": Color("36d6f2"),
 }

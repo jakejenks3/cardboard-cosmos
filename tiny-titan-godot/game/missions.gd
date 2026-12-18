@@ -1404,7 +1404,17 @@ static func day_plan(sessions: Array, today: String, marks: Dictionary = {}, set
 	var others = likely_others(before, today)
 	var run_goal = null
 	var run_today = false
-	if Dose.run_on(settings):
+	# A race trained for by a plan (RacePlan, 2026-12-18) says which days are run days and how far: its runs still
+	# to do are the day's run, and no run is planned by habit on its other days.
+	var race = RacePlan.of(settings)
+	if RacePlan.on(settings) and RacePlan.covers(race, today):
+		others = others.filter(func(o): return str(o.discipline) != "run")
+		var due = RacePlan.due_on(race, before, today)
+		if not due.is_empty():
+			run_today = true
+			run_goal = RacePlan.as_goal(due[0], race)
+			others.insert(0, {"discipline": "run", "why": str(run_goal.why), "avg": float(due[0].m), "score": 9.0, "race": true, "kind": str(due[0].kind)})
+	elif Dose.run_on(settings):
 		others = others.filter(func(o): return str(o.discipline) != "run")
 		if Dose.run_day(before, settings, today) == Dates.weekday_index(today):
 			run_today = true
@@ -1833,8 +1843,9 @@ static func daily(today: String, data: Dictionary, state: Dictionary, claims: Ar
 		if g == null:
 			out.append(_mission("t:%s:run" % today, "daily", today, "Run day", "Log a run today. The next one then has a distance and a pace to beat.", "run", "run", 1, runs.size(), "sessions", 200, claims))
 		else:
-			out.append(_mission("t:%s:run" % today, "daily", today, "Run a little further", "Go %s. %s. Easy pace, and stop short if anything hurts." % [Fmt.fmt_distance(float(g.targetM), du), Dose.run_why(g, du)], "run", "run",
-				float(g.targetM), far, "m", 200, claims))
+			var planned = bool(g.get("plan", false))
+			out.append(_mission("t:%s:run" % today, "daily", today, RacePlan.kind_name(str(g.get("kind", ""))) if planned else "Run a little further", "Go %s. %s. Easy pace, and stop short if anything hurts." % [Fmt.fmt_distance(float(g.targetM), du), Dose.run_why(g, du)], "run", "run",
+				float(g.targetM) * (RacePlan.DONE_SHARE if planned else 1.0), far, "m", 200, claims))
 			if float(g.paceSec) > 0.0:
 				var quick = runs.any(func(s): return Dose.run_quick(s, g))
 				out.append(_mission("t:%s:pace" % today, "daily", today, "Run a little faster", "At least %s at a quicker pace than last time (%s). Either run goal makes it a good day: no need for both." % [Fmt.fmt_distance(float(g.paceM), du), Fmt.fmt_pace(float(g.paceSec), du)], "bolt", "run",
@@ -2384,6 +2395,9 @@ static func morning_text(plan: Dictionary, daily_missions: Array, wu: String, du
 		var why = str(o.why)
 		if str(o.discipline) == "run" and plan.get("run") != null:
 			var quicker = (", or quicker than %s" % Fmt.fmt_pace(float(plan.run.paceSec), du)) if float(plan.run.paceSec) > 0.0 else ""
+			if bool(plan.run.get("plan", false)):
+				lines.append("%s: %s, easy" % [RacePlan.kind_name(str(plan.run.get("kind", ""))), Fmt.fmt_distance(float(plan.run.targetM), du)])
+				continue
 			lines.append("Running: aim for %s%s" % [Fmt.fmt_distance(float(plan.run.targetM), du), quicker])
 			continue
 		lines.append("%s: %s" % [TT.DISCIPLINE_META[o.discipline].name, why.left(1).to_lower() + why.substr(1)])

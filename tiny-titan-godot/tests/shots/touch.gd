@@ -219,12 +219,25 @@ func run(m: Node, t: SceneTree) -> void:
 	sc.scroll_vertical = 0
 	await ShotHelper.wait(tree, 0.4)
 	claim = ShotHelper.find_button(main, "Claim")
-	check(claim != null, "a Claim key to tap")
+	if Slim.GOALS:
+		check(claim != null, "a Claim key to tap")
 	if claim != null:
 		ShotHelper.reveal(claim)
 		await ShotHelper.frames(tree, 3)
 		await _tap(_center(claim))
 		check(App.saved.claims.size() == claims0 + 1, "a tap on Claim claims it")
+	elif not Slim.GOALS:
+		# (missions are off the screens since 2026-12-15: a tab key is the key to tap)
+		var tab_key = null
+		for n in ShotHelper.walk(main):
+			if n is Button and n.has_meta("tab") and str(n.get_meta("tab")) == "journey":
+				tab_key = n
+		check(tab_key != null, "a tab key to tap")
+		if tab_key != null:
+			await _tap(_center(tab_key))
+			check(App.tab == "journey", "a tap on the Journey tab opens it (%s)" % App.tab)
+			App.go("home")
+			await ShotHelper.wait(tree, 0.6)
 	await ShotHelper.wait(tree, 0.6)
 	check(_hovered() == null, "a moment after a tap nothing is hovered (%s)" % str(_hovered()))
 

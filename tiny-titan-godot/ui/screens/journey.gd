@@ -433,8 +433,11 @@ func _build_stats() -> void:
 			add_child(rsec)
 		if int(by.climb) > 0:
 			add_child(ClimbCard.build(s, App.sessions()))
+		# (running has a tab of its own since 2026-12-18: its card is on Run -> Stats; a line here leads there)
 		if int(by.run) > 0:
-			add_child(run_card(s, App.sessions(), App.distance_unit()))
+			var rl = Kit.notice("run", "Running has its own tab", "%s in all · the plan, your watch's numbers and your runs" % Fmt.fmt_distance(float(s.totals.runDistanceM), App.distance_unit(), 0), Pal.RUN, Kit.button("Open", "blue", App.go.bind("run", "stats"), "sm"), App.go.bind("run", "stats"))
+			rl.set_meta("run_moved", true)
+			add_child(rl)
 		var wsec = TrackingViews.weekly_card()
 		if wsec != null:
 			add_child(wsec)

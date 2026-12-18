@@ -764,6 +764,9 @@ const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Satur
 static func run_why(g: Dictionary, du: String) -> String:
 	var was = "%s (%s)" % [Dates.format_date(str(g.lastDate), {"month": "short", "day": "numeric"}), Fmt.fmt_distance(float(g.lastM), du)]
 	match str(g.step):
+		"plan":
+			# (a run of the race plan, RacePlan.as_goal)
+			return str(g.get("why", "From your race plan"))
 		"up":
 			return "10%% further than %s" % was
 		"same":

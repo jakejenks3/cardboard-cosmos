@@ -11,6 +11,7 @@ const TABS = [
 	{"id": "adventure", "label": "Adventure", "icon": "adventure"},
 	{"id": "log", "label": "Log", "icon": "plus"},
 	{"id": "journey", "label": "Journey", "icon": "journey"},
+	{"id": "run", "label": "Run", "icon": "run"},
 	{"id": "armory", "label": "Armory", "icon": "armory"},
 	{"id": "realm", "label": "Realm", "icon": "realm"},
 ]
@@ -19,6 +20,7 @@ const SCREENS = {
 	"adventure": "res://ui/screens/adventure.gd",
 	"log": "res://ui/screens/log.gd",
 	"journey": "res://ui/screens/journey.gd",
+	"run": "res://ui/screens/run_screen.gd",
 	"armory": "res://ui/screens/armory.gd",
 	"realm": "res://ui/rpg/realm.gd",
 }
@@ -541,7 +543,8 @@ func _nav_button(t: Dictionary, active: bool, badge: int, dot: bool = false) -> 
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# The bar's width by shares (TAB_STRETCH): the Log key stays where it was.
-	var share = int(TAB_STRETCH.get(t.id, 3)) if shown_tabs().size() > 4 else 3
+	# (five tabs share it equally, the Log key in the middle, as before the Realm came; the shares are for six)
+	var share = int(TAB_STRETCH.get(t.id, 3)) if shown_tabs().size() > 5 else 3
 	b.size_flags_stretch_ratio = float(share)
 	b.custom_minimum_size = Vector2(TAB_MIN_W if share >= 3 else TAB_MIN_W_NARROW, NAV_H)
 	b.set_meta("tab", str(t.id))

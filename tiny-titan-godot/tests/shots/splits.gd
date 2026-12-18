@@ -178,12 +178,12 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	await ShotHelper.snap(tree, "splits_4_sheet")
 	await _close_sheets()
 
-	# --- Journey -> Stats: the best of each distance -----------------------------------------------
-	App.go("journey", "stats")
+	# --- Run -> Stats (the running card moved there from Journey on 2026-12-18): the best of each distance ---
+	App.go("run", "stats")
 	await ShotHelper.wait(tree, 0.8)
 	var stats = ShotHelper.all_text(main)
 	var b = RunSplits.bests(App.sessions())
-	check(stats.contains("Fastest mile") and stats.contains("Fastest 5K") and stats.contains("Fastest 10K") and stats.contains("Fastest 10 mile") and stats.contains("Fastest half marathon") and stats.contains(RunSplits.fmt_time(int(b["mile"].sec))) and stats.contains("1:55:20"), "Journey, Stats: the running card has the best time over each distance")
+	check(stats.contains("Fastest mile") and stats.contains("Fastest 5K") and stats.contains("Fastest 10K") and stats.contains("Fastest 10 mile") and stats.contains("Fastest half marathon") and stats.contains(RunSplits.fmt_time(int(b["mile"].sec))) and stats.contains("1:55:20"), "Run, Stats: the running card has the best time over each distance")
 	var tip = ShotHelper.find_text(main, "Fastest 10 mile")
 	if tip != null:
 		ShotHelper.reveal(tip)

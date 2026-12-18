@@ -1,4 +1,4 @@
-# Next up (handoff written 2026-11-29, updated 2026-12-17)
+# Next up (handoff written 2026-11-29, updated 2026-12-18)
 
 Read CLAUDE.md first: it holds every feature, rule and change so far. This file is only the to-do list the last
 session left.
@@ -109,3 +109,12 @@ settings on the phone; units from the phone's region; strength standards that ar
   (a known lift's keys behind More -> Change). Ask: do the shorter cards feel right in the gym, or is a key missed;
   does the phone feel quicker after saving a workout. Ideas not built: a "use the aim" key in the prep sheet, the
   Training focus settings trimmed further, the run rows of Settings reworded now that run goals are off.
+
+## 2026-12-18: the Run tab and the marathon plan (see CLAUDE.md "THE RUN TAB AND A RACE PLAN")
+- [x] A fifth tab, Run: the race plan (countdown, this week, long-run chart, phases, the plan's advice), watch
+  numbers (VO2 max, predictions, resting HR and more), running stats. The user's 42-week plan is in their save.
+- [ ] Ask how it reads on the iPhone (five tabs on the bar, the Plan page's length, the watch form with the keyboard).
+- [ ] Ideas not built: the goal-pace Mondays as their own kind of run (they are a week's note now); a checkpoint
+  card on May 1 and Sep 4 ("reset your goal"); the plan's gym-session counts tying into the split (they are only
+  shown); a miss handled the plan's way ("repeat the week" as a key that shifts the weeks); Garmin numbers read from
+  a screenshot.

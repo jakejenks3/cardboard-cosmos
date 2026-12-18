@@ -48,6 +48,12 @@ var distance: String = ""
 var elev: String = ""
 ## A run's best splits as typed, {RunSplits id: text} (game/run_splits.gd).
 var splits: Dictionary = {}
+## A run's numbers from a watch, typed as text, both optional: the average heart rate (bpm) and the cadence
+## (steps a minute). Stored on the run as avgHr / cadence; no rule reads them (the Run tab shows them).
+var hr: String = ""
+var cadence: String = ""
+## A run of the race plan being logged (App.log_planned_run): {date, distanceM}, for the note under the title.
+var planned_run = null
 ## Misc activities: which one, and the weight carried in the player's unit ("" = none).
 var kind: String = ""
 var carried: String = ""
@@ -116,12 +122,26 @@ func _init(owner_screen, d: String, edit_session = null, misc_kind: String = "")
 				var lk = Misc.load_kg(editing) if d == TT.MISC else 0.0
 				if lk > 0.0:
 					carried = LogWidgets.trim_num(Fmt.kg_to_unit(lk, wu), 1)
+				if d == "run":
+					for wk in [["avgHr", "hr"], ["cadence", "cadence"]]:
+						var wv = editing.get(wk[0])
+						if (wv is int or wv is float) and float(wv) > 0.0:
+							set(wk[1], str(int(round(float(wv)))))
 				if d == "run" and editing.get("splits") is Dictionary:
 					for id in editing.splits:
 						var sec = editing.splits[id]
 						if RunSplits.by_id(str(id)) != null and (sec is int or sec is float) and float(sec) > 0.0:
 							splits[str(id)] = RunSplits.fmt_time(sec)
 	_take_draft()
+	# A run of the race plan (the Run tab's "Log it"): its day and its distance are in already.
+	if d == "run" and editing == null and App.pending_run is Dictionary:
+		planned_run = App.pending_run
+		date = str(planned_run.get("date", date))
+		if date > App.today:
+			date = App.today
+		distance = LogWidgets.trim_num(Fmt.m_to_unit(float(planned_run.get("distanceM", 0.0)), du))
+	if d == "run":
+		App.pending_run = null
 	# The most recent session of this discipline (and kind), for one-tap "same as last time".
 	for s in App.sessions():
 		if s.discipline != discipline or (editing != null and s.id == editing.id):
@@ -304,6 +324,13 @@ func draft() -> Dictionary:
 			var e = LogWidgets.num(elev)
 			s["elevationM"] = maxf(0.0, e if du == "km" else e / FT_PER_M)
 			if discipline == "run":
+				# From the watch, when typed: a heart rate and a cadence a person can have.
+				var hv = LogWidgets.num(hr)
+				if hv >= 40.0 and hv <= 230.0:
+					s["avgHr"] = int(round(hv))
+				var cv = LogWidgets.num(cadence)
+				if cv >= 80.0 and cv <= 260.0:
+					s["cadence"] = int(round(cv))
 				# The best splits typed, for the distances that fit in the run.
 				var sp = {}
 				for id in _split_ids(float(s.distanceM)):
@@ -958,6 +985,11 @@ func _build_cardio(parent: Control, first_dur: LineEdit, last_dur: LineEdit) -> 
 	var col = Pal.disc(discipline)
 	var c = Kit.card(6, Callable(), 12)
 	c.accent(col)
+	if planned_run != null:
+		# (opened from the race plan: which planned run this is)
+		var pn = Kit.clip("From your plan: %s planned for %s" % [Fmt.fmt_distance(float(planned_run.get("distanceM", 0.0)), du), Dates.format_date(str(planned_run.get("date", date)), {"weekday": "short", "month": "short", "day": "numeric"})], 12, Pal.MUTED, true)
+		pn.set_meta("planned_run_note", true)
+		c.add(pn)
 	var row = Kit.hbox(10)
 	# Distance: the big number.
 	var dist = Kit.vbox(4)
@@ -1031,6 +1063,36 @@ func _build_cardio(parent: Control, first_dur: LineEdit, last_dur: LineEdit) -> 
 		_split_echo = {}
 		_splits_card.visible = false
 		parent.add_child(_splits_card)
+	# From the watch (a run only): the average heart rate and the cadence, both optional.
+	if discipline == "run":
+		var wc = Kit.card(6, Callable(), 12)
+		wc.accent(col)
+		wc.set_meta("watch_card", true)
+		var wh = Kit.hbox(6)
+		var wt = Kit.label("FROM YOUR WATCH", 10, col, true)
+		wt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		wh.add_child(wt)
+		wh.add_child(Kit.label("optional", 10, Pal.MUTED))
+		wc.add(wh)
+		var wrow = Kit.hbox(10)
+		for wf in [["hr", "Avg heart rate", "bpm", "0", "Average heart rate of the run (beats a minute)"], ["cadence", "Cadence", "spm", "0", "Average cadence of the run (steps a minute)"]]:
+			var wv = Kit.vbox(4)
+			wv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			wv.add_child(Kit.label(str(wf[1]), 12, Pal.MUTED, true))
+			var wr = Kit.hbox(6)
+			var we = LogWidgets.big_input(str(get(str(wf[0]))), str(wf[3]), "watch." + str(wf[0]), 0, 18)
+			we.tooltip_text = str(wf[4])
+			we.set_meta("watch_box", str(wf[0]))
+			var key = str(wf[0])
+			we.text_changed.connect(func(t):
+				set(key, t)
+				refresh())
+			wr.add_child(we)
+			wr.add_child(LogWidgets.unit_chip(str(wf[2])))
+			wv.add_child(wr)
+			wrow.add_child(wv)
+		wc.add(wrow)
+		parent.add_child(wc)
 	# Keyboard order: distance → h → m → s → elevation.
 	var link_focus = func():
 		if not (is_instance_valid(de) and de.is_inside_tree()):

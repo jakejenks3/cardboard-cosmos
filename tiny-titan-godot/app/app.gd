@@ -46,6 +46,7 @@ var today: String = ""
 var tab: String = "home"  # home | adventure | log | journey | armory | realm
 var adventure_tab: String = "campaign"  # campaign (shown as "Bounty" while Campaign.ON_SCREEN is false) | quests | trophies | games
 var journey_tab: String = "stats"  # stats | body | chronicle | history
+var run_tab: String = "plan"  # plan | watch | stats (the Run tab: ui/screens/run_screen.gd)
 ## Set by `open_shop`: the Armory shows its Shop tab the next time it is shown.
 var armory_tab_request: String = ""
 ## What the Log tab shows: null = picker, a discipline id, or "body".
@@ -625,6 +626,99 @@ func clear_done_todos() -> int:
 ## A game's ticked push-ups are one workout in the log (ScoreGame.sync_game, since 2026-12-15); a change to it works
 ## the hero out again. The day's plan and the split never read it (Missions.training_of).
 var game_open: String = ""  # the game on the Games page's scoreboard ("" = ScoreGame.current)
+
+# ---------------------------------------------------------------------------
+# The race trained for (game/race_plan.gd) and the watch's numbers (game/watch_stats.gd): the Run tab
+# ---------------------------------------------------------------------------
+
+var _race_status = null
+var _race_status_at = ""
+
+## The race plan (settings.race), {} when there is none.
+func race() -> Dictionary:
+	return RacePlan.of(saved.settings)
+
+
+func race_on() -> bool:
+	return RacePlan.on(saved.settings)
+
+
+## The plan against the log (RacePlan.status), kept until the save or the day changes. null with no plan.
+func race_status():
+	if not race_on():
+		return null
+	var sig = "%s:%s" % [str(saved.updatedAt), today]
+	if _race_status == null or _race_status_at != sig:
+		_race_status = RacePlan.status(race(), saved.sessions, today)
+		_race_status_at = sig
+	return _race_status
+
+
+## Take a plan as the race trained for (RacePlan.from_csv's "plan"); a goal time already set for a race of the
+## same day is kept.
+func set_race(plan: Dictionary) -> void:
+	var p = plan.duplicate(true)
+	var old = race()
+	if str(old.get("date", "")) == str(p.get("date", "")) and int(p.get("goalSec", 0)) <= 0:
+		p["goalSec"] = int(old.get("goalSec", 0))
+		p["optional"] = bool(old.get("optional", p.get("optional", false)))
+	p["at"] = now_ms()
+	update_settings({RacePlan.KEY: p})
+
+
+func remove_race() -> void:
+	saved.settings.erase(RacePlan.KEY)
+	_commit()
+
+
+## The race's goal time in seconds (0 = none yet).
+func set_race_goal(sec: int) -> void:
+	if race_on():
+		saved.settings = RacePlan.with_field(saved.settings, "goalSec", maxi(0, sec))
+		_light_change()
+
+
+## Whether the plan's optional runs count.
+func set_race_optional(on: bool) -> void:
+	if race_on():
+		saved.settings = RacePlan.with_field(saved.settings, "optional", on)
+		_light_change()
+
+
+## A change no rule reads (the race's goal, the watch's numbers): saved, the day's plan made again, no replay.
+func _light_change() -> void:
+	saved.updatedAt = now_ms()
+	_write()
+	_quests = null
+	_plan = null
+	_ahead = null
+	changed.emit()
+
+
+## A run to log from the plan: the Log tab's run form opens on that day with the distance in (LogSessionForm).
+var pending_run = null
+
+func log_planned_run(date: String, distance_m: float) -> void:
+	pending_run = {"date": date, "distanceM": distance_m}
+	open_log("run")
+
+
+func watch() -> Array:
+	if not (saved.get("watch") is Array):
+		saved["watch"] = []
+	return saved.watch
+
+
+## Set a day's watch numbers: {field id: number, or null to take it off} (WatchStats.with_day).
+func set_watch(date: String, values: Dictionary) -> void:
+	saved["watch"] = WatchStats.with_day(watch(), date, values, Rng.uid("w"), now_ms())
+	_light_change()
+
+
+func remove_watch(id: String) -> void:
+	saved["watch"] = WatchStats.without(watch(), id)
+	_light_change()
+
 
 func games() -> Array:
 	if not (saved.get("games") is Array):
@@ -2214,6 +2308,8 @@ func go(to_tab: String, sub = null) -> void:
 			adventure_tab = sub
 		elif to_tab == "journey":
 			journey_tab = sub
+		elif to_tab == "run":
+			run_tab = sub
 	nav_changed.emit()
 
 
@@ -2248,6 +2344,11 @@ func set_adventure_tab(t: String) -> void:
 
 func set_journey_tab(t: String) -> void:
 	journey_tab = t
+	nav_changed.emit()
+
+
+func set_run_tab(t: String) -> void:
+	run_tab = t
 	nav_changed.emit()
 
 
@@ -2599,6 +2700,7 @@ static func empty_saved() -> Dictionary:
 		"books": [],
 		"games": [],
 		"goals": [],
+		"watch": [],
 		"rpg": RpgSave.empty(),
 	}
 
@@ -2636,6 +2738,7 @@ static func parse_saved(raw):
 	# (the first scoreboards paid XP claims; their push-ups are workouts now: ScoreGame.migrate)
 	ScoreGame.migrate(out)
 	out["goals"] = LiftGoals.parse(o.get("goals"))
+	out["watch"] = WatchStats.parse(o.get("watch"))
 	# (a Realm played under the first season's rules starts again once, its progress kept: RpgSave.new_season)
 	out.rpg = RpgSave.new_season(o.get("rpg"))
 	if o.get("loadout") is Dictionary:

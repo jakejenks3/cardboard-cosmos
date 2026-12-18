@@ -137,6 +137,10 @@ func build() -> void:
 ## some, TO DO, READING, YOUR WEEK. No missions, challenges, boss, goals, hero card or Almost there.
 func _build_slim(s: Dictionary) -> void:
 	add_child(WorkoutCard.card())
+	# The race trained for (MarathonView, 2026-12-18): the days to go and this week's runs, when there is a plan.
+	var race_card = MarathonView.card()
+	if race_card != null:
+		add_child(race_card)
 	var coming = AheadView.card()
 	if coming != null:
 		add_child(coming)
