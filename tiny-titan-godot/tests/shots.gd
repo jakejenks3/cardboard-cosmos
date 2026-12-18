@@ -15,6 +15,9 @@ func _ready() -> void:
 	var kind = args[1] if args.size() > 1 else "year"
 	# (the challenge deck as it is from DayDeck.FROM on, whatever the date: deck.gd also tries the day before it)
 	DayDeck.from_day = ""
+	# (an exercise card's keys as they were before 2026-12-17, all showing: the walkthroughs find them there. The
+	# folded card is slim.gd's to check, which switches this on again.)
+	LogLiftEditor.fold_options = false
 	if kind == "fresh":
 		# Walkthroughs start with no training focus ("From my log"); the ones about
 		# it pick one themselves.

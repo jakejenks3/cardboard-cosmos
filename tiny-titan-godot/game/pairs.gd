@@ -35,18 +35,22 @@ const ONE_WORDS = ["single arm", "one arm", "1 arm", "single leg", "concentratio
 ## Set by App (`use`): the replay and every screen count both dumbbells only while this is on.
 static var active: bool = false
 static var _settings: Dictionary = {}
+static var _memo: Dictionary = {}
+static var _memo_sig: int = 0
 
 
 ## App's settings for the rules and the screens (called before every replay and when a switch changes).
 static func use(settings: Dictionary) -> void:
 	_settings = settings
 	active = true
+	_memo = {}
 
 
 ## Back to counting every weight once (tests).
 static func off() -> void:
 	_settings = {}
 	active = false
+	_memo = {}
 
 
 static func key(lift_name: String) -> String:
@@ -109,10 +113,22 @@ static func n(settings: Dictionary, lift_name: String) -> int:
 
 
 ## The same, with App's settings (`use`); 1 while not active.
+## (2026-12-17) Remembered per name: the day's plan and the look-ahead ask this for every exercise of the log, several
+## times over, and it was most of what LiftLibrary.stats cost. What it depends on besides the name is the two sets of
+## marks (the player's ×2 switches, and L+R: Sides), so the memory is dropped when either changes.
 static func n_of(lift_name: String) -> int:
 	if not active:
 		return 1
-	return n(_settings, lift_name)
+	var sig = hash([_settings.get(KEY), _settings.get(Sides.KEY)])
+	if sig != _memo_sig:
+		_memo = {}
+		_memo_sig = sig
+	var got = _memo.get(lift_name)
+	if got != null:
+		return int(got)
+	var out = n(_settings, lift_name)
+	_memo[lift_name] = out
+	return out
 
 
 ## An exercise of a session: its own "dumbbells" flag when it has one (the Log tab's ×2 key, before the workout is

@@ -167,7 +167,11 @@ func run(m: Node, t: SceneTree) -> void:
 		check(bn.size() == 1 and int(bn[0].sets[0].reps) == 6 and int(bn[0].sets[1].reps) == 5, "the bench with 6 and 5 reps")
 	check(not FileAccess.file_exists(App.DATA_DIR + "draft-lift.json"), "the kept draft is gone once saved")
 	await _home()
-	check(_start_key() == null or TodayView.workout_names(App.plan()).is_empty() == (_start_key() == null), "no Start key once the day's lifts are done (%s left)" % str(TodayView.workout_names(App.plan())))
+	if Slim.TODAY_CARD:
+		check(_start_key() == null or TodayView.workout_names(App.plan()).is_empty() == (_start_key() == null), "no Start key once the day's lifts are done (%s left)" % str(TodayView.workout_names(App.plan())))
+	else:
+		# (slimmed, 2026-12-15: TODAY'S WORKOUT keeps a key to go on with the workout saved today)
+		check(_start_key() != null and str(_start_key().text).contains("Continue"), "with today's workout saved the key says Continue workout")
 
 	# A hold switched on by hand: a new exercise becomes seconds.
 	App.open_log("lift", done.id if done != null else null)

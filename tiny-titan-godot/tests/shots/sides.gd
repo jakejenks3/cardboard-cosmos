@@ -229,14 +229,23 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	await ShotHelper.wait(tree, 0.9)
 	var planned = App.plan().lifts.filter(func(l): return str(l.name) == CABLE)
 	check(planned.size() == 1 and int(planned[0].get("sides", 1)) == 2, "today's plan has the raise, as both sides (%s)" % str(App.plan().lifts.map(func(l): return str(l.name))))
-	var cap = ShotHelper.find_text(main, "AIM · L+R")
-	check(cap != null, "its row's aim is tagged L+R")
-	if cap != null:
-		ShotHelper.reveal(cap)
-		await ShotHelper.wait(tree, 0.4)
-	# (the row's orange block: the reps big, "AIM · L+R @ 15 lb" under them; 2026-11-27)
-	var said_all = ShotHelper.all_text(main)
-	check(said_all.contains("23, 22, 25") and said_all.contains("AIM · L+R @ 15 lb"), "and the aim is one more rep, not more weight")
+	if Slim.TODAY_CARD:
+		var cap = ShotHelper.find_text(main, "AIM · L+R")
+		check(cap != null, "its row's aim is tagged L+R")
+		if cap != null:
+			ShotHelper.reveal(cap)
+			await ShotHelper.wait(tree, 0.4)
+		# (the row's orange block: the reps big, "AIM · L+R @ 15 lb" under them; 2026-11-27)
+		var said_all = ShotHelper.all_text(main)
+		check(said_all.contains("23, 22, 25") and said_all.contains("AIM · L+R @ 15 lb"), "and the aim is one more rep, not more weight")
+	else:
+		# (slimmed, 2026-12-15: the Hero tab's workout rows say last time's sets; the aim is the Log tab's AIM line)
+		check(App.aim_for(CABLE, true) != null, "the raise still has an aim to give the Log tab")
+		var row = null
+		for n in ShotHelper.walk(main):
+			if n.has_meta("workout_lift") and str(n.get_meta("workout_lift")) == CABLE:
+				row = n
+		check(row != null, "the raise has its row in TODAY'S WORKOUT")
 	await ShotHelper.snap(tree, "sides_6_today")
 
 	print("SIDES WALK: %d failed" % fails)

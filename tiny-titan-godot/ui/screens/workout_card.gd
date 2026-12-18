@@ -115,9 +115,24 @@ static func _row(x: Dictionary, num: int, done: String, fmt_w: Callable) -> Cont
 	var said = LiftHistory.describe_sets(x.get("sets", []), fmt_w) if done == "" else "Done today"
 	if said == "":
 		said = "New: pick the weight" if done == "" else "Done today"
-	var sl = Kit.clip(said, 12, Pal.GOOD_DARK if done != "" else Pal.MUTED, done != "")
+	# How the lift is going (2026-12-17): beside the sets, how its latest time did against the one before ("▲ +1 rep
+	# last time"; today's own once it is done), and at the row's end small bars of its last few times (LiftProgress:
+	# a rep more is a step up, a heavier weight too).
+	var tr = trend(n)
+	var line = Kit.squeeze(6)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sl = Kit.soft_name(said, 12, Pal.GOOD_DARK if done != "" else Pal.MUTED, done != "", 260.0, 70.0)
 	sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(sl)
+	line.add_child(sl)
+	if str(tr.words) != "":
+		var words = str(tr.words) + ("" if done != "" else " last time")
+		if str(tr.kind) == "same":
+			words = "= same as last time" if done != "" else "= same as the time before"
+		var tw = Kit.soft_name(words, 12, tr.color, true, 200.0, 24.0)
+		tw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tw.set_meta("workout_trend", str(tr.kind))
+		line.add_child(tw)
+	v.add_child(line)
 	var idea = x.get("idea")
 	if done == "" and idea is Dictionary:
 		var il = Kit.clip("Idea: try %s" % (LiftSpec.said(str(idea.name)) if LiftSpec.said(str(idea.name)) != "" else str(idea.name)), 11, Pal.SECOND)
@@ -125,9 +140,47 @@ static func _row(x: Dictionary, num: int, done: String, fmt_w: Callable) -> Cont
 		il.set_meta("workout_idea", str(idea.name))
 		v.add_child(il)
 	h.add_child(v)
+	if (tr.bars as Array).size() >= 2:
+		var bars = SparkBars.new()
+		bars.setup(tr.bars, tr.color)
+		bars.set_meta("workout_bars", (tr.bars as Array).size())
+		h.add_child(Kit.vcenter(bars))
 	h.add_child(Kit.vcenter(TodayView._tick(done != "")))
 	r.add(h)
 	return r
+
+
+## How a lift is going, for its row: {"kind": "" | "first" | "up" | "same" | "down", "words" ("▲ +1 rep at 50 lb",
+## "= same", "▼ 2 reps short"; "" with fewer than two days), "color", "bars" (its last TREND_DAYS days as steps,
+## oldest first: LiftProgress.ranks)}. The lift by its full name (movement and variation): its own history.
+const TREND_DAYS = 6
+
+
+static func trend(lift_name: String) -> Dictionary:
+	var out = {"kind": "", "words": "", "color": Pal.LIFT, "bars": []}
+	var hist = App.lift_history(lift_name)
+	if hist.is_empty():
+		return out
+	var rows = LiftProgress.days(hist)
+	var ranks = LiftProgress.ranks(rows)
+	out.bars = ranks.slice(maxi(0, ranks.size() - TREND_DAYS))
+	if hist.size() < 2:
+		out.kind = "first"
+		return out
+	var mode = str(LiftProgress.key(hist[0].get("sets", [])).get("mode", "kg"))
+	var ch = LiftProgress.change(hist[0].get("sets", []), hist.slice(1), LiftViews.rung_fmt(mode, App.weight_unit()))
+	out.kind = str(ch.kind)
+	match str(ch.kind):
+		"up":
+			out.words = "▲ " + str(ch.words).replace("New rung: ", "new top, ").replace("Up to ", "up to ")
+			out.color = Pal.ACCENT if bool(ch.record) else Pal.GOOD_DARK
+		"same":
+			out.words = "= same"
+			out.color = Pal.MUTED
+		"down":
+			out.words = "▼ " + str(ch.words).replace(" of last time", "").replace("Lighter: ", "lighter, ")
+			out.color = Pal.ACCENT2
+	return out
 
 
 ## Prep / Edit prep (Prep tomorrow once today's lifting is in, or on a rest day) and Start / Continue workout.
@@ -185,7 +238,8 @@ static func body_card() -> Control:
 		v.add_child(wl)
 		var tr = TrainingReport.body_trend(body, App.sessions(), App.pt(), App.today)
 		var bits = ["weighed %s" % TodayView._when(str(last_w.date)).to_lower()]
-		if int(tr.n) >= 2 and absf(float(tr.weekly)) > 0.0:
+		# (only a change that shows at one decimal: it read "-0 lb a week")
+		if int(tr.n) >= 2 and absf(Fmt.kg_to_unit(float(tr.weekly), wu)) >= 0.05:
 			bits.append("%s%s a week" % ["+" if float(tr.weekly) > 0.0 else "-", Fmt.fmt_weight(absf(float(tr.weekly)), wu)])
 		var tl = Kit.clip(" · ".join(PackedStringArray(bits)), 12, Pal.MUTED)
 		tl.set_meta("body_trend_line", true)
@@ -193,8 +247,130 @@ static func body_card() -> Control:
 	if last_photo != "":
 		v.add_child(Kit.clip("Last photos %s" % TodayView._when(last_photo).to_lower(), 12, Pal.MUTED))
 	h.add_child(v)
-	var ci = Kit.button("Check in", "good", func(): App.open_log("body"), "md", "plus")
+	var ci = Kit.button("Check in", "secondary", func(): App.open_log("body"), "md", "plus")
+	ci.tooltip_text = "The full check-in: weight, body fat, photos, a note"
 	ci.set_meta("body_check_in", true)
 	h.add_child(Kit.vcenter(ci))
 	c.add(h)
+	# The latest weigh-ins as a small line (WeightSpark), with the lowest and highest of them beside it.
+	var pts = weigh_ins(body, App.today)
+	if pts.size() >= 3:
+		var lo = INF
+		var hi = -INF
+		for p in pts:
+			lo = minf(lo, float(p.kg))
+			hi = maxf(hi, float(p.kg))
+		var sr = Kit.hbox(8)
+		sr.set_meta("body_line", pts.size())
+		var sp = WeightSpark.new()
+		sp.setup(pts, func(kg): return Fmt.fmt_weight(float(kg), wu))
+		sr.add_child(sp)
+		var rng = Kit.vbox(0)
+		rng.alignment = BoxContainer.ALIGNMENT_CENTER
+		rng.add_child(Kit.label(Fmt.fmt_weight(hi, wu), 11, Pal.MUTED, true))
+		rng.add_child(Kit.label(Fmt.fmt_weight(lo, wu), 11, Pal.MUTED, true))
+		sr.add_child(rng)
+		c.add(sr)
+		c.add(Kit.clip("%d weigh-ins · last %d days" % [pts.size(), SPARK_DAYS], 11, Pal.MUTED))
+	c.add(_weigh_row(body, wu, last_w))
 	return c
+
+
+## The weigh-ins of the last SPARK_DAYS days, oldest first, one a day (the day's latest): [{date, kg}].
+const SPARK_DAYS = 60
+
+
+static func weigh_ins(body: Array, today: String) -> Array:
+	var from = Dates.add_days(today, -SPARK_DAYS)
+	var by_day = {}
+	var at = {}
+	for b in body:
+		var d = str(b.get("date", ""))
+		var kg = float(b.get("weightKg", 0.0))
+		if kg <= 0.0 or d < from or d > today:
+			continue
+		if not by_day.has(d) or float(b.get("createdAt", 0)) >= float(at[d]):
+			by_day[d] = kg
+			at[d] = float(b.get("createdAt", 0))
+	var days = by_day.keys()
+	days.sort()
+	var out = []
+	for d in days:
+		out.append({"date": d, "kg": float(by_day[d])})
+	return out
+
+
+## Today's weight, typed right here (App.quick_weigh): a box that starts on the latest weight (a tap replaces it), and
+## Save. Weighed today already: the box holds today's weight and the key says Update. The row is always there and of
+## one height, so nothing moves when it is used. What is typed is kept (`typed`) while the card is rebuilt under it.
+static var typed: String = ""
+
+
+static func _weigh_row(body: Array, wu: String, last_w) -> Control:
+	var today_w = 0.0
+	var today_at = -1.0
+	for b in body:
+		if str(b.get("date", "")) == App.today and float(b.get("weightKg", 0.0)) > 0.0 and float(b.get("createdAt", 0)) >= today_at:
+			today_w = float(b.weightKg)
+			today_at = float(b.get("createdAt", 0))
+	var row = Kit.hbox(8)
+	row.set_meta("quick_weigh", today_w > 0.0)
+	var l = Kit.label("TODAY'S WEIGHT" if today_w <= 0.0 else "WEIGHED TODAY", 12, Pal.GOOD_DARK if today_w > 0.0 else Pal.MUTED, true)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.clip_text = true
+	row.add_child(l)
+	var shown = today_w if today_w > 0.0 else (float(last_w.weightKg) if last_w != null else 0.0)
+	var start = LogWidgets.trim_num(Fmt.kg_to_unit(shown, wu), 1) if shown > 0.0 else ""
+	var box = Kit.input(typed if typed != "" else start, "0", true)
+	box.custom_minimum_size = Vector2(92, 40)
+	box.size_flags_horizontal = Control.SIZE_SHRINK_END
+	box.max_length = 6
+	box.tooltip_text = "Today's weight"
+	box.set_meta("quick_weight_box", true)
+	box.text_changed.connect(func(t): WorkoutCard.typed = str(t))
+	row.add_child(box)
+	var u = Kit.label(wu, 12, Pal.MUTED, true)
+	u.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(u)
+	var save = Kit.button("Update" if today_w > 0.0 else "Save", "good", Callable(), "md")
+	save.custom_minimum_size.x = 84
+	save.set_meta("quick_weight_save", true)
+	save.pressed.connect(func(): WorkoutCard.save_weight(box.text, save))
+	box.text_submitted.connect(func(t): WorkoutCard.save_weight(t, save))
+	row.add_child(Kit.vcenter(save))
+	return row
+
+
+## Store the weight typed on the BODY card; a toast says it and how it stands against the weigh-in before.
+static func save_weight(text: String, from: Control = null) -> void:
+	var wu = App.weight_unit()
+	var n = LogWidgets.num(text)
+	if n <= 0.0:
+		Sfx.error()
+		App.toast("Type today's weight first", "bad", "scale")
+		return
+	var prev = null
+	for b in App.body():
+		if float(b.get("weightKg", 0.0)) > 0.0 and str(b.get("date", "")) < App.today and (prev == null or str(b.date) > str(prev.date)):
+			prev = b
+	var res = App.quick_weigh(Fmt.unit_to_kg(n, wu))
+	if not bool(res.ok):
+		Sfx.error()
+		App.toast(str(res.why), "bad", "scale")
+		return
+	typed = ""
+	if bool(res.get("same", false)):
+		App.toast("Already saved: %s today" % Fmt.fmt_weight(float(res.kg), wu), "good", "scale")
+		return
+	Sfx.claim()
+	if from != null and is_instance_valid(from):
+		Kit.burst(from, Pal.GOOD, 10)
+	var said = "Weighed in: %s" % Fmt.fmt_weight(float(res.kg), wu)
+	if prev != null:
+		var d = float(res.kg) - float(prev.weightKg)
+		if absf(Fmt.kg_to_unit(d, wu)) >= 0.05:
+			said += " · %s%s since %s" % ["+" if d > 0.0 else "-", Fmt.fmt_weight(absf(d), wu), TodayView._when(str(prev.date)).to_lower()]
+		else:
+			said += " · same as %s" % TodayView._when(str(prev.date)).to_lower()
+	App.toast(said, "good", "scale")

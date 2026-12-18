@@ -1371,7 +1371,11 @@ func set_prep(date: String, lifts: Array) -> void:
 func plan_on(date: String):
 	if date == today:
 		return plan()
-	for a in ahead():
+	# (no further ahead than the day asked for)
+	var n = Dates.days_between(today, date)
+	if n < 1 or n > Missions.AHEAD_DAYS:
+		return null
+	for a in ahead(n):
 		if str(a.date) == date:
 			return a.plan
 	return null
@@ -1463,10 +1467,12 @@ func goal_on(lift_name: String, date: String = "") -> Dictionary:
 
 ## The next days as they will probably go (Missions.ahead; cached). Read only:
 ## nothing of it is stored.
-func ahead() -> Array:
-	if _ahead == null:
-		_ahead = Missions.ahead(saved.sessions, today, pt(), saved.settings)
-	return _ahead
+## The days ahead (Missions.ahead). `days`: how many the caller shows: the Hero tab's card asks for its four, so a
+## change of the log costs five day plans there, not seven (2026-12-17); the sheet asks for all of them.
+func ahead(days: int = Missions.AHEAD_DAYS) -> Array:
+	if _ahead == null or (_ahead as Array).size() < days:
+		_ahead = Missions.ahead(saved.sessions, today, pt(), saved.settings, days, plan())
+	return (_ahead as Array).slice(0, days) if (_ahead as Array).size() > days else _ahead
 
 
 ## How many finished quests are waiting to be claimed (the weekly boss's rewards too).
@@ -1903,6 +1909,33 @@ func commit_body(entry: Dictionary) -> void:
 	saved.body.append(entry)
 	_commit()
 	result_ready.emit({"key": entry.id, "events": _with_extras(Diff.diff_body(before, state, entry), Diff.diff_extras(before, state)), "title": "Checked in!"})
+
+
+## Today's weight, straight from the Hero tab's BODY card (2026-12-17): no form and no results reel. The weight goes
+## into today's check-in when there is one (its photos, body fat and note stay), else a check-in with only the weight
+## is added. {"ok", "why", "updated" (today's check-in was there), "kg"}; trophies it earns are said as toasts.
+func quick_weigh(kg: float) -> Dictionary:
+	if kg < 20.0 or kg > 400.0:
+		return {"ok": false, "why": "That weight does not look right", "updated": false, "kg": kg}
+	var w = TTUtil.jsround(kg * 100.0) / 100.0
+	var mine = null
+	for e in saved.body:
+		if str(e.get("date", "")) == today and (mine == null or float(e.get("createdAt", 0)) > float(mine.get("createdAt", 0))):
+			mine = e
+	var before = state
+	if mine != null:
+		if absf(float(mine.get("weightKg", 0.0)) - w) < 0.005:
+			return {"ok": true, "why": "", "updated": true, "kg": w, "same": true}
+		var e2 = (mine as Dictionary).duplicate(true)
+		e2["weightKg"] = w
+		for i in range(saved.body.size()):
+			if saved.body[i].id == mine.id:
+				saved.body[i] = e2
+	else:
+		saved.body.append({"id": Rng.uid("b"), "date": today, "createdAt": now_ms(), "weightKg": w})
+	_commit()
+	announce_unlocks(before)
+	return {"ok": true, "why": "", "updated": mine != null, "kg": w}
 
 
 func update_body(entry: Dictionary) -> void:

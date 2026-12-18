@@ -176,11 +176,34 @@ func _roll_to(r: Roller, want: String) -> void:
 		await ShotHelper.frames(tree, 2)
 
 
-func _day(name_list: Array, back: int) -> Dictionary:
+## A lift day `back` days ago. `turn` (0, 1, 2: the first, second and third time round the split) makes the lifts go
+## the way lifts go, so the Hero rows have something to say: the day's first lift a rep more each time, its second a
+## step heavier each time, its fourth a rep short the last time, the others the same every time.
+func _day(name_list: Array, back: int, turn: int = 2) -> Dictionary:
 	var exs = []
-	for n in name_list:
-		exs.append({"name": n, "sets": [{"reps": 10, "weightKg": Fmt.unit_to_kg(50, "lb")}, {"reps": 9, "weightKg": Fmt.unit_to_kg(50, "lb")}]})
+	for i in range(name_list.size()):
+		var reps = [10, 9]
+		var lb = 50.0
+		match i:
+			0:
+				reps = [8 + turn, 8 + turn]
+			1:
+				lb = 40.0 + 5.0 * turn
+			3:
+				reps = [10, 9] if turn < 2 else [10, 8]
+		exs.append({"name": name_list[i], "sets": [{"reps": reps[0], "weightKg": Fmt.unit_to_kg(lb, "lb")}, {"reps": reps[1], "weightKg": Fmt.unit_to_kg(lb, "lb")}]})
 	return App.build_session({"discipline": "lift", "date": Dates.add_days(App.today, -back), "exercises": exs})
+
+
+## A real click on a key; with no window (a headless run, where mouse events go nowhere) its pressed signal.
+func _click(c) -> void:
+	if c == null:
+		return
+	if DisplayServer.get_name() == "headless":
+		ShotHelper.press(c)
+		await ShotHelper.frames(tree, 2)
+	else:
+		await ShotHelper.click(tree, c)
 
 
 ## A visible key whose words are exactly `text`.
@@ -216,7 +239,7 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 		var lifts = kinds[k % 3].duplicate()
 		if k == 0:
 			lifts = lifts.filter(func(n): return not n.begins_with("Hammer"))
-		days.append(_day(lifts, 9 - k))
+		days.append(_day(lifts, 9 - k, int(float(k) / 3.0)))
 	App.commit_sessions(days, "Workouts")
 	await _dismiss_reels()
 
@@ -235,12 +258,65 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	check(why != null and str(why.get_meta("workout_why")).begins_with("Your last"), "it says where it comes from")
 	check(_find("start_workout") != null and _find("prep_today") != null, "Prep today and Start workout")
 	check(App.claimable_quests() == 0, "no mission dot on the tab bar")
+	# (2026-12-17) how each lift is going: small bars of its last times and a word for the latest; no combo flame
+	var bars = _all("workout_bars")
+	var trends = _all("workout_trend")
+	check(bars.size() == PULL.size(), "every lift done before has its small bars (%d)" % bars.size())
+	var kinds_said = trends.map(func(t): return str(t.get_meta("workout_trend")))
+	check(trends.size() == PULL.size() and kinds_said[0] == "up" and str(trends[0].text).contains("+2 reps") and str(trends[0].text).ends_with("last time"),
+		"and how its last time went, in a word (%s)" % (str(trends[0].text) if not trends.is_empty() else "none"))
+	check(kinds_said.has("same") and kinds_said.has("down") and kinds_said.count("up") == 2, "up, the same and down each say so (%s)" % ", ".join(PackedStringArray(kinds_said)))
+	var flames = 0
+	for n in ShotHelper.walk(main):
+		if n is Control and str(n.tooltip_text).begins_with("Combo:"):
+			flames += 1
+	check(flames == 0, "no combo flame beside the split")
 	await ShotHelper.snap(tree, "slim_1_home")
 	var bc = _find("section", null, "body_card")
 	if bc != null:
 		ShotHelper.reveal(bc)
 		await ShotHelper.frames(tree, 4)
 	await ShotHelper.snap(tree, "slim_2_body")
+	# (2026-12-17) today's weight typed on the BODY card: no form, no reel, the key stays where it is
+	var qb = _find("quick_weight_box")
+	var qs = _find("quick_weight_save")
+	check(qb != null and qs != null and _find("body_line") != null, "BODY has a weight box, Save and the line of weigh-ins")
+	if qb != null and qs != null:
+		var today_n = func(): return App.body().filter(func(b): return str(b.date) == App.today).size()
+		var all0 = App.body().size()
+		var had = int(today_n.call())
+		var at0 = qs.get_global_rect().position
+		qb.text = "171.2"
+		qb.text_changed.emit("171.2")
+		await _click(qs)
+		await ShotHelper.wait(tree, 0.7)
+		var mine = App.body().filter(func(b): return str(b.date) == App.today)
+		check(int(today_n.call()) == maxi(1, had) and App.body().size() == all0 + (0 if had > 0 else 1), "Save puts the weight into today's check-in (%d today)" % int(today_n.call()))
+		check(not mine.is_empty() and absf(Fmt.kg_to_unit(float(mine[mine.size() - 1].get("weightKg", 0.0)), "lb") - 171.2) < 0.06, "as typed: 171.2 lb")
+		check(App.tab == "home" and App.log_discipline == null, "with no form and no results reel")
+		var qs2 = _find("quick_weight_save")
+		var row2 = _find("quick_weigh")
+		check(qs2 != null and qs2.get_global_rect().position.distance_to(at0) < 1.5, "the key did not move")
+		check(row2 != null and bool(row2.get_meta("quick_weigh")) and qs2 != null and str(qs2.text) == "Update", "the row says weighed today, the key Update")
+		var bw = _find("body_weight")
+		check(bw != null and absf(Fmt.kg_to_unit(float(bw.get_meta("body_weight")), "lb") - 171.2) < 0.06, "the card's big number is today's")
+		await ShotHelper.snap(tree, "slim_2a_weighed")
+		var qb2 = _find("quick_weight_box")
+		if qb2 != null and qs2 != null:
+			qb2.text = "170.8"
+			qb2.text_changed.emit("170.8")
+			await _click(qs2)
+			await ShotHelper.wait(tree, 0.7)
+			var again = App.body().filter(func(b): return str(b.date) == App.today)
+			check(not again.is_empty() and again.size() == maxi(1, had) and absf(Fmt.kg_to_unit(float(again[again.size() - 1].get("weightKg", 0.0)), "lb") - 170.8) < 0.06, "typed again, the same check-in changes (170.8 lb)")
+			var bad = _find("quick_weight_box")
+			bad.text = "9"
+			bad.text_changed.emit("9")
+			ShotHelper.press(_find("quick_weight_save"))
+			await ShotHelper.wait(tree, 0.4)
+			var kept = App.body().filter(func(b): return str(b.date) == App.today)
+			check(not kept.is_empty() and absf(Fmt.kg_to_unit(float(kept[kept.size() - 1].get("weightKg", 0.0)), "lb") - 170.8) < 0.06, "a weight that cannot be right is not stored")
+			WorkoutCard.typed = ""
 
 	# --- Adventure: trophies and games only ------------------------------------------------------------------------------
 	App.go("adventure")
@@ -250,6 +326,8 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 
 	# --- the Log tab: today's workout as one row (2026-12-16) -------------------------------------------------------------
 	App.draft_store("lift", null)
+	# (the cards as they ship: a known lift's keys folded behind Options; tests/shots.gd opens them for the others)
+	LogLiftEditor.fold_options = true
 	App.go("log")
 	await ShotHelper.wait(tree, 0.7)
 	check(_find("plan_picker") == null, "the Log tab's first page has no second copy of the plan")
@@ -260,11 +338,50 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	check(not ShotHelper.all_text(main).contains("HEAVY DAY") and not ShotHelper.all_text(main).contains("TRY SOMETHING NEW"), "no heavy or light day aims, no try something new")
 	await ShotHelper.snap(tree, "slim_2b_log_today")
 	if allk != null:
-		await ShotHelper.click(tree, allk)
+		await _click(allk)
 		await ShotHelper.wait(tree, 0.8)
 	var f0 = _form()
 	check(f0 != null and f0.lift.exercises.size() == PULL.size() and _find("plan_card") == null, "Add all puts the day's lifts in; the row goes (%d)" % (f0.lift.exercises.size() if f0 != null else -1))
 	await ShotHelper.snap(tree, "slim_2c_log_added")
+	# (2026-12-17) a known lift's card is folded: no mode, L+R or PT keys; a line only where there is something to say;
+	# the keys come back from its More sheet, for that lift alone
+	check(_all("mode_key").is_empty() and _all("pt_chip").is_empty() and _all("pair_chip").is_empty(), "every known lift is folded: no mode, PT or ×2 keys on the cards")
+	var olines = _all("options_line").map(func(l): return str(l.get_meta("options_line")))
+	check(olines.filter(func(t): return t.contains("per dumbbell")).size() == 2 and not olines.has("Weight"),
+		"a dumbbell lift says per dumbbell in a line; a plain lift has no line (%s)" % " | ".join(PackedStringArray(olines)))
+	var card0 = _find("exercise_card", null, 0)
+	var h_fold = card0.size.y if card0 != null else 0.0
+	var mk = _find("more_key", null, 0)
+	check(mk != null, "the card's More key")
+	if mk != null:
+		ShotHelper.reveal(mk)
+		await ShotHelper.frames(tree, 4)
+		await _click(mk)
+		await ShotHelper.wait(tree, 0.7)
+		var msh = _sheet()
+		var ok0 = _find("options_key", msh) if msh != null else null
+		check(ok0 != null and not bool(ok0.get_meta("options_open")) and _find("menu_options_said", msh) != null, "More has HOW IT IS LOGGED with a Change key")
+		await ShotHelper.snap(tree, "slim_2d_more_options")
+		if ok0 != null:
+			await _click(ok0)
+			await ShotHelper.wait(tree, 0.9)
+		check(_all("mode_key").size() == 4 and _all("pt_chip").size() == 1, "Change shows that lift's keys, and only its (%d mode keys)" % _all("mode_key").size())
+		var card1 = _find("exercise_card", null, 0)
+		var h_open = card1.size.y if card1 != null else 0.0
+		check(h_open > h_fold + 25.0, "the folded card is shorter (%d px against %d)" % [int(h_fold), int(h_open)])
+		await ShotHelper.snap(tree, "slim_2e_keys_shown")
+		var mk2 = _find("more_key", null, 0)
+		if mk2 != null:
+			ShotHelper.reveal(mk2)
+			await ShotHelper.frames(tree, 4)
+			await _click(mk2)
+			await ShotHelper.wait(tree, 0.7)
+			var ok1 = _find("options_key", _sheet()) if _sheet() != null else null
+			check(ok1 != null and bool(ok1.get_meta("options_open")), "More now offers to hide them")
+			if ok1 != null:
+				await _click(ok1)
+				await ShotHelper.wait(tree, 0.9)
+		check(_all("mode_key").is_empty(), "hidden again")
 	App.draft_store("lift", null)
 
 	# --- the Log tab: the dials --------------------------------------------------------------------------------------------

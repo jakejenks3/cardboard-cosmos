@@ -32,7 +32,8 @@ static func _any(days: Array) -> bool:
 ## The Hero tab's COMING UP section (right under Today), or null when there is
 ## no pattern to look ahead from. A tap anywhere on it opens the sheet.
 static func card():
-	var days = App.ahead()
+	# (only the days the strip shows: the sheet works out the rest when it is opened)
+	var days = App.ahead(STRIP_DAYS)
 	if not _any(days):
 		return null
 	var c = Kit.section("ahead", "COMING UP", "calendar", Pal.BORDER, Icons.rect("chevron_right", 16), AheadView.open, 6, 10)

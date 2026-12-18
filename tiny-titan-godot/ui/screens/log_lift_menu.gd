@@ -77,6 +77,26 @@ static func open(ed, i: int) -> void:
 	if str(sp.variation) != "":
 		s.box.add_child(Kit.clip(str(sp.variation), 13, Pal.MUTED))
 
+	# --- how it is logged (2026-12-17): a known lift's keys are folded off its card; here they come back ----
+	if ed.can_fold(i):
+		var shown = ed.options_open(i)
+		s.box.add_child(Kit.sub_head("HOW IT IS LOGGED", Pal.LIFT, null, "Weight, bodyweight, a band or a hold; reps as both sides added up; physical therapy"))
+		var orow = Kit.hbox(8)
+		var ow = Kit.vbox(1)
+		ow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var osaid = Kit.clip(ed.options_said(i), 14, null, true)
+		osaid.set_meta("menu_options_said", ed.options_said(i))
+		ow.add_child(osaid)
+		ow.add_child(Kit.clip("Weight / BW / Band / Hold · %s · PT" % Sides.SHORT, 11, Pal.MUTED))
+		orow.add_child(ow)
+		var okey = Kit.button("Hide keys" if shown else "Change", "ghost" if shown else "secondary", func():
+			s.close()
+			ed.toggle_options(i), "sm")
+		okey.set_meta("options_key", i)
+		okey.set_meta("options_open", shown)
+		orow.add_child(Kit.vcenter(okey))
+		s.box.add_child(orow)
+
 	# --- superset --------------------------------------------------------------------------------------
 	var n = ed.exercises.size()
 	var linked = ed.linked_next(i)

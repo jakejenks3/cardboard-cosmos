@@ -196,6 +196,22 @@ const SAME_MOVES = [
 ## The movement a lift is planned as: its own (LiftNames.split), or the one it
 ## is the same exercise as (SAME_MOVES).
 static func move_of(lift_name: String) -> String:
+	var got = _move_memo.get(lift_name)
+	if got != null:
+		return str(got)
+	var out = _move_of(lift_name)
+	_move_memo[lift_name] = out
+	return out
+
+
+## (2026-12-17) move_of, part_of and kind_of only read the name and the library, and the plan asks them for every
+## exercise of the log on every day it looks at: each answer is kept by name.
+static var _move_memo: Dictionary = {}
+static var _part_memo: Dictionary = {}
+static var _kind_memo: Dictionary = {}
+
+
+static func _move_of(lift_name: String) -> String:
 	var sp = LiftNames.split(lift_name)
 	var mv = str(sp.move)
 	for r in SAME_MOVES:
@@ -209,15 +225,27 @@ static func move_of(lift_name: String) -> String:
 
 ## The body part of a lift ("back"), from the library or guessed from its name.
 static func part_of(lift_name: String) -> String:
+	var got = _part_memo.get(lift_name)
+	if got != null:
+		return str(got)
 	var mv = str(LiftNames.split(lift_name).move)
 	var m = LiftNames.movement(mv)
-	if m != null:
-		return str(m.part)
-	return LiftLibrary.guess_part(Xp.normalize_exercise(mv))
+	var out = str(m.part) if m != null else LiftLibrary.guess_part(Xp.normalize_exercise(mv))
+	_part_memo[lift_name] = out
+	return out
 
 
 ## The kind of day a lift belongs to: "pull", "push", "legs", or "" (any day).
 static func kind_of(lift_name: String) -> String:
+	var got = _kind_memo.get(lift_name)
+	if got != null:
+		return str(got)
+	var out = _kind_of(lift_name)
+	_kind_memo[lift_name] = out
+	return out
+
+
+static func _kind_of(lift_name: String) -> String:
 	var part = part_of(lift_name)
 	if part == "shoulders" and PULL_SHOULDERS.has(str(LiftNames.split(lift_name).move)):
 		return "pull"
@@ -1180,15 +1208,17 @@ static func day_plan(sessions: Array, today: String, marks: Dictionary = {}, set
 	var kind = str(dk.kind)
 	var lifts = []
 	var strength = 0
-	var likely = likely_lifts(before, today, marks, kind)
+	# (2026-12-17: worked out once here and handed on; PrepGuess made its own, which was a quarter of a day's plan)
+	var hist = LiftLibrary.stats(before)
 	# (2026-12-15) The player's own last days of this kind, when there are some (PrepGuess): no extra lifts of the
 	# focus, none marked optional, nothing from weekday habits. settings.guess "recent" (the default in App).
 	var guessed = false
+	var likely = []
 	if str(settings.get("guess", "")) == "recent":
-		var g = PrepGuess.likely(before, today, marks, kind, cycle, settings, Gyms.of_day(settings, today))
-		if not g.is_empty():
-			likely = g
-			guessed = true
+		likely = PrepGuess.likely(before, today, marks, kind, cycle, settings, Gyms.of_day(settings, today), hist)
+		guessed = not likely.is_empty()
+	if not guessed:
+		likely = likely_lifts(before, today, marks, kind)
 	# Every day is a lift day (see "Rest days" at the top). With a split, a day
 	# whose lifts are all still resting by their usual gap (lifts done once a
 	# week, and the split came round sooner) plans them all the same. A
@@ -1237,7 +1267,6 @@ static func day_plan(sessions: Array, today: String, marks: Dictionary = {}, set
 	# need, and what each lift is for ("build" or "keep"). The extras go first
 	# (the heavy press before the flyes), and nothing else in the plan offers
 	# their movements.
-	var hist = LiftLibrary.stats(before)
 	var avoid = lifts.map(func(l): return Xp.normalize_exercise(move_of(str(l.name))))
 	var extra = []
 	if Dose.plan_id(settings) != "":
@@ -2165,7 +2194,7 @@ static func pretend_other(log: Array, day: String, o: Dictionary, plan: Dictiona
 ## that: the split goes on, a muscle that got its sets stops asking. A day
 ## called rest hands its lifts to the day after and every day after it
 ## follows. Nothing is stored and no session is made.
-static func ahead(sessions: Array, today: String, marks: Dictionary = {}, settings: Dictionary = {}, days: int = AHEAD_DAYS) -> Array:
+static func ahead(sessions: Array, today: String, marks: Dictionary = {}, settings: Dictionary = {}, days: int = AHEAD_DAYS, first_plan = null) -> Array:
 	sessions = training_of(sessions)
 	var out = []
 	var log = sessions.duplicate()
@@ -2173,7 +2202,8 @@ static func ahead(sessions: Array, today: String, marks: Dictionary = {}, settin
 	var focus = Dose.plan_id(settings) != ""
 	for i in range(days + 1):
 		var day = Dates.add_days(today, i)
-		var plan = day_plan(log, day, marks, settings)
+		# (`first_plan`: today's plan when the caller has it already, App.plan(); a copy, since a plan is marked up here)
+		var plan = (first_plan as Dictionary).duplicate(true) if i == 0 and first_plan is Dictionary else day_plan(log, day, marks, settings)
 		_as_planned(plan, invented)
 		var logged = {}
 		for s in log:

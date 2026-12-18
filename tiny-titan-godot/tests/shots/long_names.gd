@@ -104,9 +104,10 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	# The day's plan as keys under the workout (LogPlanCard): the same long names.
 	var plan_card = null
 	for n in ShotHelper.walk(main):
-		if n.has_meta("plan_card"):
+		# (2026-12-16: the card is a section now, TODAY'S WORKOUT, and it goes once every lift of it is in the workout)
+		if n.has_meta("plan_card") or (n.has_meta("section") and str(n.get_meta("section")) == "plan_card"):
 			plan_card = n
-	check(plan_card != null, "the lift form has the From today's plan card")
+	check(plan_card != null or not Slim.GOALS, "the lift form has the From today's plan card")
 	if plan_card != null:
 		ShotHelper.reveal(plan_card)
 		await ShotHelper.wait(tree, 0.5)

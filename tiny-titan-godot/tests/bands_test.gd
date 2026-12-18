@@ -158,6 +158,9 @@ func _run() -> void:
 	if app == null:
 		print("SKIP  the Log tab and the save: no App")
 	else:
+		# (the cards with their keys showing: since 2026-12-17 a known lift's are folded behind Options)
+		# (loaded by path: naming the class here would compile it before the autoloads exist)
+		load("res://ui/screens/log_lift_editor.gd").set("fold_options", false)
 		var editor = load("res://ui/screens/log_lift_editor.gd")
 		var draft = editor.draft_from_sets("Face Pull - Rope", bands([[15, "green"], [12, "blue"]]), "lb")
 		ok(bool(draft.get("band", false)) and not bool(draft.bodyweight) and not bool(draft.timed) and str(draft.sets[0].band) == "green" and str(draft.sets[1].band) == "blue", "a band lift opens with its bands", draft)

@@ -1914,6 +1914,45 @@ is the Windows handoff.
       no weekly XP chart, no IN PERSPECTIVE. With the goals the old order.
     - Tests: prep_guess_test (30), tracking_test (ranges switched on); walkthroughs slim (the Log row, Add all, the put-back
       chip), ahead, journey, tracking (follow the flags); picks only runs with the goals (its card is the old one).
+  - FIVE IMPROVEMENTS (2026-12-17, the user: "make a list of improvements and then go through them"; the list was mine):
+    - SPEED. A change of the log made the Hero tab work out today's plan and six days ahead: about 310 ms on the PC
+      (42 + 270), several times that on a phone. Now about 95 ms (20 + 74). What did it: `Pairs.n_of` remembers its
+      answer per lift name (dropped when settings.dumbbells or settings.bothSides change: `_memo`, `_memo_sig`; it was
+      most of `LiftLibrary.stats`); `Missions.move_of` / `part_of` / `kind_of` remember theirs per name (they read only
+      the name and the library); `Missions.day_plan` makes `LiftLibrary.stats(before)` once and hands it to
+      `PrepGuess.likely(..., gym, stats)`, and asks `likely_lifts` only when PrepGuess has nothing; `Pt.mark_of` returns
+      at once with no marks; `Missions.ahead(..., days, first_plan)` takes today's plan from the caller (a copy) and
+      `App.ahead(days)` works out only the days asked for (the Hero card its `STRIP_DAYS` 4, the sheet all 6;
+      `App.plan_on(date)` no further than its day). A new per-name lookup the plan calls for every exercise of the log
+      should be remembered the same way; one that reads settings needs its memory dropped when they change.
+    - GOAL LEFTOVERS (off with `Slim.GOALS`): the "×N" combo flame beside the split's keys (`TodayView._day_row`), the
+      receipt card's target column (it says "LAST 7 DAYS" and "N sets", meta `receipt_week`), Settings -> Training
+      focus -> Optional lifts. The gym row's hint is shorter ("Pick a gym: only what it has is offered.").
+    - HOW A LIFT IS GOING, on the Hero tab's workout rows (`WorkoutCard.trend(lift)`, `TREND_DAYS` 6): beside the sets
+      a word for how its latest time did against the one before (`LiftProgress.change`: "▲ +1 rep at 50 lb last time",
+      "= same as the time before", "▼ 2 reps short last time"; today's own once done; gold for a best ever; meta
+      `workout_trend` = up | same | down) and at the row's end `SparkBars` of its last days (`LiftProgress.ranks`; meta
+      `workout_bars`). The sets and the word share a squeeze row (the word is cut first).
+    - QUICK WEIGH-IN, on the Hero tab's BODY card (`WorkoutCard._weigh_row`, metas `quick_weigh` = weighed today,
+      `quick_weight_box`, `quick_weight_save`): a number box that starts on the latest weight and Save (Update once
+      weighed today; Done on the keyboard saves too). `App.quick_weigh(kg)`: into today's check-in when there is one
+      (photos, body fat and note stay), else a check-in with only the weight; no form, no results reel, a toast
+      ("Weighed in: 171.2 lb · -0.4 lb since monday"), trophies as toasts. The row is always there and of one height.
+      `WorkoutCard.typed` keeps what is typed across a rebuild. Above it `WeightSpark` (ui/charts/weight_spark.gd; meta
+      `body_line`): the weigh-ins of the last `SPARK_DAYS` 60 days as a line, with the highest and lowest beside it,
+      from three weigh-ins on. Check in (the full form) is a wooden key now; Save is the green one.
+    - SHORTER EXERCISE CARDS in the Log tab: a lift done before (`LogLiftEditor.can_fold(i)`) has its keys folded off
+      the card (Weight / BW / Band / Hold, L+R, PT, the ×2 line and their hints). A plain weighted lift has no line at
+      all; anything else says how it is logged in a few words (`options_words`, meta `options_line`: "Weight · per
+      dumbbell ×2", "Weight · L+R reps", "Band", "Bodyweight · PT"). The keys come back from the card's More sheet:
+      HOW IT IS LOGGED first, with a Change / Hide keys key (meta `options_key` = the exercise, `options_open`;
+      `toggle_options`, draft field "opts", kept while the form is open, never saved). A new lift shows its keys as
+      before. `LogLiftEditor.fold_options` (static, true) is switched OFF by the walkthrough runner (tests/shots.gd) and
+      by bands_test, so the walkthroughs written for the open cards still find the keys; slim.gd switches it on again
+      and checks the folded cards. A new walkthrough about the Log tab's cards must know which it is looking at.
+    - Tests: every unit suite; slim walkthrough (bars and word on the rows, no flame, the weigh-in typed twice and a
+      wrong weight turned down, folded cards, More -> Change -> Hide). Tried in the phone build at phone size with
+      made-up touches: the weigh-in, the folded cards, More -> Change.
 - MINI GAMES: THE PUSH-UP SCOREBOARD (2026-12-06, the user: "I want to add a mini game section... a push-up challenge for a
   football game I want to watch. Every point scored by a team, I will do that many push-ups up to the score that they have
   at that moment... adding up throughout the entire game for both teams... put in the date and who's playing... something

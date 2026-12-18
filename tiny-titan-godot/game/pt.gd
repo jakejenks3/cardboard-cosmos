@@ -60,6 +60,8 @@ static func key(lift_name: String) -> String:
 ## movement and variation together ("Romanian Deadlift - Single leg"): the other
 ## variations of the movement are not PT.
 static func mark_of(marks: Dictionary, lift_name: String) -> String:
+	if marks.is_empty():
+		return ""
 	var k = key(lift_name)
 	return k if marks.has(k) else ""
 

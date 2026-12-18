@@ -513,6 +513,21 @@ func _exercise_card(i: int) -> Card:
 	# L+R (reps are both sides added up) and PT (a physical therapy exercise).
 	var banded = bool(e.get("band", false)) and not timed
 	var mode = _mode_of(e)
+	var both = not timed and _both(e)
+	var pt_on = _pt_on(e)
+	var pair_live = _pair_shown(e)
+	var pon = pair_live and _pair_n(e) > 1
+	# (2026-12-17, shorter cards) A lift done before is set up already: its keys (Weight / BW / Band / Hold, L+R, PT,
+	# the ×2 line) are folded away. A plain weighted lift then has no line at all; anything else says how it is logged
+	# in a few words ("Weight · per dumbbell ×2 · L+R reps"). The keys come back from the card's More sheet (meta
+	# `options_key` there), for this exercise. A new lift shows them, since the way it is logged has to be picked.
+	var opts_open = not can_fold(i) or bool(e.get("opts", false))
+	if not opts_open:
+		var said = options_words(mode, pair_live, pon, both, pt_on)
+		if said != str(MODE_WORDS.weight):
+			var ol = Kit.clip(said, 12, Pal.MUTED, true)
+			ol.set_meta("options_line", said)
+			c.add(Kit.pad(ol, 6, 0, 4, 0))
 	var modes = Kit.hbox(6)
 	var keys = []
 	for m in MODES:
@@ -525,19 +540,20 @@ func _exercise_card(i: int) -> Card:
 			k.set_meta("band_chip", banded)
 		keys.append(k)
 	modes.add_child(Kit.choice_track(keys))
-	var both = not timed and _both(e)
 	var lr = LogWidgets.mini_chip(Sides.SHORT, both, _toggle_both.bind(i), Pal.LIFT, 8)
 	lr.tooltip_text = "Reps are both sides added up (left + right)"
 	lr.set_meta("both_chip", both)
 	# (a hold has no reps to add up; the key stays in its place, switched off)
 	lr.disabled = timed
 	modes.add_child(Kit.vcenter(lr))
-	var pt_on = _pt_on(e)
 	var ptk = LogWidgets.mini_chip("PT", pt_on, _toggle_pt.bind(i), Pal.PT, 8)
 	ptk.tooltip_text = "Physical therapy: counts toward the day's PT once the workout is saved"
 	ptk.set_meta("pt_chip", pt_on)
 	modes.add_child(Kit.vcenter(ptk))
-	c.add(modes)
+	if opts_open:
+		c.add(modes)
+	else:
+		modes.free()
 	# How a name that is new to the log will be filed, said while it is typed:
 	# the movement, and its variation as a tag (_refresh_filed).
 	var filed = Kit.vbox(1)
@@ -545,7 +561,7 @@ func _exercise_card(i: int) -> Card:
 	filed_wrap.visible = false
 	c.add(filed_wrap)
 	_filed.append(filed)
-	if both:
+	if both and opts_open:
 		# Said in words: a phone shows no tooltip.
 		var hint = Kit.clip("%s · reps are both sides added up" % Sides.SHORT, 11, Pal.LIFT)
 		hint.set_meta("both_hint", true)
@@ -554,9 +570,7 @@ func _exercise_card(i: int) -> Card:
 	# is there for every dumbbell lift whatever the key says, so nothing moves when it is tapped.
 	# (2026-11-30) A dumbbell lift switched to bodyweight, a band or a hold keeps the line, its key switched off: the line
 	# going away moved the keys above it when the page was scrolled to its end.
-	var pair_live = _pair_shown(e)
-	if pair_live or _pair_kept(e):
-		var pon = pair_live and _pair_n(e) > 1
+	if opts_open and (pair_live or _pair_kept(e)):
 		var pr = Kit.hbox(6)
 		var pk = LogWidgets.mini_chip(Pairs.SHORT, pon, _toggle_pair.bind(i), Pal.LIFT, 8)
 		pk.tooltip_text = "Weight is per dumbbell: the weight lifted counts both"
@@ -579,7 +593,7 @@ func _exercise_card(i: int) -> Card:
 		c.add(Kit.pad(gl, 6, 0, 4, 0))
 	# The PT key changed in this workout: what saving it will do, in words.
 	var pt_words = _pt_words(e)
-	if pt_words != "":
+	if pt_words != "" and opts_open:
 		var pth = Kit.clip(pt_words, 11, Pal.PT)
 		pth.set_meta("pt_hint", true)
 		c.add(Kit.pad(pth, 6, 0, 4, 0))
@@ -687,6 +701,56 @@ func _exercise_card(i: int) -> Card:
 	_refresh_exercise(i)
 	_refresh_filed(i)
 	return c
+
+
+## Fold a known lift's keys (Weight / BW / Band / Hold, L+R, PT, the ×2 line) away (2026-12-17). Static so the
+## walkthroughs written for the open cards can switch it off (tests/shots.gd).
+static var fold_options: bool = true
+const MODE_WORDS = {"weight": "Weight", "bw": "Bodyweight", "band": "Band", "hold": "Hold"}
+
+
+## Can this exercise's keys be folded? A lift of the log, shown with its name as a title.
+func can_fold(i: int) -> bool:
+	if not fold_options or i < 0 or i >= exercises.size():
+		return false
+	return _named(i) and _last.has(Xp.normalize_exercise(str(exercises[i].name)))
+
+
+## How a lift is logged, in a few words: "Weight", "Weight · per dumbbell ×2 · L+R reps · PT", "Band".
+static func options_words(mode: String, pair_live: bool, pon: bool, both: bool, pt_on: bool) -> String:
+	var bits = [str(MODE_WORDS.get(mode, "Weight"))]
+	if pair_live:
+		bits.append("per dumbbell ×2" if pon else "one dumbbell")
+	if both:
+		bits.append("%s reps" % Sides.SHORT)
+	if pt_on:
+		bits.append("PT")
+	return " · ".join(PackedStringArray(bits))
+
+
+## The same for exercise `i` as it stands (the More sheet's line).
+func options_said(i: int) -> String:
+	var e = exercises[i]
+	var timed = bool(e.get("timed", false))
+	var live = _pair_shown(e)
+	return options_words(_mode_of(e), live, live and _pair_n(e) > 1, not timed and _both(e), _pt_on(e))
+
+
+## Are exercise `i`'s keys showing on its card?
+func options_open(i: int) -> bool:
+	return not can_fold(i) or bool(exercises[i].get("opts", false))
+
+
+## Show or fold an exercise's keys (draft field "opts": kept while the form is open, never saved with the workout).
+func toggle_options(i: int) -> void:
+	if i < 0 or i >= exercises.size():
+		return
+	if bool(exercises[i].get("opts", false)):
+		exercises[i].erase("opts")
+	else:
+		exercises[i]["opts"] = true
+	Sfx.tap()
+	_changed(true)
 
 
 ## One set's row (2026-12-03, out of _exercise_card, so a superset's rounds card builds the very same rows): the

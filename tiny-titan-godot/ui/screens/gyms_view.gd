@@ -44,7 +44,7 @@ static func picker(date: String, on_pick: Callable) -> Control:
 	ed.set_meta("gym_edit", true)
 	row.add_child(Kit.vcenter(ed))
 	box.add_child(row)
-	var words = "%s: %s." % [str(cur.name), Gyms.gear_words(cur)] if cur != null else "Pick where you train: only what is there is offered."
+	var words = "%s: %s." % [str(cur.name), Gyms.gear_words(cur)] if cur != null else "Pick a gym: only what it has is offered."
 	var wl = Kit.clip(words, 11, Pal.LIFT if cur != null else Pal.MUTED, cur != null)
 	wl.set_meta("gym_words", cur_id)
 	box.add_child(wl)

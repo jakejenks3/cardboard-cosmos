@@ -104,7 +104,7 @@ static func _tally(days: Array, kind: String, marks: Dictionary, moved: Dictiona
 
 
 ## The day's lifts, or [] when there is no day of this kind to go by (Missions.day_plan then guesses as before).
-static func likely(before: Array, today: String, marks: Dictionary, kind: String, cycle: Array, settings: Dictionary, gym = null) -> Array:
+static func likely(before: Array, today: String, marks: Dictionary, kind: String, cycle: Array, settings: Dictionary, gym = null, stats = null) -> Array:
 	if kind == "":
 		return []
 	var all_days = days_of_kind(before, today, kind, cycle, marks, gym, settings)
@@ -136,7 +136,8 @@ static func likely(before: Array, today: String, marks: Dictionary, kind: String
 	picked = picked.slice(0, MAX_LIFTS)
 	TTUtil.stable_sort(picked, func(a, b): return float(moves[a].pos) < float(moves[b].pos))
 	# The way to do each: as done last at the day's gym, else as done last.
-	var hist = LiftLibrary.stats(before)
+	# (`stats`: LiftLibrary.stats(before) when the caller has it already)
+	var hist = stats if stats is Dictionary else LiftLibrary.stats(before)
 	var out = []
 	var since_newest = Dates.days_between(str(newest.date), today)
 	var kind_word = str(Missions.KIND_NAMES.get(kind, kind)).to_lower()

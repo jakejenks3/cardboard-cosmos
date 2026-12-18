@@ -1,4 +1,4 @@
-# Next up (handoff written 2026-11-29, updated 2026-12-16)
+# Next up (handoff written 2026-11-29, updated 2026-12-17)
 
 Read CLAUDE.md first: it holds every feature, rule and change so far. This file is only the to-do list the last
 session left.
@@ -103,3 +103,9 @@ settings on the phone; units from the phone's region; strength standards that ar
 - No helper-agent fan-outs unless the user asks: they burned the weekly allowance overnight on 2026-11-28/29.
 - When the user is gaming on the PC: nothing that runs the game, not even headless tests. Check idle time first.
 - Publish to the phone and push the branch without asking (standing permission), after testing.
+- [x] 2026-12-17: five improvements picked by Claude on "make a list of improvements and then go through them" (CLAUDE.md
+  "FIVE IMPROVEMENTS"): the Hero tab's plan work three times faster, goal leftovers gone, bars and a word for how
+  each lift is going on Today's workout, a quick weigh-in on the BODY card, shorter exercise cards in the Log tab
+  (a known lift's keys behind More -> Change). Ask: do the shorter cards feel right in the gym, or is a key missed;
+  does the phone feel quicker after saving a workout. Ideas not built: a "use the aim" key in the prep sheet, the
+  Training focus settings trimmed further, the run rows of Settings reworded now that run goals are off.

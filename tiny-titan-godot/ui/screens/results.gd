@@ -1313,7 +1313,9 @@ func _receipt_card(ev: Dictionary) -> Control:
 	var c1 = Kit.label("TODAY", 9, Pal.MUTED, true)
 	c1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cap.add_child(c1)
-	cap.add_child(Kit.label("7 DAYS · TARGET", 9, Pal.MUTED, true))
+	# (2026-12-17, slimmed: with the goals off the week's sets are said without a target to meet)
+	var targets = Slim.GOALS
+	cap.add_child(Kit.label("7 DAYS · TARGET" if targets else "LAST 7 DAYS", 9, Pal.MUTED, true))
 	rows.add_child(cap)
 	for p in ev.parts.slice(0, 7):
 		var r = Kit.hbox(6)
@@ -1324,12 +1326,15 @@ func _receipt_card(ev: Dictionary) -> Control:
 		var wk = TTUtil.num_str(snappedf(float(p.week), 0.5))
 		var tcol = Pal.MUTED
 		var said = wk
-		if float(p.min) > 0.0 or float(p.max) > 0.0:
+		if targets and (float(p.min) > 0.0 or float(p.max) > 0.0):
 			said = "%s / %s-%s" % [wk, TTUtil.num_str(float(p.min)), TTUtil.num_str(float(p.max))]
 			tcol = Pal.GOOD if str(p.state) == "ok" else (Pal.ACCENT2 if str(p.state) == "plenty" else Pal.TEXT)
+		elif not targets:
+			said = "%s sets" % wk
 		var tl = Kit.label(said, 12, tcol, true)
+		tl.set_meta("receipt_week", targets)
 		r.add_child(tl)
-		if str(p.state) == "ok":
+		if targets and str(p.state) == "ok":
 			r.add_child(Kit.vcenter(Icons.rect("check", 16, Pal.GOOD)))
 		rows.add_child(r)
 	body.add_child(rows)

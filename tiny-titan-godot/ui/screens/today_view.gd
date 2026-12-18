@@ -677,7 +677,8 @@ static func _day_row(plan: Dictionary) -> Control:
 	track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(track)
 	# The split combo: lift days this week in the split's order.
-	var cb = Missions.combo(App.sessions(), App.today, plan.cycle, App.pt())
+	# (2026-12-17: off with the goals. Its "Combo week" mission is gone, and a bare flame said nothing.)
+	var cb = Missions.combo(App.sessions(), App.today, plan.cycle, App.pt()) if Slim.GOALS else {"now": 0}
 	if int(cb.now) >= 2:
 		var pill = Kit.pill("flame", "×%d" % int(cb.now), Pal.ACCENT2, "Combo: %d lift days in a row in your split's order this week" % int(cb.now), Color.WHITE, 13)
 		Fx.embers(pill, Pal.ACCENT2, 2)

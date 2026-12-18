@@ -380,7 +380,11 @@ func _build_focus() -> void:
 		var osw = Kit.switch(st.get("optionalLifts", true) != false, _on_optional_lifts, "Mark lifts optional when their muscle has had its week")
 		osw.set_meta("optional_lifts", true)
 		orow.add_child(Kit.vcenter(osw))
-		card.add(orow)
+		# (2026-12-17: only with the goals. The day's lifts come from the player's own days, where none is optional.)
+		if Slim.GOALS:
+			card.add(orow)
+		else:
+			orow.free()
 		if Dose.run_on(st):
 			# The run's day: its goals show on that day only.
 			var picked = st.get("runDay")
