@@ -237,3 +237,33 @@ static func records(before: Array, fresh: Array) -> Array:
 		if old.has(id) and got.has(id) and int(got[id].sec) < int(old[id].sec):
 			out.append({"id": id, "sec": int(got[id].sec), "was": int(old[id].sec)})
 	return out
+
+
+## Best times from BEFORE the log, typed by hand (the Run tab's YOUR BEST TIMES; 2026-12-18): settings.runBests =
+## {distance id: {"sec", "when" (free words: a year, a race), "at"}}. No rule, record or estimate reads them: they
+## are shown beside the log's own bests.
+const OLD_KEY = "runBests"
+
+
+static func old_bests(settings: Dictionary) -> Dictionary:
+	var out = {}
+	var o = settings.get(OLD_KEY)
+	if o is Dictionary:
+		for id in o:
+			var e = o[id]
+			if by_id(str(id)) != null and e is Dictionary and (e.get("sec") is int or e.get("sec") is float) and float(e.sec) > 0.0:
+				out[str(id)] = {"sec": int(round(float(e.sec))), "when": str(e.get("when", ""))}
+	return out
+
+
+## The settings with a time from before the log for a distance; `sec` of 0 or less takes it off.
+static func with_old_best(settings: Dictionary, id: String, sec: int, when: String, at: float) -> Dictionary:
+	var out = settings.duplicate(true)
+	var o = out.get(OLD_KEY)
+	var list = (o as Dictionary).duplicate(true) if o is Dictionary else {}
+	if sec <= 0 or by_id(id) == null:
+		list.erase(id)
+	else:
+		list[id] = {"sec": sec, "when": when.strip_edges().left(40), "at": at}
+	out[OLD_KEY] = list
+	return out

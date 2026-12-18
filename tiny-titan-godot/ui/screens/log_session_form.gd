@@ -54,6 +54,8 @@ var hr: String = ""
 var cadence: String = ""
 ## A run of the race plan being logged (App.log_planned_run): {date, distanceM}, for the note under the title.
 var planned_run = null
+## A run the plan still has for today, offered when the run form was opened plainly: {date, distanceM, kind}.
+var plan_offer = null
 ## Misc activities: which one, and the weight carried in the player's unit ("" = none).
 var kind: String = ""
 var carried: String = ""
@@ -142,6 +144,11 @@ func _init(owner_screen, d: String, edit_session = null, misc_kind: String = "")
 		distance = LogWidgets.trim_num(Fmt.m_to_unit(float(planned_run.get("distanceM", 0.0)), du))
 	if d == "run":
 		App.pending_run = null
+	# Opened plainly (the Running key) on a day the plan still has a run for: it is offered, one tap takes its distance.
+	if d == "run" and editing == null and planned_run == null and date == App.today:
+		var due = MarathonView.due_today()
+		if due != null:
+			plan_offer = {"date": str(due.date), "distanceM": float(due.m), "kind": str(due.kind)}
 	# The most recent session of this discipline (and kind), for one-tap "same as last time".
 	for s in App.sessions():
 		if s.discipline != discipline or (editing != null and s.id == editing.id):
@@ -990,6 +997,16 @@ func _build_cardio(parent: Control, first_dur: LineEdit, last_dur: LineEdit) -> 
 		var pn = Kit.clip("From your plan: %s planned for %s" % [Fmt.fmt_distance(float(planned_run.get("distanceM", 0.0)), du), Dates.format_date(str(planned_run.get("date", date)), {"weekday": "short", "month": "short", "day": "numeric"})], 12, Pal.MUTED, true)
 		pn.set_meta("planned_run_note", true)
 		c.add(pn)
+	elif plan_offer != null and date == App.today:
+		var orow = Kit.hbox(8)
+		var ol = Kit.clip("In your plan: %s · %s" % [RacePlan.kind_name(str(plan_offer.kind)), RacePlan.dist(float(plan_offer.distanceM), du)], 12, Pal.MUTED, true)
+		ol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		orow.add_child(ol)
+		var ok = Kit.button("Use %s" % RacePlan.dist(float(plan_offer.distanceM), du), "secondary", _use_plan_run, "sm")
+		ok.set_meta("planned_run_offer", float(plan_offer.distanceM))
+		orow.add_child(ok)
+		c.add(orow)
 	var row = Kit.hbox(10)
 	# Distance: the big number.
 	var dist = Kit.vbox(4)
@@ -1267,6 +1284,17 @@ func _pace_chip(text: String, tip: String, icon: String) -> PanelContainer:
 	h.add_child(LogWidgets.on_face(Kit.label(text, 14, null, true)))
 	chip.add_child(h)
 	return chip
+
+
+## The plan's run of today taken as this run: its distance goes in and the note says which run it is.
+func _use_plan_run() -> void:
+	if plan_offer == null:
+		return
+	Sfx.tap()
+	planned_run = {"date": str(plan_offer.date), "distanceM": float(plan_offer.distanceM)}
+	distance = LogWidgets.trim_num(Fmt.m_to_unit(float(plan_offer.distanceM), du))
+	plan_offer = null
+	screen.rebuild()
 
 
 func _use_last_cardio(lc: Dictionary) -> void:

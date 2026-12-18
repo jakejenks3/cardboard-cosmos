@@ -149,6 +149,13 @@ static func _day_tile(a: Dictionary) -> Control:
 	size.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	size.set_meta("ahead_size", size.text)
 	v.add_child(size)
+	# The plan's run of that day, with how far (2026-12-18: "run" at the end of the line above was cut off).
+	var rr = race_run(a)
+	if rr != null:
+		var rl = Kit.clip("Run %s" % RacePlan.dist(float(rr.get("avg", 0.0)), App.distance_unit()), 11, Pal.RUN.darkened(0.25), true)
+		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rl.set_meta("ahead_run", float(rr.get("avg", 0.0)))
+		v.add_child(rl)
 	if Prep.of(App.settings(), str(a.date)) != null:
 		var pt = Kit.tag("PREPPED", Pal.GOOD, true, 10)
 		pt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -156,6 +163,15 @@ static func _day_tile(a: Dictionary) -> Control:
 		v.add_child(pt)
 	t.add_child(v)
 	return t
+
+
+## The day's run from the race plan (RacePlan), when it has one: the "others" entry flagged `race` (its `avg` is the
+## distance planned), else null. A run moved to another day of its week is on that day here too.
+static func race_run(a: Dictionary):
+	for o in a.get("others", []):
+		if str(o.discipline) == "run" and bool(o.get("race", false)):
+			return o
+	return null
 
 
 ## How big a day of the look-ahead is, in a few words: "4 lifts + run", "1 lift", "run only" (a rest day with
@@ -168,9 +184,14 @@ static func size_words(a: Dictionary) -> String:
 			parts.append("%d lift%s" % [n, "" if n == 1 else "s"])
 	var others = []
 	for o in a.get("others", []):
+		# (a run of the race plan has a line of its own on the tile, with its distance: `race_run`)
+		if str(o.discipline) == "run" and bool(o.get("race", false)):
+			continue
 		others.append(str({"run": "run", "climb": "climb", "ride": "ride", "misc": "walk"}.get(str(o.discipline), str(o.discipline))))
 	if not parts.is_empty():
 		return " + ".join(PackedStringArray(parts + others))
+	if others.is_empty() and race_run(a) != null:
+		return "no lifting" if bool(a.rest) else "no lifts planned"
 	if others.size() == 1:
 		return "%s only" % others[0] if bool(a.rest) else "no lifting"
 	if others.size() > 1:

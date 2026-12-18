@@ -131,6 +131,62 @@ func _init() -> void:
 			run_days.append(str(a.date))
 	ok(run_days.slice(0, 2) == ["2031-03-29", "2031-03-31"] and (run_days.size() == 2 or run_days == ["2031-03-29", "2031-03-31", "2031-04-03"]), "the days ahead carry every planned run on its day", run_days)
 
+	# --- a run moved to another day of its week -----------------------------------------
+	# (2026-12-18: "if I want to change what I'm doing that day, I want to be able to do that easily and have it
+	# update and not mess up the timing of things")
+	var mv = RacePlan.with_move(settings, "2031-03-08", "2031-03-09")
+	ok(bool(mv.ok) and str(RacePlan.moves_of(RacePlan.of(mv.settings)).get("2031-03-08", "")) == "2031-03-09" and RacePlan.moves_of(plan).is_empty(), "the long run moved to Sunday is stored, the plan given is left alone", mv)
+	var mplan = RacePlan.of(mv.settings)
+	var mst = RacePlan.status(mplan, [], "2031-03-05")
+	var mr = mst.weeks[0].runs[1]
+	ok(str(mr.date) == "2031-03-09" and str(mr.was) == "2031-03-08" and RacePlan.planned_day(mr) == "2031-03-08" and RacePlan.planned_day(mst.weeks[0].runs[0]) == "2031-03-03", "the week shows it on its new day and keeps the day planned", mr)
+	ok(RacePlan.due_on(mplan, [], "2031-03-08").is_empty() and RacePlan.due_on(mplan, [], "2031-03-09").size() == 1, "it is asked for on the new day, not the old")
+	var same_weeks = true
+	for i in range(1, 5):
+		for j in range(plan.weeks[i].runs.size()):
+			if str(mst.weeks[i].runs[j].date) != str(plan.weeks[i].runs[j].date) or mst.weeks[i].runs[j].has("was"):
+				same_weeks = false
+	ok(same_weeks and int(mst.daysLeft) == int(RacePlan.status(plan, [], "2031-03-05").daysLeft), "every other week keeps its days")
+	ok(states(RacePlan.status(mplan, [run("2031-03-03", 3.0), run("2031-03-09", 6.0)], "2031-03-10").weeks[0]) == "done,done", "run on the new day, it is done")
+	var mdp = Missions.day_plan([], "2031-03-09", {}, mv.settings)
+	ok(bool(mdp.runToday) and absf(float(mdp.run.targetM) - 6.0 * MI) < 1.0 and not bool(Missions.day_plan([], "2031-03-08", {}, mv.settings).runToday), "the day's plan follows the move")
+	ok(not bool(RacePlan.with_move(settings, "2031-03-08", "2031-03-10").ok) and not bool(RacePlan.with_move(settings, "2031-03-08", "2031-03-02").ok), "a run moves inside its own week only")
+	ok(not bool(RacePlan.with_move(settings, "2031-04-06", "2031-04-05").ok) and not bool(RacePlan.with_move(settings, "2031-03-09", "2031-03-08").ok), "race day never moves; a day with no planned run has nothing to move")
+	var back = RacePlan.with_move(mv.settings, "2031-03-08", "2031-03-08")
+	ok(bool(back.ok) and RacePlan.moves_of(RacePlan.of(back.settings)).is_empty(), "moved back to its own day, the move is gone")
+	# A day that has another run: the two change places.
+	var sw = RacePlan.with_move(settings, "2031-03-08", "2031-03-03")
+	var swst = RacePlan.status(RacePlan.of(sw.settings), [], "2031-03-03")
+	ok(bool(sw.ok) and str(sw.swapped) == "2031-03-03" and str(swst.weeks[0].runs[0].kind) == "long" and str(swst.weeks[0].runs[0].date) == "2031-03-03" and str(swst.weeks[0].runs[1].kind) == "short" and str(swst.weeks[0].runs[1].date) == "2031-03-08", "moved onto Monday's run, the two swap days", swst.weeks[0].runs)
+	ok(not bool(RacePlan.with_move(settings, "2031-03-31", "2031-04-06").ok), "no run swaps with race day")
+	# The days offered: gone-by days are off, its own day once moved off it is "planned", another run's day "taken".
+	var md = {}
+	for d in RacePlan.move_days(mplan, "2031-03-08", "2031-03-05"):
+		md[str(d.date)] = str(d.state)
+	ok(md.size() == 7 and md["2031-03-03"] == "past" and md["2031-03-04"] == "past" and md["2031-03-05"] == "free" and md["2031-03-08"] == "planned" and md["2031-03-09"] == "here", "the days a run can move to", md)
+	var md2 = {}
+	for d in RacePlan.move_days(plan, "2031-03-08", "2031-03-03"):
+		md2[str(d.date)] = str(d.state)
+	ok(md2["2031-03-03"] == "taken" and md2["2031-03-08"] == "here", "the day of the week's other run is taken (they swap)", md2)
+	# A move that points outside the week (a plan brought in again with other dates) is not followed.
+	var odd = plan.duplicate(true)
+	odd["moves"] = {"2031-03-08": "2031-03-20"}
+	ok(str(RacePlan.status(odd, [], "2031-03-05").weeks[0].runs[1].date) == "2031-03-08", "a move out of the week is ignored")
+
+	# --- the plan's runs and the player's own, counted apart -----------------------------
+	# (2026-12-18: "it says I've done 0 runs, but for some reason it says I've also ran 4 miles")
+	ok(int(extra.runsAll) == 11 and int(extra.runsLogged) == 3 and int(extra.extraRuns) == 1 and absf(float(extra.extraM) - 2.0 * MI) < 1.0 and absf(float(extra.pairedM) - 9.0 * MI) < 1.0 and absf(float(extra.doneM) - 11.0 * MI) < 1.0, "11 planned runs in all; 3 logged, 1 of them the player's own: its miles apart from the plan's", [extra.runsAll, extra.runsLogged, extra.extraRuns, extra.pairedM])
+	var lead = RacePlan.from_csv("week,run1_date,run1_miles,run1_kind\n0,2031-05-10,9,long\n1,2031-05-17,10,long\n", "Ten").plan
+	var own = RacePlan.status(lead, [run("2031-05-05", 4.0)], "2031-05-08")
+	ok(int(own.runsDone) == 0 and int(own.runsLogged) == 1 and int(own.extraRuns) == 1 and float(own.pairedM) == 0.0 and absf(float(own.doneM) - 4.0 * MI) < 1.0 and absf(float(own.longestM) - 4.0 * MI) < 1.0, "a short Monday run before Saturday's long run: no planned run done, one run of the player's own, 4 miles", own)
+	ok(int(own.weeks[0].extraRuns) == 1 and int(own.weeks[0].runCount) == 1 and absf(float(own.weeks[0].extraM) - 4.0 * MI) < 1.0, "the week says the same")
+
+	# --- best times from before the log ---------------------------------------------------
+	var ob = RunSplits.with_old_best({}, "5k", 1450, "  2023, Lakeside 5K ", 5.0)
+	ok(RunSplits.old_bests(ob).size() == 1 and int(RunSplits.old_bests(ob)["5k"].sec) == 1450 and str(RunSplits.old_bests(ob)["5k"].when) == "2023, Lakeside 5K", "a time from before the log is kept with its words", ob)
+	ok(RunSplits.old_bests(RunSplits.with_old_best(ob, "5k", 0, "", 6.0)).is_empty() and RunSplits.old_bests(RunSplits.with_old_best(ob, "nope", 100, "", 6.0)).size() == 1 and RunSplits.old_bests({}).is_empty(), "0 takes it off; an unknown distance is not kept")
+	ok(RacePlan.parse_goal("2410", 5000.0) == 1450 and RacePlan.parse_goal("145", 21097.5) == 6300 and RacePlan.parse_goal("7.45", 1609.344) == 465, "typed 2410 for a 5K is 24:10, 145 for a half is 1:45:00, 7.45 for a mile is 7:45")
+
 	# --- the goal -----------------------------------------------------------------------
 	ok(RacePlan.parse_goal("4.30.00", 42195.0) == 16200 and RacePlan.parse_goal("4:30", 42195.0) == 16200 and RacePlan.parse_goal("430", 42195.0) == 16200 and RacePlan.parse_goal("43000", 42195.0) == 16200, "a marathon's goal typed four ways", [RacePlan.parse_goal("4.30.00", 42195.0), RacePlan.parse_goal("4:30", 42195.0), RacePlan.parse_goal("430", 42195.0), RacePlan.parse_goal("43000", 42195.0)])
 	ok(RacePlan.parse_goal("2.05", 21097.5) == 7500 and RacePlan.parse_goal("25.30", 5000.0) == 1530 and RacePlan.parse_goal("", 42195.0) == 0 and RacePlan.parse_goal("abc", 42195.0) == 0, "a half's 2.05 is hours, a 5K's 25.30 minutes")

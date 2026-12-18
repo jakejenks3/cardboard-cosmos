@@ -66,15 +66,41 @@ func finish_reel(shot: String) -> void:
 	await ShotHelper.wait(tree, 1.2)
 	await ShotHelper.snap(tree, shot + "_start")
 	# Let it play, then close it with the Continue button.
+	var first = null
 	for i in range(60):
 		await ShotHelper.wait(tree, 0.5)
-		var b = ShotHelper.find_button(main, "Continue")
-		if b != null and not b.disabled:
+		first = _reel_continue()
+		if first != null:
 			break
 	await ShotHelper.wait(tree, 0.6)
 	await ShotHelper.snap(tree, shot + "_end")
-	await press("Continue")
+	check(first != null, "the reel ends in a Continue key")
+	if first != null:
+		ShotHelper.press(first)
 	await ShotHelper.wait(tree, 0.4)
+	# (a save can bring more than one reel: each has its own Continue. The key by its exact word: the Hero tab's
+	# "Continue workout" is another key.)
+	for k in range(6):
+		var more = null
+		for i in range(12):
+			await ShotHelper.wait(tree, 0.5)
+			more = _reel_continue()
+			if more != null:
+				break
+			if ShotHelper.find_button(main, "Tap to skip") == null and i >= 3:
+				break
+		if more == null:
+			break
+		ShotHelper.press(more)
+		await ShotHelper.wait(tree, 0.5)
+
+
+## A results reel's own Continue key, enabled, or null.
+func _reel_continue():
+	for n in ShotHelper.walk(main):
+		if n is Button and n.is_visible_in_tree() and not n.disabled and str(n.text).strip_edges().to_lower() == "continue":
+			return n
+	return null
 
 
 func run(m: Node, t: SceneTree) -> void:
@@ -93,7 +119,9 @@ func run(m: Node, t: SceneTree) -> void:
 	await ShotHelper.wait(tree, 0.3)
 
 	# --- log a first lifting session through the form -------------------------
-	await press("Log your first workout")
+	# (the slimmed Hero tab, 2026-12-15: a newcomer's key is "Log a workout" on the TODAY card; the older page had
+	# "Log your first workout" at its foot)
+	await press("Log your first workout" if ShotHelper.find_button(main, "Log your first workout") != null else "Log a workout")
 	check(App.tab == "log" and App.log_discipline == null, "log picker open")
 	await ShotHelper.snap(tree, "e2e_picker")
 	await tap_card("Lifting")

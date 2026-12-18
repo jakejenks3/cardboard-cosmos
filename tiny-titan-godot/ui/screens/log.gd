@@ -34,6 +34,12 @@ func on_nav() -> void:
 		rebuild()
 
 
+## The first page holds no half-filled form, so it follows the save: the day's kind picked on it, a run moved.
+func _on_app_changed() -> void:
+	if _key == "picker" and App.tab == "log":
+		rebuild()
+
+
 func _target_key() -> String:
 	if App.editing_body_id != null and App.body_by_id(App.editing_body_id) != null:
 		return "body:" + str(App.editing_body_id)
@@ -113,6 +119,9 @@ func build() -> void:
 func _build_picker() -> void:
 	# (2026-11-27: the same sections as the Hero tab, a band in the section's colour across the top)
 	add_theme_constant_override("separation", 18)
+	var today = _today_section()
+	if today != null:
+		add_child(today)
 	var main = Kit.section("log_workout", "LOG A WORKOUT", "log", Pal.tab("log"), null, Callable(), 10, 10)
 	var grid = Kit.grid(Misc.MAIN.size(), 10)
 	for d in Misc.MAIN:
@@ -152,6 +161,28 @@ func _build_picker() -> void:
 		var imp = Kit.button("Import from phone", "ghost", InboxSheet.check_and_review.bind(Callable()), "sm", "speech")
 		imp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		add_child(imp)
+
+
+## TODAY IN YOUR PLAN (2026-12-18, the user: "work on combining the running part into the logging step as well...
+## still tell me what it is in the plan, but if I want to change what I'm doing that day, I want to be able to do
+## that easily"): first on the Log tab, the day as the plan has it and the keys that change it. The split's kinds
+## and Rest (TodayView._day_row), the lifting in a line with Start / Continue (WorkoutCard.lift_line), and the day's
+## run from the race plan with Log it and Move, or the week's next run with "Run it today"
+## (MarathonView.today_block). Section `log_today`. Not shown to a player with nothing planned at all.
+func _today_section():
+	var plan = App.plan()
+	var off = bool(plan.get("off", false))
+	var run_block = MarathonView.today_block()
+	if run_block == null and not off and plan.cycle.is_empty() and plan.lifts.is_empty():
+		return null
+	var date = Kit.tag(Dates.format_date(App.today, {"weekday": "short", "month": "short", "day": "numeric"}), Pal.LIFT, true, 12)
+	var c = Kit.section("log_today", "TODAY IN YOUR PLAN", "calendar", Pal.LIFT, date, Callable(), 8, 10)
+	if not plan.cycle.is_empty() or off or not plan.lifts.is_empty():
+		c.add(TodayView._day_row(plan))
+	c.add(WorkoutCard.lift_line())
+	if run_block != null:
+		c.add(run_block)
+	return c
 
 
 ## A big bright key in the discipline's colour: its icon and name.

@@ -4,7 +4,8 @@ extends RefCounted
 ## running section separate and a training thing for marathon in 2027 october 10th"). The Run tab's Plan and Stats
 ## pages (ui/screens/run_screen.gd) and a card on the Hero tab.
 ##
-##   card()              the Hero tab's section (id "marathon"): the countdown, this week's runs, a link to the tab.
+##   card()              the Hero tab's section (id "marathon"): the countdown, the week's runs that are not rows of
+##                       the TODAY card already (`in_today_block`), the week's miles, a link to the tab.
 ##   fill_plan(screen)   Run -> Plan: the race (section "race": countdown, plan bar, goal time), THIS WEEK (section
 ##                       "race_week": a row a run with its tick or a "Log it" key), the plan so far in tiles
 ##                       (section "race_numbers"), the long runs as a chart (section "race_chart"; a tap picks a
@@ -18,8 +19,19 @@ extends RefCounted
 ##
 ## A run's row (`_run_row`): meta `race_run` = its date, `race_run_state` = done | short | today | todo | open |
 ## missed | skipped; its key `race_log` = the date (App.log_planned_run: the run form opens on that day with the
-## distance in). A done row opens the run's own sheet. Nothing here stores anything but the goal time and the
-## optional-runs switch: a run is logged in the Log tab as before, and the plan finds it (RacePlan.status).
+## distance in). A done row opens the run's own sheet. A run is logged in the Log tab as before, and the plan finds
+## it (RacePlan.status).
+##
+## MOVING A RUN (2026-12-18, "if I want to change what I'm doing that day, I want to be able to do that easily and
+## have it update and not mess up the timing of things"): a row of a run still to do has a Move key (meta
+## `race_move` = the day it was planned for) -> open_move(was) (sheet meta `race_move_sheet`; a chip a day of the
+## run's own week, meta `race_move_day` = the date, `race_move_state` = here | planned | taken | free | past; "Back
+## to ..." meta `race_move_back`). A moved run's row says "moved from Sat" (meta `race_run_was`).
+##   today_block()       today's run for the Hero tab's TODAY card and the Log tab (meta `run_today` = planned |
+##                       open | next | clear): the rows of the runs due today or still open this week, else a line
+##                       naming the week's next run with "Run it today" (meta `run_today_pull` = its planned day).
+##   Run -> Plan also has YOUR BEST TIMES (section "run_bests": rows meta `best_row` = the distance's id, from every
+##   run in the log, the ones before the plan included; "From before the app" opens `open_old_best`).
 
 ## The bar picked in the long-run chart (-1: this week's), kept while the game runs.
 static var picked_week: int = -1
@@ -57,6 +69,21 @@ static func state_words(r: Dictionary, today: String, du: String) -> String:
 			return "Optional: skipped"
 	var n = Dates.days_between(today, str(r.date))
 	return "Tomorrow" if n == 1 else "In %d days" % n
+
+
+## " · moved from Sat" for a run that is on another day than planned and still to do.
+static func moved_words(r: Dictionary) -> String:
+	if not r.has("was") or r.done != null:
+		return ""
+	return " · moved from %s" % RacePlan.WEEKDAYS[Dates.weekday_index(str(r.was))]
+
+
+## Can this run still be moved: not done, not the race, its week not over.
+static func can_move(r: Dictionary, today: String) -> bool:
+	if r.done != null or str(r.get("kind", "")) == "race":
+		return false
+	var w = RacePlan.week_of(App.race(), RacePlan.planned_day(r))
+	return w != null and RacePlan.week_end(w) >= today
 
 
 static func state_color(state: String) -> Color:
@@ -101,10 +128,22 @@ static func _run_row(r: Dictionary, today: String, du: String, close_sheet = nul
 	if bool(r.get("optional", false)):
 		top.add_child(Kit.vcenter(Kit.tag("OPTIONAL", Pal.MUTED, true, 10)))
 	v.add_child(top)
-	var sw = Kit.clip(state_words(r, today, du), 12, state_color(str(r.state)), str(r.state) != "todo")
+	var sw = Kit.clip(state_words(r, today, du) + moved_words(r), 12, state_color(str(r.state)), str(r.state) != "todo")
 	sw.set_meta("race_run_words", true)
 	v.add_child(sw)
 	h.add_child(v)
+	if r.has("was"):
+		row.set_meta("race_run_was", str(r.was))
+	# Move: run it on another day of its week (the rest of the plan keeps its days).
+	if can_move(r, today):
+		var was = RacePlan.planned_day(r)
+		var mk = Kit.button("Move", "ghost", func():
+			if close_sheet != null and is_instance_valid(close_sheet):
+				close_sheet.close()
+			MarathonView.open_move(was), "sm")
+		mk.set_meta("race_move", was)
+		mk.tooltip_text = "Move the run of %s" % _day(was)
+		h.add_child(Kit.vcenter(mk))
 	# The end of the row: one slot of one width, the distance planned and under it the key or nothing.
 	var end = Kit.vbox(2)
 	end.custom_minimum_size = Vector2(78, 0)
@@ -152,7 +191,19 @@ static func card():
 	where.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	head.add_child(where)
 	c.add(head)
-	var shown = w.runs if w != null else ([st.next] if st.next != null else [])
+	# The runs the TODAY card has as rows (today's, and the ones still open: today_block) are not listed twice.
+	var shown = []
+	var in_today = 0
+	if w != null:
+		for r in w.runs:
+			if in_today_block(r):
+				in_today += 1
+			else:
+				shown.append(r)
+	elif st.next != null:
+		shown = [st.next]
+	if in_today > 0 and not shown.is_empty():
+		c.add(Kit.sub_head("ALSO THIS WEEK", _col()))
 	for r in shown:
 		c.add(_run_row(r, App.today, du))
 	if w != null and float(w.plannedM) > 0.0:
@@ -170,16 +221,29 @@ static func week_words(n: int, last: int) -> String:
 	return ("Week %d of %d" % [n, last]) if n >= 1 else "Before week 1"
 
 
-## "4.0 of 14 mi this week" with a bar.
+## "0 of 9 mi planned this week · plus 4 mi of your own" with a bar. The bar and the first number are the PLAN's
+## runs (the ones with a tick); a run that is none of the plan's is said apart, so a week never reads "no run done"
+## beside miles run.
 static func _miles_line(w: Dictionary, du: String) -> Control:
 	var v = Kit.vbox(3)
-	var share = clampf(float(w.doneM) / maxf(1.0, float(w.plannedM)), 0.0, 1.0)
+	var paired = maxf(0.0, float(w.doneM) - float(w.extraM))
+	var share = clampf(paired / maxf(1.0, float(w.plannedM)), 0.0, 1.0)
 	var b = Kit.bar(share, Pal.GOOD if share >= RacePlan.DONE_SHARE else _col(), 8)
 	v.add_child(b)
-	var l = Kit.clip("%s of %s this week" % [Fmt.fmt_num(Fmt.m_to_unit(float(w.doneM), du), 1), RacePlan.dist(float(w.plannedM), du)], 12, Pal.MUTED, true)
-	l.set_meta("race_week_miles", float(w.doneM))
+	var words = "%s of %s planned this week" % [_num(paired, du), RacePlan.dist(float(w.plannedM), du)]
+	if float(w.extraM) > 0.0:
+		words += " · plus %s of your own" % RacePlan.dist(float(w.extraM), du)
+	var l = Kit.clip(words, 12, Pal.MUTED, true)
+	l.set_meta("race_week_miles", paired)
+	l.set_meta("race_week_extra", float(w.extraM))
 	v.add_child(l)
 	return v
+
+
+## A distance as a bare number in the player's unit: "0", "4", "9.3".
+static func _num(m: float, du: String) -> String:
+	var x = Fmt.m_to_unit(m, du)
+	return Fmt.fmt_num(x, 0 if absf(x - roundf(x)) < 0.05 else 1)
 
 
 # ---------------------------------------------------------------------------
@@ -195,6 +259,9 @@ static func fill_plan(screen) -> void:
 	var du = App.distance_unit()
 	screen.add_child(_race_section(plan, st, du))
 	screen.add_child(_week_section(plan, st, du))
+	var bests = bests_section(du)
+	if bests != null:
+		screen.add_child(bests)
 	screen.add_child(_numbers_section(plan, st, du))
 	screen.add_child(_chart_section(st, du, screen))
 	for ph in st.phases:
@@ -332,8 +399,6 @@ static func _week_section(plan: Dictionary, st: Dictionary, du: String) -> Contr
 	if float(w.plannedM) > 0.0:
 		c.add(_miles_line(w, du))
 	var bits = []
-	if float(w.extraM) > 0.0:
-		bits.append("%s more run besides the plan" % Fmt.fmt_distance(float(w.extraM), du))
 	if int(w.get("gym", 0)) > 0:
 		bits.append("Gym: %d of %d sessions" % [int(w.gymDone), int(w.gym)])
 	if not bits.is_empty():
@@ -347,23 +412,34 @@ static func _week_section(plan: Dictionary, st: Dictionary, du: String) -> Contr
 	return c
 
 
-## The plan so far in four numbers.
+## The plan so far: the PLAN's runs and miles (the ones with a tick), and under the tiles everything run since it
+## began, the player's own runs said apart (2026-12-18, the user: "it says I've done 0 runs, but for some reason it
+## says I've also ran 4 miles": a run of their own, none of the plan's, was in the miles and not in the runs).
 static func _numbers_section(plan: Dictionary, st: Dictionary, du: String) -> Control:
 	var c = Kit.section("race_numbers", "SO FAR", "journey", _col(), null, Callable(), 8, 10)
-	var runs = "%d/%d" % [int(st.runsDone), int(st.runsDue)]
-	var miles = Fmt.fmt_num(Fmt.m_to_unit(float(st.doneM), du), 0)
+	var runs = "%d/%d" % [int(st.runsDone), int(st.runsAll)]
 	var longest = maxf(float(st.longestM), 0.0)
 	var long_words = JourneyScreen.split_unit(Fmt.fmt_distance(longest, du))
 	var tiles = [
-		JourneyScreen.well_tile(runs, "runs done", _col(), 2, "Planned runs done, of the ones whose day has come"),
-		JourneyScreen.well_tile(miles, "%s of %s" % [du, Fmt.fmt_num(Fmt.m_to_unit(float(st.plannedM), du), 0)], Pal.TEXT, 2, "Run since the plan began, of every mile it plans"),
+		JourneyScreen.well_tile(runs, "planned runs done", _col(), 2, "The plan's runs you have done, of every run it plans"),
+		JourneyScreen.well_tile(_num(float(st.pairedM), du), "of %s planned %s" % [Fmt.fmt_num(Fmt.m_to_unit(float(st.plannedM), du), 0), du], Pal.TEXT, 2, "Run in the plan's own runs, of every mile it plans"),
 		JourneyScreen.well_tile(str(long_words[0]), "%s longest" % str(long_words[1]), Pal.TEXT, 2, "Your longest run since the plan began"),
 	]
 	if int(st.big.of) > 0:
 		tiles.append(JourneyScreen.well_tile("%d/%d" % [int(st.big.done), int(st.big.of)], "big long runs", Pal.TEXT, 2, "Long runs of %s and more: the ones that matter most" % RacePlan.dist(RacePlan.BIG_LONG_M + 49.5, du)))
 	var g = JourneyScreen._tiles(tiles, 2)
 	g.set_meta("race_tiles", tiles.size())
+	g.set_meta("race_runs_done", int(st.runsDone))
+	g.set_meta("race_runs_all", int(st.runsAll))
 	c.add(g)
+	if int(st.runsLogged) > 0:
+		var all = "Since the plan began: %d run%s, %s in all" % [int(st.runsLogged), "" if int(st.runsLogged) == 1 else "s", RacePlan.dist(float(st.doneM), du)]
+		if int(st.extraRuns) > 0:
+			all += ". %d of them %s your own, not one of the plan's (%s)." % [int(st.extraRuns), "is" if int(st.extraRuns) == 1 else "are", RacePlan.dist(float(st.extraM), du)]
+		var al = Kit.para(all, 12, Pal.MUTED)
+		al.set_meta("race_all_runs", int(st.runsLogged))
+		al.set_meta("race_own_runs", int(st.extraRuns))
+		c.add(al)
 	if st.nextLong != null:
 		var nl = st.nextLong
 		var l = Kit.clip("Next long run: %s on %s" % [RacePlan.dist(float(nl.m), du), _day(str(nl.date))], 12, Pal.MUTED, true)
@@ -758,3 +834,373 @@ static func _logged_row(x: Dictionary, du: String) -> Control:
 	h.add_child(words)
 	row.add(h)
 	return row
+
+
+# ---------------------------------------------------------------------------
+# A run moved to another day, and today's run for the Today card and the Log tab
+# ---------------------------------------------------------------------------
+
+## The planned run of `was` (the day it was planned for) as the plan stands now, or null.
+static func _run_of(was: String):
+	var st = App.race_status()
+	if st == null:
+		return null
+	for w in st.weeks:
+		for r in w.runs:
+			if RacePlan.planned_day(r) == was:
+				return r
+	return null
+
+
+## Move a run: a chip a day of its own week. A day gone by is off; a day that has another run swaps the two.
+static func open_move(was: String) -> void:
+	var r = _run_of(was)
+	if r == null:
+		return
+	Sfx.tap()
+	var du = App.distance_unit()
+	var sh = Kit.sheet("Move this run")
+	sh.set_meta("race_move_sheet", was)
+	var top = Kit.hbox(6)
+	var name = Kit.label("%s · %s" % [RacePlan.kind_name(str(r.kind)), RacePlan.dist(float(r.m), du)], 16, Pal.TEXT, true)
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(name)
+	sh.box.add_child(top)
+	var moved = str(r.date) != was
+	sh.box.add_child(Kit.clip(("Planned for %s · now on %s" % [_day(was), _day(str(r.date))]) if moved else ("Planned for %s" % _day(was)), 13, Pal.MUTED, true))
+	sh.box.add_child(Kit.para("Pick the day you will run it. It stays inside its own week, so every other week of the plan keeps its days.", 12, Pal.MUTED))
+	var pick = func(day: String):
+		var res = App.move_run(was, day)
+		if not bool(res.ok):
+			Sfx.error()
+			App.toast(str(res.why), "bad", "warning")
+			return
+		Sfx.pop()
+		var said = "%s: %s" % [RacePlan.kind_name(str(r.kind)), "today" if day == App.today else _day(day)]
+		if day == was:
+			said = "%s back on %s" % [RacePlan.kind_name(str(r.kind)), _day(was)]
+		if str(res.swapped) != "":
+			said += " · the other run takes %s" % RacePlan.WEEKDAYS[Dates.weekday_index(str(r.date))]
+		App.toast(said, "good", "run")
+		sh.close()
+	var days = Kit.flow(6)
+	var swaps = false
+	for d in RacePlan.move_days(App.race(), was, App.today):
+		var day = str(d.date)
+		var state = str(d.state)
+		var words = "Today" if day == App.today else "%s %d" % [RacePlan.WEEKDAYS[Dates.weekday_index(day)], int(day.substr(8, 2))]
+		var ch = Kit.chip(words, state == "here", pick.bind(day), _col(), 14)
+		ch.set_meta("race_move_day", day)
+		ch.set_meta("race_move_state", state)
+		ch.tooltip_text = "Run it on %s" % _day(day)
+		if state == "past" or state == "race":
+			# (a day gone by, or race day: off, and plainly so)
+			ch.disabled = true
+			ch.modulate = Color(1, 1, 1, 0.4)
+		elif state == "here":
+			ch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if state == "taken":
+			swaps = true
+		days.add_child(ch)
+	sh.box.add_child(days)
+	if swaps:
+		sh.box.add_child(Kit.para("A day that already has a run: the two change places.", 11, Pal.MUTED))
+	if moved:
+		var back = Kit.button("Back to %s" % _day(was), "secondary", pick.bind(was), "md")
+		back.set_meta("race_move_back", was)
+		sh.box.add_child(back)
+	sh.open()
+
+
+## Pull a run of this week forward to today (the "Run it today" key).
+static func run_today(was: String) -> void:
+	var r = _run_of(was)
+	var res = App.move_run(was, App.today)
+	if not bool(res.ok):
+		Sfx.error()
+		App.toast(str(res.why), "bad", "warning")
+		return
+	Sfx.pop()
+	App.toast("%s moved to today (was %s)" % [RacePlan.kind_name(str(r.kind)) if r != null else "Run", RacePlan.WEEKDAYS[Dates.weekday_index(was)]], "good", "run")
+
+
+## The planned run still to do today (today's own, else one still open this week), or null. For the run form.
+static func due_today():
+	if not App.race_on():
+		return null
+	var st = App.race_status()
+	if st == null or bool(st.over) or int(st.now) < 0:
+		return null
+	var open = null
+	for r in st.weeks[int(st.now)].runs:
+		if r.done != null:
+			continue
+		if str(r.date) == App.today:
+			return r
+		if open == null and str(r.state) == "open" and not bool(r.get("optional", false)):
+			open = r
+	return open
+
+
+## Is this run of the week one of TODAY's rows: planned for today (done or not), or still open this week?
+static func in_today_block(r: Dictionary) -> bool:
+	return str(r.date) == App.today or (str(r.get("state", "")) == "open" and not bool(r.get("optional", false)))
+
+
+## Today's run, for the Hero tab's TODAY card and the Log tab's first page. With the plan covering today: the rows
+## of the runs planned today or still open this week (each with Log it and Move); with none of those, a line that
+## names the week's next run and a "Run it today" key; with every run of the week done, a line that says so. null
+## with no plan, or outside its weeks.
+static func today_block():
+	if not App.race_on():
+		return null
+	var st = App.race_status()
+	if st == null or bool(st.over) or int(st.now) < 0:
+		return null
+	var du = App.distance_unit()
+	var w = st.weeks[int(st.now)]
+	var v = Kit.vbox(4)
+	var due = []
+	var nxt = null
+	var left = 0
+	for r in w.runs:
+		var optional = bool(r.get("optional", false))
+		if in_today_block(r):
+			due.append(r)
+		elif r.done == null and str(r.date) > App.today and not optional:
+			left += 1
+			if nxt == null:
+				nxt = r
+	v.add_child(Kit.sub_head("RUN · %s" % str(App.race().get("name", "your plan")).to_upper(), _col()))
+	if not due.is_empty():
+		v.set_meta("run_today", "planned" if due.any(func(r): return str(r.date) == App.today) else "open")
+		for r in due:
+			v.add_child(_run_row(r, App.today, du))
+		return v
+	var row = Kit.row(Callable(), null, null, 8, 4)
+	var h = Kit.hbox(8)
+	h.add_child(Kit.vcenter(Icons.rect("run", 16)))
+	var t = Kit.vbox(0)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if nxt != null:
+		v.set_meta("run_today", "next")
+		t.add_child(Kit.label("NO RUN PLANNED TODAY", 10, Pal.MUTED, true))
+		var nl = Kit.clip("Next: %s · %s %s%s" % [RacePlan.WEEKDAYS[Dates.weekday_index(str(nxt.date))], RacePlan.dist(float(nxt.m), du), RacePlan.kind_name(str(nxt.kind)).to_lower(), moved_words(nxt)], 14, Pal.TEXT, true)
+		nl.set_meta("run_today_next", str(nxt.date))
+		t.add_child(nl)
+		h.add_child(t)
+		if can_move(nxt, App.today):
+			var was = RacePlan.planned_day(nxt)
+			var k = Kit.button("Run it today", "secondary", MarathonView.run_today.bind(was), "sm")
+			k.set_meta("run_today_pull", was)
+			k.tooltip_text = "Run the run of %s today instead" % _day(str(nxt.date))
+			h.add_child(Kit.vcenter(k))
+	else:
+		v.set_meta("run_today", "clear")
+		t.add_child(Kit.label("NO RUN PLANNED TODAY", 10, Pal.MUTED, true))
+		var words = "This week's runs are done" if int(w.need) > 0 and int(w.have) >= int(w.need) else "Nothing more to run this week"
+		if st.next != null:
+			words += " · next %s" % _day(str(st.next.date))
+		t.add_child(Kit.clip(words, 13, Pal.TEXT, true))
+		h.add_child(t)
+	row.add(h)
+	v.add_child(row)
+	return v
+
+
+# ---------------------------------------------------------------------------
+# Best times: every run in the log (the ones before the plan too), and times from before the log
+# ---------------------------------------------------------------------------
+
+## The distance picked in the "from before the app" sheet.
+static var old_pick: String = "5k"
+
+
+static func bests_section(du: String):
+	var sessions = App.sessions()
+	var runs = sessions.filter(func(x): return str(x.get("discipline", "")) == "run" and float(x.get("distanceM", 0.0)) > 0.0)
+	var old = RunSplits.old_bests(App.settings())
+	if runs.is_empty() and old.is_empty():
+		return null
+	var c = Kit.section("run_bests", "YOUR BEST TIMES", "trophy", _col(), null, Callable(), 6, 10)
+	var bests = RunSplits.bests(sessions)
+	var n = 0
+	for d in RunSplits.DISTS:
+		var id = str(d.id)
+		if bests.has(id) or old.has(id):
+			c.add(_best_row(d, bests.get(id), old.get(id), du))
+			n += 1
+	c.set_meta("run_bests_rows", n)
+	if not runs.is_empty():
+		var longest = runs[0]
+		var first = str(runs[0].date)
+		var total = 0.0
+		var before = 0
+		var start = RacePlan.first_day(App.race())
+		for x in runs:
+			total += float(x.distanceM)
+			first = mini_date(first, str(x.date))
+			if float(x.distanceM) > float(longest.distanceM):
+				longest = x
+			if start != "" and str(x.date) < start:
+				before += 1
+		var lr = Kit.row(SessionView.open.bind(longest), null, null, 8, 4)
+		lr.set_meta("best_row", "longest")
+		var lh = Kit.hbox(8)
+		var ln = Kit.label("Longest run", 14, Pal.TEXT, true)
+		ln.custom_minimum_size = Vector2(108, 0)
+		lh.add_child(ln)
+		var lv = Kit.label(Fmt.fmt_distance(float(longest.distanceM), du), 16, Pal.TEXT, true)
+		lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lh.add_child(lv)
+		lh.add_child(Kit.vcenter(Kit.label(_day(str(longest.date), false), 12, Pal.MUTED)))
+		lr.add(lh)
+		c.add(lr)
+		var all = "%d run%s in your log since %s · %s" % [runs.size(), "" if runs.size() == 1 else "s", _day(first, false), RacePlan.dist(total, du)]
+		if before > 0:
+			all += " · %d before the plan began" % before
+		var al = Kit.para(all, 12, Pal.MUTED)
+		al.set_meta("run_all_time", runs.size())
+		c.add(al)
+	var k = Kit.link("Add a time from before the app", MarathonView.open_old_best.bind(""), 13, _col().darkened(0.2))
+	k.set_meta("old_best_add", true)
+	c.add(k)
+	return c
+
+
+static func mini_date(a: String, b: String) -> String:
+	return a if a <= b else b
+
+
+## A distance's best: its name, the time, its pace, when. The log's own best opens its run; a time from before the
+## app (when it is the faster, or the only one) leads, tagged, and the other is said under it.
+static func _best_row(d: Dictionary, b, o, du: String) -> Control:
+	var id = str(d.id)
+	var old_leads = o != null and (b == null or int(o.sec) < int(b.sec))
+	var tap = Callable()
+	if old_leads or b == null:
+		tap = MarathonView.open_old_best.bind(id)
+	else:
+		var sid = str(b.sessionId)
+		tap = func():
+			var x = App.session_by_id(sid)
+			if x != null:
+				SessionView.open(x)
+	var row = Kit.row(tap, null, Pal.ACCENT if not old_leads else null, 8, 2, 0.08)
+	row.set_meta("best_row", id)
+	row.set_meta("best_from", "old" if old_leads else "log")
+	var sec = int(o.sec) if old_leads else int(b.sec)
+	row.set_meta("best_sec", sec)
+	var h = Kit.hbox(8)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var nm = Kit.label(str(d.name), 14, Pal.TEXT, true)
+	nm.custom_minimum_size = Vector2(108, 0)
+	h.add_child(nm)
+	var tl = Kit.label(RunSplits.fmt_time(sec), 16, Pal.TEXT, true)
+	h.add_child(tl)
+	var pl = Kit.clip(Fmt.fmt_pace(RunSplits.pace(id, float(sec)), du), 12, Pal.MUTED)
+	pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(pl)
+	if old_leads:
+		h.add_child(Kit.vcenter(Kit.tag("BEFORE THE APP", Pal.SECOND_DARK, true, 10)))
+	else:
+		h.add_child(Kit.vcenter(Kit.label(_day(str(b.date), false), 12, Pal.MUTED)))
+	row.add(h)
+	var sub = ""
+	if old_leads:
+		sub = str(o.when)
+		if b != null:
+			sub += ("" if sub == "" else " · ") + "In your log: %s on %s" % [RunSplits.fmt_time(int(b.sec)), _day(str(b.date), false)]
+	elif o != null:
+		sub = "Before the app: %s%s" % [RunSplits.fmt_time(int(o.sec)), (" (%s)" % str(o.when)) if str(o.when) != "" else ""]
+	if sub != "":
+		var sl = Kit.clip(sub, 11, Pal.MUTED)
+		sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sl.set_meta("best_sub", true)
+		row.add(sl)
+	return row
+
+
+## A best time from before the log, typed by hand: the distance, the time, a word on when. It is shown beside the
+## log's own bests; no rule, record or estimate counts it.
+static func open_old_best(id: String = "") -> void:
+	if id != "":
+		old_pick = id
+	Sfx.tap()
+	var sh = Kit.sheet("From before the app")
+	sh.set_meta("old_best_sheet", true)
+	_fill_old_best(sh)
+	sh.open()
+
+
+static func _fill_old_best(sh) -> void:
+	Kit.clear(sh.box)
+	var du = App.distance_unit()
+	var old = RunSplits.old_bests(App.settings())
+	sh.box.add_child(Kit.para("A best time you ran before you logged here: a race, a record on your watch. It shows beside your log's own bests and nothing else counts it.", 12, Pal.MUTED))
+	var chips = Kit.flow(6)
+	for d in RunSplits.DISTS:
+		if not (d.units as Array).has(du) and not old.has(str(d.id)):
+			continue
+		var did = str(d.id)
+		var ch = Kit.chip(str(d.name), did == old_pick, func():
+			MarathonView.old_pick = did
+			Sfx.tick()
+			MarathonView._fill_old_best(sh), _col(), 13)
+		ch.set_meta("old_best_dist", did)
+		chips.add_child(ch)
+	sh.box.add_child(chips)
+	var dist = RunSplits.by_id(old_pick)
+	if dist == null:
+		return
+	var has = old.get(old_pick)
+	sh.box.add_child(Kit.label("TIME", 10, Pal.MUTED, true))
+	var box = Kit.input(RunSplits.fmt_time(int(has.sec)) if has != null else "", "24.10", true)
+	box.set_meta("old_best_box", true)
+	box.custom_minimum_size = Vector2(140, 46)
+	sh.box.add_child(box)
+	var echo = Kit.label("", 14, Pal.TEXT, true)
+	echo.set_meta("old_best_echo", true)
+	sh.box.add_child(echo)
+	var m = float(dist.m)
+	var say = func(t: String):
+		var sec = RacePlan.parse_goal(t, m)
+		if t.strip_edges() == "":
+			echo.text = "Type the time: 24.10 or 2410"
+		elif sec <= 0:
+			echo.text = "Not a time yet"
+		else:
+			echo.text = "%s · %s" % [Fmt.fmt_duration(float(sec)), Fmt.fmt_pace(float(sec) / (m / 1000.0), du)]
+	say.call(box.text)
+	box.text_changed.connect(say)
+	sh.box.add_child(Kit.label("WHEN (A YEAR, A RACE)", 10, Pal.MUTED, true))
+	var when = Kit.input(str(has.when) if has != null else "", "2024")
+	when.max_length = 40
+	when.set_meta("old_best_when", true)
+	sh.box.add_child(when)
+	var save = func():
+		var t = str(box.text)
+		var sec = RacePlan.parse_goal(t, m)
+		if sec <= 0:
+			Sfx.error()
+			App.toast("That does not read as a time", "bad", "warning")
+			return
+		App.set_old_best(MarathonView.old_pick, sec, str(when.text).strip_edges())
+		Sfx.pop()
+		App.toast("%s before the app: %s" % [str(dist.name), Fmt.fmt_duration(float(sec))], "good", "trophy")
+		sh.close()
+	box.text_submitted.connect(func(_t): save.call())
+	var keys = Kit.hbox(8)
+	var k = Kit.button("Save", "good", save)
+	k.set_meta("old_best_save", true)
+	k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	keys.add_child(k)
+	if has != null:
+		var rm = Kit.button("Take it off", "ghost", func():
+			App.set_old_best(MarathonView.old_pick, 0, "")
+			App.toast("Taken off", "info", "trophy")
+			sh.close(), "md")
+		rm.set_meta("old_best_remove", true)
+		keys.add_child(rm)
+	sh.box.add_child(keys)

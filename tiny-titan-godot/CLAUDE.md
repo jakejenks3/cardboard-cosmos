@@ -2019,6 +2019,56 @@ is the Windows handoff.
     up on the user's own plan.
   - Tests: `tests/race_plan_test.gd` (a made-up "Lakeside Half"); walkthrough `tests/shots/marathon.gd` (year data,
     also --fingers; keys pressed by their signal, so it runs headless). splits.gd looks at Run -> Stats now.
+  - THE RUN IN THE DAY, A RUN MOVED, BEST TIMES (2026-12-18, later; the user: "work on combining the running part into
+    the logging step as well. Instead of telling me if it's pull, push, leg, or run day, still tell me what it is in the
+    plan, but if I want to change what I'm doing that day, I want to be able to do that easily and have it update and not
+    mess up the timing of things. Also, pull in my old running numbers as far as my best times... it says I've done 0
+    runs, but for some reason it says I've also ran 4 miles").
+    - A RUN MOVED: `race.moves` = {the day planned: the day it is run instead}, ALWAYS inside the run's own plan week, so
+      no other week moves. `RacePlan.moved_week` / `weeks_now` put a week's runs on their new days (a moved run keeps
+      `was`; `planned_day(r)`); `status` and `due_on` read the weeks that way, so the day's plan, Coming up, the morning
+      text and every screen follow. `with_move(settings, was, to)` (a run already on that day swaps with it; `to` ==
+      `was` = the move is gone; race day never moves; outside the week refused), `move_days(plan, was, today)` (here |
+      planned | taken | free | past | race). `App.move_run(was, to)`; `App.set_race` keeps the moves of a race of the same
+      day. A run row not done has a Move key (meta `race_move` = the day planned) -> `MarathonView.open_move(was)` (sheet
+      `race_move_sheet`, chips `race_move_day` / `race_move_state`, "Back to ..." `race_move_back`); a moved row says
+      "moved from Sat" (meta `race_run_was`). A run logged on another day WITHOUT a move still pairs as before.
+    - THE DAY'S RUN WHERE THE DAY IS: `MarathonView.today_block()` (meta `run_today` = planned | open | next | clear):
+      the rows of the runs planned today or still open this week (Log it, Move), else a line naming the week's next
+      run with "Run it today" (meta `run_today_pull`: moves it to today), else "This week's runs are done". It is in the
+      Hero tab's card, now titled TODAY (section id still `workout`; the band says "Pull day + run", meta `today_band`,
+      `WorkoutCard.day_words`; the lifts' head reads "LIFTS · SUGGESTED" beside a run), and first on the Log tab:
+      section `log_today` "TODAY IN YOUR PLAN" (`LogScreen._today_section`: the split's kinds and Rest, the lifting in
+      a line with Start / Continue, `WorkoutCard.lift_line`, metas `log_lift_line` = off | prep | plan, `log_start`;
+      then the run block). The Log tab's first page now rebuilds on `App.changed` (`LogScreen._on_app_changed`: it holds
+      no half-filled form), so a kind, Rest or a move tapped there shows at once. The run form opened plainly (the
+      Running key) on a day the plan still has a run offers it: "In your plan: Long run · 9 mi [Use 9 mi]" (meta
+      `planned_run_offer`, `LogSessionForm.plan_offer`, `MarathonView.due_today`).
+    - THE PLAN'S RUNS AND THE PLAYER'S OWN, APART: a run that pairs with no planned run (4 miles on a Monday of a week
+      that plans only Saturday's 9) was in the miles and not in the runs: "0 runs, 4 miles". `week_status` has
+      `extraRuns`, `runCount`, `longestM`; `status` has `runsAll`, `pairedM`, `extraM`, `extraRuns`, `runsLogged`. SO FAR
+      reads "0/16 planned runs done", "0 of 147 planned mi" and a line "Since the plan began: 1 run, 4 mi in all. 1 of
+      them is your own, not one of the plan's" (metas `race_runs_done`, `race_runs_all`, `race_all_runs`,
+      `race_own_runs`); a week's miles line "0 of 9 mi planned this week · plus 4 mi of your own" (the bar is the
+      plan's own miles; metas `race_week_miles`, `race_week_extra`).
+    - YOUR BEST TIMES on Run -> Plan (section `run_bests`, `MarathonView.bests_section`): the best over each distance
+      from EVERY run in the log, the ones before the plan too (`RunSplits.bests`; rows meta `best_row` = the distance's
+      id, `best_from` log | old; a tap opens the run), the longest run, "40 runs in your log since Feb 24 · 174.8 mi · 35
+      before the plan began" (meta `run_all_time`). "Add a time from before the app" (meta `old_best_add`) ->
+      `open_old_best(id)`: a distance chip, a time ("2410" = 24:10; `RacePlan.parse_goal`), a word on when. STORED
+      `settings.runBests` = {id: {sec, when, at}} (`RunSplits.old_bests`, `with_old_best`, `App.set_old_best`). Shown
+      beside the log's best (it leads when faster, tagged BEFORE THE APP); NO rule, record card or estimate reads it.
+    - No run listed twice on the Hero tab: the marathon card lists only the week's runs that are not rows of TODAY
+      (`MarathonView.in_today_block`; sub-head ALSO THIS WEEK when both have some). A Coming up tile has a line "Run 9
+      mi" for a run of the plan (meta `ahead_run`, `AheadView.race_run`; `size_words` no longer says "run" for it: the
+      word was cut off at the tile's edge).
+    - Published 2026-12-18 as build 20261218-164852-403ec9bc ("Dec 18, 16:48"); a finger tap on Move and on a day chip
+      was tried in the phone build at phone size. Nothing in the user's save was changed for it. Also repaired:
+      tests/shots/e2e.gd (stale since the slim-down: a newcomer's key is "Log a workout", and a reel's Continue is
+      found by its exact word, since `ShotHelper.find_button` matches "Continue workout" on the Hero tab too).
+    - Tests: race_plan_test (84); the marathon walkthrough (94 checks: the move sheet, Run it today, a swap, back; the
+      Log tab's section, Rest tapped there; the plain run form's offer; the counts with a run of the player's own; best
+      times and one from before the app).
 - MINI GAMES: THE PUSH-UP SCOREBOARD (2026-12-06, the user: "I want to add a mini game section... a push-up challenge for a
   football game I want to watch. Every point scored by a team, I will do that many push-ups up to the score that they have
   at that moment... adding up throughout the entire game for both teams... put in the date and who's playing... something

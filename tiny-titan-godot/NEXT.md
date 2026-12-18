@@ -118,3 +118,13 @@ settings on the phone; units from the phone's region; strength standards that ar
   card on May 1 and Sep 4 ("reset your goal"); the plan's gym-session counts tying into the split (they are only
   shown); a miss handled the plan's way ("repeat the week" as a key that shifts the weeks); Garmin numbers read from
   a screenshot.
+
+## 2026-12-18, later: the run in the day, a run moved, best times (see CLAUDE.md "THE RUN IN THE DAY, A RUN MOVED")
+- [x] "0 runs but 4 miles": the plan's runs and the player's own are counted apart.
+- [x] A planned run moves to another day of its own week (Move key, "Run it today"); nothing else moves.
+- [x] The day's run is in the Hero tab's TODAY card and first on the Log tab (TODAY IN YOUR PLAN).
+- [x] YOUR BEST TIMES on Run -> Plan from every run in the log, and a time typed from before the app.
+- Ask: is one week enough room to move a run (a long run pushed to the next Monday is not possible), and do they
+  want the lift day changed for a day AHEAD too (today has the split's keys and Rest; a coming day only Rest / Lift).
+- Not built: a planned run SKIPPED on purpose (it shows "missed" once its week is over); Coming up says "climb" on
+  every coming day for this player (older behaviour, not asked about).

@@ -1,8 +1,10 @@
 class_name WorkoutCard
 extends RefCounted
-## The Hero tab's TODAY'S WORKOUT and BODY (2026-12-15, Slim): what the big TODAY card did for a workout, and nothing
-## else. TODAY'S WORKOUT (section `workout`): the day's kind and Rest (TodayView._day_row), the gym (GymsView.picker),
-## then the lifts: the day's prep when there is one, else the suggestion as a prep would start (Prep.from_plan of the
+## The Hero tab's TODAY and BODY (2026-12-15, Slim): what the big TODAY card did for a workout, and nothing
+## else. TODAY (section `workout`; it was "TODAY'S WORKOUT" until the day's run joined it, 2026-12-18: "still tell me
+## what it is in the plan, but if I want to change what I'm doing that day, I want to be able to do that easily"): the
+## day's kind and Rest (TodayView._day_row), the gym (GymsView.picker), the day's run from the race plan with its Log
+## it and Move keys, or the week's next run with "Run it today" (MarathonView.today_block), then the lifts: the day's prep when there is one, else the suggestion as a prep would start (Prep.from_plan of the
 ## day's plan: the player's last days of that kind, PrepGuess), a row each (meta `workout_lift` = the name, `workout_done`
 ## once done today, an idea under it: `workout_idea`), then Prep / Edit prep (or Prep tomorrow once today's lifting is
 ## in) and Start / Continue workout. BODY (section `body_card`): the latest weight and the 4-week trend
@@ -24,12 +26,14 @@ static func card() -> Control:
 	var plan = App.plan()
 	var off = bool(plan.get("off", false))
 	var wu = App.weight_unit()
+	var run_block = MarathonView.today_block()
+	var with_run = run_block != null and ["planned", "open"].has(str(run_block.get_meta("run_today", "")))
 	var band = null
-	if off:
-		band = Kit.tag("Rest day", Pal.SECOND, true, 13)
-	elif str(plan.get("label", "")) != "":
-		band = Kit.tag(str(plan.label), Pal.LIFT, true, 13)
-	var c = Kit.section("workout", "TODAY'S WORKOUT", "lift", Pal.SECOND if off else Pal.LIFT, band, Callable(), 8, 10)
+	var said = day_words(plan, with_run)
+	if said != "":
+		band = Kit.tag(said, Pal.SECOND if off else Pal.LIFT, true, 13)
+		band.set_meta("today_band", said)
+	var c = Kit.section("workout", "TODAY", "lift", Pal.SECOND if off else Pal.LIFT, band, Callable(), 8, 10)
 	if not plan.cycle.is_empty() or off or not plan.lifts.is_empty():
 		c.add(TodayView._day_row(plan))
 	var gp = GymsView.picker(App.today, Callable())
@@ -38,6 +42,8 @@ static func card() -> Control:
 		c.add(gp)
 	if off:
 		c.add(TodayView._rest_row(plan))
+	if run_block != null:
+		c.add(run_block)
 	var tl = today_list()
 	var prepped = bool(tl.prepped)
 	var list: Array = tl.list
@@ -60,6 +66,8 @@ static func card() -> Control:
 			done_of[str(x.name)] = d
 			if d != "":
 				done_n += 1
+		if run_block != null:
+			why = "LIFTS · " + why
 		var hd = Kit.sub_head("%s · %d OF %d DONE" % [why, done_n, list.size()] if done_n > 0 else why, Pal.LIFT)
 		hd.set_meta("workout_head", prepped)
 		c.add(hd)
@@ -74,6 +82,57 @@ static func card() -> Control:
 	if keys != null:
 		c.add(keys)
 	return c
+
+
+## What today is in the plan, in a few words: "Pull day", "Pull day + run", "Rest day + run", "Run".
+static func day_words(plan: Dictionary, with_run: bool) -> String:
+	var said = "Rest day" if bool(plan.get("off", false)) else str(plan.get("label", ""))
+	if with_run:
+		said = (said + " + run") if said != "" else "Run"
+	return said
+
+
+## The day's lifting in one line, for the Log tab's first page: what the plan says ("Pull day", "Suggested · 6 lifts
+## · 2 done"; a rest day and what waits) and the key that starts the workout or goes on with it (meta `log_start`).
+## Row meta `log_lift_line` = off | prep | plan.
+static func lift_line() -> Control:
+	var plan = App.plan()
+	var off = bool(plan.get("off", false))
+	var tl = today_list()
+	var list: Array = tl.list
+	var names = []
+	var done_n = 0
+	for x in list:
+		if _done_today(str(x.name)) == "":
+			names.append(str(x.name))
+		else:
+			done_n += 1
+	var row = Kit.row(Callable(), null, Pal.SECOND if off else null, 8, 4)
+	row.set_meta("log_lift_line", "off" if off else ("prep" if bool(tl.prepped) else "plan"))
+	var h = Kit.hbox(8)
+	h.add_child(Kit.vcenter(Icons.rect("moon" if off else "lift", 16)))
+	var v = Kit.vbox(0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var title = "Rest from lifting" if off else (str(plan.get("label", "")) if str(plan.get("label", "")) != "" else "Lifting")
+	v.add_child(Kit.clip(title, 15, Pal.TEXT, true))
+	var sub = "Nothing suggested yet"
+	if off:
+		sub = Missions.off_moves(plan)
+	elif not list.is_empty():
+		sub = "%s · %d lift%s" % ["Your prep" if bool(tl.prepped) else "Suggested", list.size(), "" if list.size() == 1 else "s"]
+		if done_n > 0:
+			sub += " · %d done" % done_n
+	v.add_child(Kit.clip(sub, 12, Pal.MUTED))
+	h.add_child(v)
+	var draft = App.draft_load("lift") != null
+	var going = App.lift_today()
+	if not off or draft or going != null:
+		var k = Kit.button("Continue" if (draft or going != null) else "Start", "good", TodayView._start.bind(names), "md", "lift")
+		k.set_meta("log_start", true)
+		k.tooltip_text = "Continue today's workout" if (draft or going != null) else "Start today's workout"
+		h.add_child(Kit.vcenter(k))
+	row.add(h)
+	return row
 
 
 ## The lift done today by this name, or by its movement ("" when not done).

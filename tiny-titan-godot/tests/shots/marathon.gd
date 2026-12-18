@@ -7,6 +7,10 @@ extends RefCounted
 ## sheet, the goal time, the optional runs' switch, the advice), a planned run logged from its "Log it" key (the
 ## run form opens on its day with the distance in; a heart rate typed), the Watch page (numbers typed, a wrong one
 ## turned down, the change since), the Stats page, the day's plan carrying the run, and the plan taken off.
+## Since the same day: the day's run inside the Hero tab's TODAY card and first on the Log tab (TODAY IN YOUR PLAN),
+## a run moved to another day of its week and back (the Move sheet, "Run it today", two runs swapping days), the run
+## form offering the plan's run when opened plainly, YOUR BEST TIMES with a time from before the app, and the plan's
+## runs counted apart from a run of the player's own.
 ## Keys are pressed by their signal, so it also runs without a window. Prints CHECK lines.
 
 const MI = 1609.344
@@ -127,7 +131,8 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	today = App.today
 	# The demo's own runs of the last weeks out of the way (they would pair with the plan's runs), miles for words.
 	var clean = App.saved.duplicate(true)
-	clean.sessions = clean.sessions.filter(func(s): return str(s.discipline) != "run" or str(s.date) < _d(-20))
+	# (and nothing logged today: the demo player lifts on some weekdays, and a day lifted on cannot be called rest)
+	clean.sessions = clean.sessions.filter(func(s): return str(s.date) != today and (str(s.discipline) != "run" or str(s.date) < _d(-20)))
 	App.replace_all(clean)
 	App.update_settings({"distanceUnit": "mi", "weightUnit": "lb"})
 	await ShotHelper.wait(tree, 0.4)
@@ -177,17 +182,130 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	check(hids.size() > 1 and hids[0] == "workout" and hids[1] == "marathon", "the Hero tab: the race right under TODAY'S WORKOUT (%s)" % ", ".join(PackedStringArray(hids.slice(0, 4))))
 	var card = _find("section", null, "marathon")
 	check(card != null and _find("marathon_days", card) != null and int(_find("marathon_days", card).get_meta("marathon_days")) == 39 and ShotHelper.all_text(card).contains("Week 3 of 8"), "it says 39 days to go and week 3 of 8")
-	check(card != null and _states(card) == "open,today" and _all("race_log", card).size() == 2, "this week's two runs: one still open, one today, each with a Log it key (%s)" % (_states(card) if card != null else ""))
+	check(card != null and _states(card) == "" and _find("race_week_miles", card) != null, "this week's two runs (one open, one today) are rows of TODAY, so the card does not list them again: it keeps the week's miles (%s)" % (_states(card) if card != null else ""))
 	if card != null:
 		ShotHelper.reveal(card)
 		await ShotHelper.frames(tree, 4)
 	await ShotHelper.snap(tree, "marathon_1_hero")
 
+	# --- the day's run inside TODAY, and a run moved ------------------------------------------------------------
+	var ws = _find("section", null, "workout")
+	var blk = _find("run_today", ws)
+	check(blk != null and str(blk.get_meta("run_today")) == "planned" and _states(blk) == "open,today", "TODAY holds the day's run from the plan, and the one still open (%s)" % (_states(blk) if blk != null else "none"))
+	check(_find("today_band", ws) != null and str(_find("today_band", ws).get_meta("today_band")).ends_with("+ run") or (_find("today_band", ws) != null and str(_find("today_band", ws).get_meta("today_band")) == "Run"), "its band says the day has a run (%s)" % (str(_find("today_band", ws).get_meta("today_band")) if _find("today_band", ws) != null else ""))
+	check(blk != null and _all("race_move", blk).size() == 2 and _all("race_log", blk).size() == 2, "each has a Log it key and a Move key")
+	if blk != null:
+		ShotHelper.reveal(blk)
+		await ShotHelper.frames(tree, 4)
+	await ShotHelper.snap(tree, "marathon_1a_today_run")
+	# The long run moved two days on: today has no run of its own any more, the day it went to has.
+	ShotHelper.press(_find("race_move", blk, today))
+	await ShotHelper.wait(tree, 0.7)
+	var msh = _sheet()
+	var chips = _all("race_move_day", msh) if msh != null else []
+	check(msh != null and str(msh.get_meta("race_move_sheet", "")) == today and chips.size() == 7, "Move opens a sheet with the seven days of the run's week")
+	var cs = {}
+	for c in chips:
+		cs[str(c.get_meta("race_move_day"))] = str(c.get_meta("race_move_state"))
+	check(cs.get(_d(-1), "") == "past" and cs.get(today, "") == "here" and cs.get(_d(1), "") == "free" and cs.get(_d(4), "") == "free" and _find("race_move_day", msh, _d(-1)).disabled, "days gone by are off, today is where it is, the days to come are free")
+	await ShotHelper.snap(tree, "marathon_1b_move")
+	ShotHelper.press(_find("race_move_day", msh, _d(2)))
+	await ShotHelper.wait(tree, 0.9)
+	check(_sheet() == null and str(RacePlan.moves_of(App.race()).get(today, "")) == _d(2), "a day picked: the move is kept and the sheet closes")
+	check(not bool(App.plan().runToday) and bool(App.plan_on(_d(2)).runToday) and absf(float(App.plan_on(_d(2)).run.targetM) - 11.0 * MI) < 1.0, "today's plan has no run now; the day it moved to has the 11 miles")
+	check(int(App.race_status().daysLeft) == 39 and str(App.race_status().weeks[3].runs[0].date) == _d(5) and not App.race_status().weeks[3].runs[0].has("was"), "the race and next week keep their days")
+	ws = _find("section", null, "workout")
+	blk = _find("run_today", ws)
+	check(blk != null and str(blk.get_meta("run_today")) == "open" and _states(blk) == "open", "TODAY still offers the run left open this week (%s)" % (_states(blk) if blk != null else "none"))
+	var ar = _all("ahead_run")
+	check(ar.size() == 1 and absf(float(ar[0].get_meta("ahead_run")) - 11.0 * MI) < 1.0 and str(ar[0].text) == "Run 11 mi", "Coming up shows the run on the day it moved to, with its distance (%s)" % ", ".join(PackedStringArray(ar.map(func(n): return str(n.text)))))
+	# The open run moved to tomorrow: nothing to run today, and the line names the next run with "Run it today".
+	ShotHelper.press(_find("race_move", blk, _d(-2)))
+	await ShotHelper.wait(tree, 0.7)
+	msh = _sheet()
+	check(msh != null and _find("race_move_day", msh, _d(2)) != null and str(_find("race_move_day", msh, _d(2)).get_meta("race_move_state")) == "taken", "in the other run's sheet the long run's new day is taken")
+	ShotHelper.press(_find("race_move_day", msh, _d(1)))
+	await ShotHelper.wait(tree, 0.9)
+	ws = _find("section", null, "workout")
+	blk = _find("run_today", ws)
+	var nxt = _find("run_today_next", blk) if blk != null else null
+	check(blk != null and str(blk.get_meta("run_today")) == "next" and nxt != null and str(nxt.get_meta("run_today_next")) == _d(1) and str(nxt.text).contains("4 mi short run") and str(nxt.text).contains("moved from"), "no run today: the line names the next one (%s)" % (str(nxt.text) if nxt != null else ""))
+	check(_find("today_band", ws) == null or not str(_find("today_band", ws).get_meta("today_band")).contains("run"), "and the band no longer says run")
+	if blk != null:
+		ShotHelper.reveal(blk)
+		await ShotHelper.frames(tree, 4)
+	await ShotHelper.snap(tree, "marathon_1c_next_run")
+	ShotHelper.press(_find("run_today_pull", blk))
+	await ShotHelper.wait(tree, 0.9)
+	ws = _find("section", null, "workout")
+	blk = _find("run_today", ws)
+	var mrow = _find("race_run", blk, today) if blk != null else null
+	check(str(RacePlan.moves_of(App.race()).get(_d(-2), "")) == today and mrow != null and str(mrow.get_meta("race_run_was", "")) == _d(-2) and ShotHelper.all_text(mrow).contains("moved from") and bool(App.plan().runToday), "Run it today: the short run is today's, its row says where it came from")
+	# Onto the long run's day: the two swap, so the long run is back on today. Then the short run back to its own day.
+	ShotHelper.press(_find("race_move", blk, _d(-2)))
+	await ShotHelper.wait(tree, 0.7)
+	msh = _sheet()
+	ShotHelper.press(_find("race_move_day", msh, _d(2)))
+	await ShotHelper.wait(tree, 0.9)
+	var mvs = RacePlan.moves_of(App.race())
+	check(mvs.size() == 1 and str(mvs.get(_d(-2), "")) == _d(2) and absf(float(App.plan().run.targetM) - 11.0 * MI) < 1.0, "moved onto the long run's day, the two swap: the long run is today's again (%s)" % str(mvs))
+	App.go("run", "plan")
+	await ShotHelper.wait(tree, 0.8)
+	var wk0 = _find("section", null, "race_week")
+	var srow = _find("race_run", wk0, _d(2))
+	check(srow != null and ShotHelper.all_text(srow).contains("moved from") and _states(wk0) == "today,todo", "the Run tab's week shows the short run on its new day (%s)" % (_states(wk0) if wk0 != null else ""))
+	ShotHelper.press(_find("race_move", wk0, _d(-2)))
+	await ShotHelper.wait(tree, 0.7)
+	msh = _sheet()
+	check(msh != null and _find("race_move_back", msh) != null, "a moved run's sheet has a key back to its own day")
+	if msh != null:
+		ShotHelper.press(_find("race_move_back", msh))
+		await ShotHelper.wait(tree, 0.9)
+	check(RacePlan.moves_of(App.race()).is_empty() and _states(_find("section", null, "race_week")) == "open,today", "back on its day: the plan is as it was")
+
+	# --- the Log tab starts with the day's plan -----------------------------------------------------------------
+	App.go("log")
+	await ShotHelper.wait(tree, 0.9)
+	var lids = _section_ids()
+	var lt = _find("section", null, "log_today")
+	check(not lids.is_empty() and lids[0] == "log_today" and lt != null, "the Log tab's first section is TODAY IN YOUR PLAN (%s)" % ", ".join(PackedStringArray(lids.slice(0, 3))))
+	check(lt != null and _find("log_lift_line", lt) != null and str(_find("log_lift_line", lt).get_meta("log_lift_line")) != "off" and _find("log_start", lt) != null, "it has the day's lifting in a line with a Start key")
+	check(lt != null and _find("run_today", lt) != null and _states(_find("run_today", lt)) == "open,today" and _all("race_log", lt).size() == 2, "and the day's runs with their Log it keys")
+	await ShotHelper.snap(tree, "marathon_1d_log_today")
+	if lt != null and _find("rest_chip", lt) != null:
+		ShotHelper.press(_find("rest_chip", lt))
+		await ShotHelper.wait(tree, 0.8)
+		lt = _find("section", null, "log_today")
+		check(bool(App.plan().off) and lt != null and str(_find("log_lift_line", lt).get_meta("log_lift_line")) == "off" and _find("run_today", lt) != null, "Rest tapped there: the page follows at once, a rest from lifting, the run still there")
+		ShotHelper.press(_find("rest_chip", lt))
+		await ShotHelper.wait(tree, 0.8)
+		lt = _find("section", null, "log_today")
+		check(not bool(App.plan().off) and str(_find("log_lift_line", lt).get_meta("log_lift_line")) != "off", "and back to a lift day")
+	ShotHelper.press(_find("log_start", _find("section", null, "log_today")))
+	await ShotHelper.wait(tree, 0.9)
+	check(_form() != null and str(_form().discipline) == "lift", "Start opens today's workout")
+	if _form() != null:
+		_form().close()
+	App.draft_store("lift", null)
+	await ShotHelper.wait(tree, 0.6)
+	# The Running key opened plainly: the plan's run of today is offered, one tap takes it.
+	App.open_log("run")
+	await ShotHelper.wait(tree, 0.9)
+	var pf = _form()
+	check(pf != null and str(pf.discipline) == "run" and pf.plan_offer != null and _find("planned_run_offer") != null and str(pf.distance) == "", "the run form opened plainly offers the plan's run of today")
+	if _find("planned_run_offer") != null:
+		ShotHelper.press(_find("planned_run_offer"))
+		await ShotHelper.wait(tree, 0.7)
+		check(str(_form().distance) == "11" and _find("planned_run_note") != null and _find("planned_run_offer") == null, "its key puts the 11 miles in and says which run it is")
+	if _form() != null:
+		_form().close()
+	await ShotHelper.wait(tree, 0.6)
+
 	# --- Run -> Plan --------------------------------------------------------------------------------------------
 	App.go("run", "plan")
 	await ShotHelper.wait(tree, 0.9)
 	var pids = _section_ids()
-	check(pids == ["race", "race_week", "race_numbers", "race_chart", "race_phase", "race_phase", "race_phase", "race_guide", "race_manage"], "the Plan page's sections in order (%s)" % ", ".join(PackedStringArray(pids)))
+	check(pids == ["race", "race_week", "run_bests", "race_numbers", "race_chart", "race_phase", "race_phase", "race_phase", "race_guide", "race_manage"], "the Plan page's sections in order (%s)" % ", ".join(PackedStringArray(pids)))
 	check(_find("race_days") != null and int(_find("race_days").get_meta("race_days")) == 39 and _find("race_week_now") != null and int(_find("race_week_now").get_meta("race_week_now")) == 3, "the race: 39 days, week 3")
 	check(_find("race_goal") != null and ShotHelper.all_text(_find("race_goal")).contains("Open for now"), "the goal time is open for now")
 	check(_find("race_estimate") != null, "an estimate from the player's own runs, said to be one")
@@ -195,6 +313,54 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	check(wk != null and int(wk.get_meta("race_week_n")) == 3 and _states(wk) == "open,today" and ShotHelper.all_text(wk).contains("First run past ten"), "THIS WEEK: week 3, its two runs and its note")
 	check(_find("race_tiles") != null and int(_find("race_tiles").get_meta("race_tiles")) == 4 and _find("race_next_long") != null and str(_find("race_next_long").get_meta("race_next_long")) == today, "the numbers so far as four tiles (the big long runs too), and the next long run")
 	await ShotHelper.snap(tree, "marathon_2_plan")
+	# The plan's runs and miles, and everything run since it began, said apart.
+	var tl = _find("race_tiles")
+	check(tl != null and int(tl.get_meta("race_runs_done")) == 4 and int(tl.get_meta("race_runs_all")) == 16, "4 of the plan's 16 runs are done (%s/%s)" % [str(tl.get_meta("race_runs_done")) if tl != null else "", str(tl.get_meta("race_runs_all")) if tl != null else ""])
+	check(_find("race_all_runs") != null and int(_find("race_all_runs").get_meta("race_all_runs")) == 4 and int(_find("race_all_runs").get_meta("race_own_runs")) == 0, "since the plan began: 4 runs, none of the player's own")
+	# A run of the player's own in week 2 (two miles, three days after Monday's): miles, not one of the plan's runs.
+	App.commit_sessions([_run(6, 2.0, 1300)], "Run")
+	await _dismiss_reels()
+	App.go("run", "plan")
+	await ShotHelper.wait(tree, 0.9)
+	tl = _find("race_tiles")
+	var al = _find("race_all_runs")
+	check(tl != null and int(tl.get_meta("race_runs_done")) == 4 and al != null and int(al.get_meta("race_all_runs")) == 5 and int(al.get_meta("race_own_runs")) == 1 and str(al.text).contains("your own"), "a run besides the plan: still 4 planned runs done, 5 runs in all, 1 of the player's own (%s)" % (str(al.text) if al != null else ""))
+	if tl != null:
+		ShotHelper.reveal(_find("section", null, "race_numbers"))
+		await ShotHelper.frames(tree, 4)
+	await ShotHelper.snap(tree, "marathon_2a_so_far")
+	# YOUR BEST TIMES: every run in the log, the demo's older ones too; a time from before the app.
+	var bs = _find("section", null, "run_bests")
+	check(bs != null and int(bs.get_meta("run_bests_rows", 0)) >= 1 and _find("best_row", bs, "longest") != null and _find("best_row", bs, "10mi") != null and ShotHelper.all_text(_find("best_row", bs, "10mi")).contains("1:48:00"), "YOUR BEST TIMES: the ten miles run in 1:48:00, and the longest run")
+	check(bs != null and _find("run_all_time", bs) != null and int(_find("run_all_time", bs).get_meta("run_all_time")) > 5 and str(_find("run_all_time", bs).text).contains("before the plan began"), "it counts every run in the log, the ones before the plan too (%s)" % (str(_find("run_all_time", bs).text) if bs != null and _find("run_all_time", bs) != null else ""))
+	ShotHelper.press(_find("old_best_add", bs))
+	await ShotHelper.wait(tree, 0.7)
+	var osh = _sheet()
+	check(osh != null and osh.has_meta("old_best_sheet") and _all("old_best_dist", osh).size() >= 5 and _find("old_best_box", osh) != null, "a time from before the app: a chip a distance and a box")
+	if osh != null:
+		ShotHelper.press(_find("old_best_dist", osh, "half"))
+		await ShotHelper.wait(tree, 0.5)
+		ShotHelper.type_into(_find("old_best_box", osh), "152")
+		ShotHelper.type_into(_find("old_best_when", osh), "2025, Lakeside Half")
+		await ShotHelper.frames(tree, 3)
+		check(str(_find("old_best_echo", osh).text) == "1:52:00 · 8:33 /mi", "152 for a half reads as 1:52:00 (%s)" % str(_find("old_best_echo", osh).text))
+		await ShotHelper.snap(tree, "marathon_2b_old_best")
+		ShotHelper.press(_find("old_best_save", osh))
+		await ShotHelper.wait(tree, 0.9)
+	bs = _find("section", null, "run_bests")
+	var hr = _find("best_row", bs, "half") if bs != null else null
+	check(int(RunSplits.old_bests(App.settings()).get("half", {}).get("sec", 0)) == 6720 and hr != null and str(hr.get_meta("best_from")) == "old" and ShotHelper.all_text(hr).contains("1:52:00") and ShotHelper.all_text(hr).contains("2025, Lakeside Half"), "it is kept and shown as a time from before the app")
+	if bs != null:
+		ShotHelper.reveal(bs)
+		await ShotHelper.frames(tree, 4)
+	await ShotHelper.snap(tree, "marathon_2c_bests")
+	await _tap_row(hr)
+	osh = _sheet()
+	check(osh != null and _find("old_best_remove", osh) != null and str(_find("old_best_box", osh).text) == "1:52:00", "its row opens it again, with a key to take it off")
+	if osh != null:
+		ShotHelper.press(_find("old_best_remove", osh))
+		await ShotHelper.wait(tree, 0.9)
+	check(RunSplits.old_bests(App.settings()).is_empty() and _find("best_row", _find("section", null, "run_bests"), "half") == null, "taken off, the row goes")
 	# The chart: eight bars, this week picked; another bar picked says its week.
 	var ch = _find("plan_bars")
 	var said = _find("race_chart_said")
@@ -226,6 +392,7 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	var wsh = _sheet()
 	check(wsh != null and int(wsh.get_meta("race_week_sheet", 0)) == 2 and _states(wsh) == "done,short" and ShotHelper.all_text(wsh).contains("Short of it: 7.5 mi") and ShotHelper.all_text(wsh).contains("Gym:"), "week 2's sheet: Monday's run a day late counts, the long run was short")
 	check(wsh != null and _all("race_log", wsh).is_empty(), "nothing to log in a week whose runs are in")
+	check(wsh != null and _find("race_week_miles", wsh) != null and float(_find("race_week_miles", wsh).get_meta("race_week_extra")) > 1.9 * MI and str(_find("race_week_miles", wsh).text).contains("11.5 of 14 mi planned") and str(_find("race_week_miles", wsh).text).contains("plus 2 mi of your own"), "its miles: the plan's own, and the run besides the plan said apart (%s)" % (str(_find("race_week_miles", wsh).text) if wsh != null and _find("race_week_miles", wsh) != null else ""))
 	await ShotHelper.snap(tree, "marathon_5_week")
 	await _close_sheets()
 	# The goal time.
@@ -306,7 +473,8 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	App.go("home")
 	await ShotHelper.wait(tree, 0.8)
 	card = _find("section", null, "marathon")
-	check(card != null and _states(card) == "done,done" and _all("race_log", card).is_empty(), "the Hero card shows both ticked, with nothing left to log")
+	var tblk = _find("run_today", _find("section", null, "workout"))
+	check(card != null and _states(card) == "done" and tblk != null and _states(tblk) == "done" and _all("race_log", _find("section", null, "workout")).is_empty() and _all("race_log", card).is_empty(), "the Hero tab shows both ticked (today's in TODAY, the other on the card), with nothing left to log")
 
 	# --- Run -> Watch -------------------------------------------------------------------------------------------
 	App.go("run", "watch")

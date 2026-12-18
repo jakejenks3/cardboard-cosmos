@@ -21,7 +21,15 @@ extends RefCounted
 ## distance (`_cost`), so a long run moved to Sunday is still the long run and a 4 mile run on Wednesday is
 ## Monday's. A planned run is "done" from DONE_SHARE of its distance, "short" under it, "today", "todo", "open"
 ## (its day is past, its week is not: it can still be run), "missed" once the week is over, "skipped" for an
-## optional one. Runs that pair with nothing are the week's extra miles.
+## optional one. Runs that pair with nothing are the week's extra miles: runs "of your own", counted apart from the
+## plan's (a week said "0 runs done" and "4 miles run" side by side, which read as an error).
+##
+## A RUN MOVED TO ANOTHER DAY (2026-12-18, the user: "if I want to change what I'm doing that day, I want to be able
+## to do that easily and have it update and not mess up the timing of things"): plan.moves = {the day planned: the
+## day it is run instead}, always inside the run's own plan week, so every other week stays where it is. `moved_week`
+## puts a week's runs on their new days (a moved run keeps "was", the day planned); `status` and `due_on` read the
+## weeks that way, so the day's plan, Coming up and every screen follow. `with_move` stores one (a run already on
+## that day swaps places with it; back on its own day = the move is gone; race day never moves).
 
 const KEY = "race"
 const MILE_M = 1609.344
@@ -80,6 +88,131 @@ static func optional_on(plan: Dictionary) -> bool:
 
 static func kind_name(kind: String) -> String:
 	return str(KIND_NAMES.get(kind, "Run"))
+
+
+
+# ---------------------------------------------------------------------------
+# Runs moved to another day of their week
+# ---------------------------------------------------------------------------
+
+static func moves_of(plan: Dictionary) -> Dictionary:
+	var m = plan.get("moves")
+	return m if m is Dictionary else {}
+
+
+## The day a run was planned for (a moved run's "was", else its date).
+static func planned_day(r: Dictionary) -> String:
+	return str(r.get("was", r.get("date", "")))
+
+
+## A week with its moved runs on their new days, in the order of their days. A move that points outside the week
+## is not followed. The week itself is not changed.
+static func moved_week(w: Dictionary, moves: Dictionary) -> Dictionary:
+	if moves.is_empty():
+		return w
+	var hit = false
+	var runs = []
+	for r in w.runs:
+		var to = str(moves.get(str(r.date), ""))
+		if to != "" and to != str(r.date) and to >= str(w.start) and to <= week_end(w) and str(r.get("kind", "")) != "race":
+			var c = (r as Dictionary).duplicate(true)
+			c["was"] = str(r.date)
+			c["date"] = to
+			runs.append(c)
+			hit = true
+		else:
+			runs.append(r)
+	if not hit:
+		return w
+	runs.sort_custom(func(a, b):
+		if str(a.date) != str(b.date):
+			return str(a.date) < str(b.date)
+		return planned_day(a) < planned_day(b))
+	var out = w.duplicate()
+	out["runs"] = runs
+	return out
+
+
+## The plan's weeks with every moved run on its new day.
+static func weeks_now(plan: Dictionary) -> Array:
+	var moves = moves_of(plan)
+	var out = []
+	for w in plan.get("weeks", []):
+		out.append(moved_week(w, moves))
+	return out
+
+
+## The settings with the run planned for `was` run on `to` instead. {"ok", "why", "settings", "swapped" (the planned
+## day of a run that changed places with it, or "")}. Only inside the run's own week; a run already on that day takes
+## this one's day; `to` == `was` puts it back.
+static func with_move(settings: Dictionary, was: String, to: String) -> Dictionary:
+	var plan = of(settings)
+	var w = null
+	var run = null
+	for x in plan.get("weeks", []):
+		for r in x.runs:
+			if str(r.date) == was:
+				w = x
+				run = r
+	if run == null:
+		return {"ok": false, "why": "No run is planned for that day", "settings": settings, "swapped": ""}
+	if str(run.get("kind", "")) == "race":
+		return {"ok": false, "why": "Race day stays where it is", "settings": settings, "swapped": ""}
+	if to < str(w.start) or to > week_end(w):
+		return {"ok": false, "why": "A run moves inside its own week", "settings": settings, "swapped": ""}
+	var moves = moves_of(plan).duplicate()
+	var cur = str(moves.get(was, was))
+	var swapped = ""
+	if to != cur:
+		for r in w.runs:
+			var o = str(r.date)
+			if o != was and str(moves.get(o, o)) == to:
+				if str(r.get("kind", "")) == "race":
+					return {"ok": false, "why": "Race day stays where it is", "settings": settings, "swapped": ""}
+				_set_move(moves, o, cur)
+				swapped = o
+		_set_move(moves, was, to)
+	var out = settings.duplicate(true)
+	out[KEY]["moves"] = moves
+	return {"ok": true, "why": "", "settings": out, "swapped": swapped}
+
+
+static func _set_move(moves: Dictionary, was: String, to: String) -> void:
+	if to == was:
+		moves.erase(was)
+	else:
+		moves[was] = to
+
+
+## The days a run can be moved to: every day of its week from `today` on (and its own day), as [{date, state}]:
+## "here" (where it is now), "planned" (its own day, when it has been moved off it), "taken" (another run of the week
+## is there: the two swap), "past", "free".
+static func move_days(plan: Dictionary, was: String, today: String) -> Array:
+	var out = []
+	for x in plan.get("weeks", []):
+		for r in x.runs:
+			if str(r.date) != was:
+				continue
+			var moves = moves_of(plan)
+			var cur = str(moves.get(was, was))
+			var others = {}
+			for o in x.runs:
+				if str(o.date) != was:
+					others[str(moves.get(str(o.date), str(o.date)))] = str(o.get("kind", ""))
+			var day = str(x.start)
+			while day <= week_end(x):
+				var st = "free"
+				if day == cur:
+					st = "here"
+				elif day < today:
+					st = "past"
+				elif others.has(day):
+					st = "race" if str(others[day]) == "race" else "taken"
+				elif day == was:
+					st = "planned"
+				out.append({"date": day, "state": st})
+				day = Dates.add_days(day, 1)
+	return out
 
 
 # ---------------------------------------------------------------------------
@@ -318,7 +451,8 @@ static func pair(planned: Array, logged: Array) -> Array:
 
 
 ## A week of the plan against the log: the week with each run's "state" and "done" (the logged day, or null),
-## "plannedM" (the runs that count), "doneM" (every metre run that week), "extraM", "end", "state" (ahead | now |
+## "plannedM" (the runs that count), "doneM" (every metre run that week), "extraM" / "extraRuns" (runs of the
+## player's own, paired with no planned run), "runCount" (runs logged), "longestM", "end", "state" (ahead | now |
 ## done | part | missed), "gymDone" (days lifted that week).
 static func week_status(w: Dictionary, runs_by_day: Dictionary, lift_days: Dictionary, today: String, count_optional: bool) -> Dictionary:
 	var end = week_end(w)
@@ -358,10 +492,16 @@ static func week_status(w: Dictionary, runs_by_day: Dictionary, lift_days: Dicti
 		runs.append(r)
 	var done_m = 0.0
 	var extra_m = 0.0
+	var extra_runs = 0
+	var run_count = 0
+	var longest = 0.0
 	for j in range(logged.size()):
 		done_m += float(logged[j].m)
+		run_count += (logged[j].ids as Array).size()
+		longest = maxf(longest, float(logged[j].m))
 		if not used.has(j):
 			extra_m += float(logged[j].m)
+			extra_runs += (logged[j].ids as Array).size()
 	var state = "ahead"
 	if str(w.start) <= today:
 		if not over:
@@ -382,6 +522,9 @@ static func week_status(w: Dictionary, runs_by_day: Dictionary, lift_days: Dicti
 	out["plannedM"] = planned_m
 	out["doneM"] = done_m
 	out["extraM"] = extra_m
+	out["extraRuns"] = extra_runs
+	out["runCount"] = run_count
+	out["longestM"] = longest
 	out["state"] = state
 	out["need"] = need
 	out["have"] = have
@@ -403,8 +546,10 @@ static func lift_days(sessions: Array) -> Dictionary:
 ##   "started", "over" (race day is past), "phases" ([{name, from, to, first, last, longMin, longMax}]),
 ##   "today" (the runs planned for today, with their state), "next" (the next run still to do, today's included),
 ##   "nextLong", "plannedM" (every run that counts), "dueM" (planned up to today), "doneM" (run since the plan
-##   began), "runsDue", "runsDone", "weeksOver", "weeksKept", "longestM" (the longest day run since the plan
-##   began), "big" {done, of} (long runs of BIG_LONG_M and more)}
+##   began), "runsDue", "runsDone", "runsAll" (every planned run that counts), "pairedM" (metres of the runs that
+##   were a planned one), "extraM" / "extraRuns" (the player's own runs besides the plan), "runsLogged" (every run
+##   since the plan began), "weeksOver", "weeksKept", "longestM" (the longest day run since the plan began), "big"
+##   {done, of} (long runs of BIG_LONG_M and more)}
 static func status(plan: Dictionary, sessions: Array, today: String) -> Dictionary:
 	var by_day = day_runs(sessions)
 	var lifts = lift_days(sessions)
@@ -416,6 +561,10 @@ static func status(plan: Dictionary, sessions: Array, today: String) -> Dictiona
 	var done_m = 0.0
 	var runs_due = 0
 	var runs_done = 0
+	var runs_all = 0
+	var extra_m = 0.0
+	var extra_runs = 0
+	var runs_logged = 0
 	var weeks_over = 0
 	var weeks_kept = 0
 	var longest = 0.0
@@ -424,20 +573,22 @@ static func status(plan: Dictionary, sessions: Array, today: String) -> Dictiona
 	var next = null
 	var next_long = null
 	var phases = []
-	for w in plan.get("weeks", []):
+	for w in weeks_now(plan):
 		var ws = week_status(w, by_day, lifts, today, count_optional)
 		if str(ws.state) == "now":
 			now = weeks.size()
 		planned_m += float(ws.plannedM)
 		if str(ws.start) <= today:
 			done_m += float(ws.doneM)
+			extra_m += float(ws.extraM)
+			extra_runs += int(ws.extraRuns)
+			runs_logged += int(ws.runCount)
+			longest = maxf(longest, float(ws.longestM))
 		if str(ws.end) < today:
 			weeks_over += 1
 			if str(ws.state) == "done":
 				weeks_kept += 1
 		for r in ws.runs:
-			if r.done != null:
-				longest = maxf(longest, float(r.done.m))
 			if str(r.kind) != "race" and float(r.m) >= BIG_LONG_M:
 				big.of += 1
 				if r.done != null and float(r.done.m) >= BIG_LONG_M * DONE_SHARE:
@@ -446,6 +597,7 @@ static func status(plan: Dictionary, sessions: Array, today: String) -> Dictiona
 				if str(r.date) == today:
 					today_runs.append(r)
 				continue
+			runs_all += 1
 			if str(r.date) <= today:
 				due_m += float(r.m)
 			if str(r.date) < today or r.done != null:
@@ -482,6 +634,7 @@ static func status(plan: Dictionary, sessions: Array, today: String) -> Dictiona
 		"started": first_day(plan) != "" and today >= first_day(plan), "over": race_day != "" and today > race_day,
 		"phases": phases, "today": today_runs, "next": next, "nextLong": next_long,
 		"plannedM": planned_m, "dueM": due_m, "doneM": done_m, "runsDue": runs_due, "runsDone": runs_done,
+		"runsAll": runs_all, "pairedM": maxf(0.0, done_m - extra_m), "extraM": extra_m, "extraRuns": extra_runs, "runsLogged": runs_logged,
 		"weeksOver": weeks_over, "weeksKept": weeks_kept, "longestM": longest, "big": big}
 
 
@@ -492,7 +645,7 @@ static func due_on(plan: Dictionary, sessions: Array, day: String) -> Array:
 	if w == null:
 		return []
 	var before = sessions.filter(func(s): return str(s.get("date", "")) < day)
-	var ws = week_status(w, day_runs(before), {}, day, optional_on(plan))
+	var ws = week_status(moved_week(w, moves_of(plan)), day_runs(before), {}, day, optional_on(plan))
 	return ws.runs.filter(func(r): return str(r.date) == day and r.done == null and not bool(r.optional))
 
 

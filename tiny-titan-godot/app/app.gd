@@ -662,6 +662,9 @@ func set_race(plan: Dictionary) -> void:
 	if str(old.get("date", "")) == str(p.get("date", "")) and int(p.get("goalSec", 0)) <= 0:
 		p["goalSec"] = int(old.get("goalSec", 0))
 		p["optional"] = bool(old.get("optional", p.get("optional", false)))
+		# (runs moved to another day of their week stay moved: RacePlan.with_move)
+		if old.get("moves") is Dictionary and not p.has("moves"):
+			p["moves"] = (old.moves as Dictionary).duplicate(true)
 	p["at"] = now_ms()
 	update_settings({RacePlan.KEY: p})
 
@@ -683,6 +686,25 @@ func set_race_optional(on: bool) -> void:
 	if race_on():
 		saved.settings = RacePlan.with_field(saved.settings, "optional", on)
 		_light_change()
+
+
+## Run a planned run on another day of its own week (RacePlan.with_move: `was` = the day it was planned for; a run
+## already on `to` changes places with it; `to` == `was` puts it back). {"ok", "why", "swapped"}. The day's plan,
+## Coming up and the Run tab follow; no other week moves.
+func move_run(was: String, to: String) -> Dictionary:
+	if not race_on():
+		return {"ok": false, "why": "There is no plan", "swapped": ""}
+	var res = RacePlan.with_move(saved.settings, was, to)
+	if bool(res.ok):
+		saved.settings = res.settings
+		_light_change()
+	return {"ok": bool(res.ok), "why": str(res.why), "swapped": str(res.swapped)}
+
+
+## A best time from before the log for a distance (RunSplits.with_old_best); 0 seconds takes it off.
+func set_old_best(id: String, sec: int, when: String) -> void:
+	saved.settings = RunSplits.with_old_best(saved.settings, id, sec, when, now_ms())
+	_light_change()
 
 
 ## A change no rule reads (the race's goal, the watch's numbers): saved, the day's plan made again, no replay.
