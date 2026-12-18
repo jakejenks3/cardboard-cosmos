@@ -2230,7 +2230,8 @@ static func ahead(sessions: Array, today: String, marks: Dictionary = {}, settin
 		# A rest day is a rest from lifting: the run and the climb stay on it.
 		var others = []
 		for o in plan.others:
-			if others.size() < 2 and float(o.get("score", 0.0)) >= 1.0 and not _too_soon(log, str(o.discipline), day):
+			# (a run of the race plan is on its day whatever was run two days before: RacePlan decided it is due)
+			if others.size() < 2 and float(o.get("score", 0.0)) >= 1.0 and (bool(o.get("race", false)) or not _too_soon(log, str(o.discipline), day)):
 				others.append(o)
 		# A lift day: its lifts and PT. A rest day: what is left of the plan, the PT.
 		if (lift or rest) and not logged.has("lift"):

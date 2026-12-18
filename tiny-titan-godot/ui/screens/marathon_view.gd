@@ -438,13 +438,18 @@ static func _phase_section(ph: Dictionary, plan: Dictionary, st: Dictionary, du:
 	c.set_meta("race_phase", name)
 	c.set_meta("race_phase_open", open)
 	var done = 0
+	# (a lead-in week numbered 0 is listed with the phase, not counted as one of its weeks)
+	var numbered = 0
 	for w in st.weeks:
-		if int(w.n) >= int(ph.first) and int(w.n) <= int(ph.last) and str(w.state) == "done":
-			done += 1
+		if int(w.n) >= int(ph.first) and int(w.n) <= int(ph.last):
+			if int(w.n) >= 1:
+				numbered += 1
+			if str(w.state) == "done":
+				done += 1
 	var long_words = ""
 	if float(ph.longMax) > 0.0:
 		long_words = " · long run %s" % (RacePlan.dist(float(ph.longMax), du) if absf(float(ph.longMax) - float(ph.longMin)) < 1.0 else "%s to %s" % [Fmt.fmt_num(Fmt.m_to_unit(float(ph.longMin), du), 0), RacePlan.dist(float(ph.longMax), du)])
-	c.add(Kit.clip("%s · %d week%s%s" % [_span(str(ph.from), str(ph.to)), int(ph.weeks), "" if int(ph.weeks) == 1 else "s", long_words], 12, Pal.MUTED, true))
+	c.add(Kit.clip("%s · %d week%s%s" % [_span(str(ph.from), str(ph.to)), numbered, "" if numbered == 1 else "s", long_words], 12, Pal.MUTED, true))
 	if not open:
 		return c
 	for w in st.weeks:
@@ -472,9 +477,9 @@ static func _week_row(w: Dictionary, du: String) -> Control:
 	var row = Kit.row(MarathonView.open_week.bind(n), null, Pal.GOOD if str(w.state) == "done" else (Pal.ACCENT if str(w.state) == "now" else null), 8, 4)
 	row.set_meta("race_week_row", n)
 	row.set_meta("race_week_state", str(w.state))
-	row.tooltip_text = "Week %d" % n
+	row.tooltip_text = ("Week %d" % n) if n >= 1 else "Before week 1"
 	var h = Kit.hbox(8)
-	var plate = Kit.label("W%d" % n, 13, Pal.MUTED, true)
+	var plate = Kit.label(("W%d" % n) if n >= 1 else "PRE", 13, Pal.MUTED, true)
 	plate.custom_minimum_size = Vector2(34, 0)
 	plate.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(plate)

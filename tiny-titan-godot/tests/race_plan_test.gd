@@ -122,6 +122,14 @@ func _init() -> void:
 	var after = Missions.day_plan(log, "2031-04-20", {}, settings)
 	ok(not bool(after.get("run") != null and bool(after.run.get("plan", false))), "after race day the plan plans nothing")
 	ok(Dose.run_why(dp.run, "mi").contains("Lakeside Half"), "the run's why names the plan", Dose.run_why(dp.run, "mi"))
+	# The days ahead from the Friday of week 4: Saturday's long run, and Monday's run two days after it (a run so
+	# soon after another is otherwise left out of the look-ahead), then Thursday's (not optional in week 5).
+	var ah = Missions.ahead(log, "2031-03-28", {}, settings, 6)
+	var run_days = []
+	for a in ah:
+		if (a.others as Array).any(func(o): return str(o.discipline) == "run"):
+			run_days.append(str(a.date))
+	ok(run_days.slice(0, 2) == ["2031-03-29", "2031-03-31"] and (run_days.size() == 2 or run_days == ["2031-03-29", "2031-03-31", "2031-04-03"]), "the days ahead carry every planned run on its day", run_days)
 
 	# --- the goal -----------------------------------------------------------------------
 	ok(RacePlan.parse_goal("4.30.00", 42195.0) == 16200 and RacePlan.parse_goal("4:30", 42195.0) == 16200 and RacePlan.parse_goal("430", 42195.0) == 16200 and RacePlan.parse_goal("43000", 42195.0) == 16200, "a marathon's goal typed four ways", [RacePlan.parse_goal("4.30.00", 42195.0), RacePlan.parse_goal("4:30", 42195.0), RacePlan.parse_goal("430", 42195.0), RacePlan.parse_goal("43000", 42195.0)])

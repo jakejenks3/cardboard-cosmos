@@ -2012,8 +2012,11 @@ is the Windows handoff.
     `ui/screens/watch_view.gd` (`WatchView.fill`, `open_form(date)`: a box a number, the day stepped back and forth,
     a wrong number named in a toast and the sheet kept). Metas are listed in each file's head.
   - On the user's save (2026-12-18, backup "2026-12-18 before marathon plan (phone copy rev 240)"): their plan put in
-    from their CSV with nine notes of the PDF's advice as `guide`; goal time left open, as the plan says; sessions, XP
-    and trophies checked unchanged.
+    from their CSV with nine notes of the PDF's advice as `guide` (sent as rev 241); goal time left open, as the plan
+    says; sessions, XP and trophies checked unchanged. Their file has a week 0 ("Before week 1": one long run).
+  - `Missions.ahead` keeps a run of the race plan (`race: true` in `plan.others`) on its day whatever was run two days
+    before (the `_too_soon` rule is for runs by habit): Monday's run after Saturday's long run was missing from Coming
+    up on the user's own plan.
   - Tests: `tests/race_plan_test.gd` (a made-up "Lakeside Half"); walkthrough `tests/shots/marathon.gd` (year data,
     also --fingers; keys pressed by their signal, so it runs headless). splits.gd looks at Run -> Stats now.
 - MINI GAMES: THE PUSH-UP SCOREBOARD (2026-12-06, the user: "I want to add a mini game section... a push-up challenge for a
