@@ -808,6 +808,12 @@ is the Windows handoff.
     Walkthroughs open a window: run them only once the user says they are off the computer. A copy
     of the project with a no-focus window far off screen still went over their game; `--headless`
     does not work for walkthroughs (clicks are not delivered; `ShotHelper.snap` skips the picture).
+    (2026-12-17, more exactly: a walkthrough DOES run with `--headless`, with no window and no picture, and every
+    CHECK and each snap's layout check still runs. Only real mouse and finger events go nowhere, so the ones that
+    click with `ShotHelper.click` fail at those steps (bands, sides, dumbbells, gyms, ahead's sheet, touch) and the
+    ones that press keys by their signal pass whole (logplus, lockin, workout, rounds, prepday, tracking,
+    long_names; slim's newer parts through its `_click`). With the user at the PC and not gaming, run them
+    headless first; a windowed run that starts after 45 s of idle can still land on their screen.)
 - Typing and taps on the phone, overhauled (2026-11-22, "body check in page on mobile is all kinds of
   messed up... keyboard pops up... up or down buttons keep spamming"). What was wrong, all in the web
   build only:
