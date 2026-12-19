@@ -140,3 +140,18 @@ settings on the phone; units from the phone's region; strength standards that ar
 - Ideas not built: the "Lock in" key is greyed until a set is ticked (a big grey bar on every card: let it lock
   every set with reps at once?); a Finish key that stays in reach while a long workout scrolls; the Hero top bar
   slimmer; set rows without the "x" between reps and weight now that the columns are named.
+
+## 2026-12-19: runs from Strava (see CLAUDE.md "RUNS FROM STRAVA")
+
+- Built and tested against a stand-in Strava (strava_test 73/73, the strava walkthrough at both sizes, and the phone
+  build's own sign-in round trip in a hidden Edge, tests/strava_web.js; published as build 20261219-105517): the set-up
+  sheet, the sign-in (the page coming back with its code, or a pasted code), the runs of before by one tap, new runs
+  by themselves with a held reel, best efforts in the background, a run taken out staying out.
+- WAITING ON THE USER: they have to make their own Strava API application (strava.com/settings/api, callback domain
+  = the app's host) and type its Client ID and Client Secret into the app (Run -> Stats -> Strava, or Settings).
+  Nothing was tried against the real Strava, and not on an iPhone. First things to ask about if it fails:
+  what the sheet's red line says; whether Strava's page came back into the app or showed the code to copy.
+- Stale walkthroughs seen on the way, not from this change: `tidy` (a tap on an exercise card's title opens the
+  dials now, the check still expects the name box) and `home` (the old Hero order with missions and the boss).
+- Ideas not built: rides and walks from Strava (not asked: "no walks or other workouts"); a run's map or its mile
+  splits; telling the app the moment a run is uploaded (needs a server; now it looks when the app is open).

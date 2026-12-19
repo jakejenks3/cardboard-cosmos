@@ -66,6 +66,11 @@ var inbox = null
 var push = null
 ## The save shared with the phone app through the note's script (app/cloud_sync.gd).
 var cloud = null
+## Runs from Strava (app/strava.gd): the sign-in, the runs of before, new runs by themselves.
+var strava = null
+## Results reels kept for later: a run Strava brought in while the player was doing something else is not put
+## in front of them at once. The Hero tab's notice plays them (play_held).
+var held_results: Array = []
 
 var _quests = null
 var _plan = null
@@ -113,6 +118,9 @@ func _ready() -> void:
 	push = PhonePush.new()
 	push.name = "PhonePush"
 	add_child(push)
+	strava = StravaSync.new()
+	strava.name = "StravaSync"
+	add_child(strava)
 
 
 ## A one-time repair of the player's own save that is not in the source (it
@@ -1796,8 +1804,9 @@ func build_session(partial: Dictionary) -> Dictionary:
 	return s
 
 
-## Add sessions to the log and queue the results reel.
-func commit_sessions(new_sessions: Array, title: String) -> void:
+## Add sessions to the log and queue the results reel. `hold`: the reel is kept (held_results) until the
+## player asks for it, for sessions that arrive by themselves (a run from Strava).
+func commit_sessions(new_sessions: Array, title: String, hold: bool = false) -> void:
 	if new_sessions.is_empty():
 		return
 	var before = state
@@ -1861,7 +1870,82 @@ func commit_sessions(new_sessions: Array, title: String) -> void:
 	var res = {"key": ",".join(PackedStringArray(ids)), "events": events, "title": title}
 	if fresh.size() == 1 and str(fresh[0].get("discipline", "")) == "lift":
 		res["replay"] = replay_moves(fresh[0])
+	if hold:
+		res["sessions"] = ids
+		held_results.append(res)
+		changed.emit()
+		return
 	result_ready.emit(res)
+
+
+## The reels kept for later (commit_sessions with `hold`), the oldest first: plays one.
+func play_held() -> void:
+	if held_results.is_empty():
+		return
+	var res = held_results.pop_front()
+	changed.emit()
+	result_ready.emit(res)
+
+
+## Runs from Strava put into the log quietly, many at once (the runs of before: no reel). `add`: run sessions
+## (StravaRuns.to_session), `links`: [{"id", "patch"}] for runs already in the log (they get their Strava id
+## and what they lack). The save is copied to the backups first. Returns {"added", "linked", "levelWas",
+## "level", "trophies" (names earned by it), "m" (metres added)}.
+func add_strava_runs(add: Array, links: Array) -> Dictionary:
+	var out = {"added": 0, "linked": 0, "levelWas": int(state.levels.hero.level), "level": int(state.levels.hero.level), "trophies": [], "m": 0.0}
+	var known = {}
+	for s in saved.sessions:
+		known[str(s.id)] = true
+	var fresh = add.filter(func(x): return x is Dictionary and not known.has(str(x.get("id", ""))))
+	var patches = links.filter(func(l): return l is Dictionary and l.get("patch") is Dictionary and not (l.patch as Dictionary).is_empty() and known.has(str(l.get("id", ""))))
+	if fresh.is_empty() and patches.is_empty():
+		return out
+	if FileAccess.file_exists(SAVE_PATH) and fresh.size() + patches.size() > 3:
+		DirAccess.copy_absolute(SAVE_PATH, "%s/save-%s-before-strava-%d.json" % [BACKUP_DIR, today, now_ms()])
+	var before = state
+	for l in patches:
+		for i in range(saved.sessions.size()):
+			if str(saved.sessions[i].id) == str(l.id):
+				var ns = saved.sessions[i].duplicate(true)
+				ns.merge(l.patch, true)
+				saved.sessions[i] = ns
+				out.linked += 1
+	for x in fresh:
+		saved.sessions.append(x)
+		out.added += 1
+		out.m += float(x.get("distanceM", 0.0))
+	_commit()
+	out.level = int(state.levels.hero.level)
+	for ach_id in state.achievements:
+		if not before.achievements.has(ach_id):
+			var a = Achievements.by_id(ach_id)
+			if a != null and Achievements.shown(a):
+				out.trophies.append(str(a.name))
+	return out
+
+
+## Fields added to sessions already in the log: [{"id", "patch"}] (a run's best splits read from Strava
+## afterwards). No rule reads those fields, so with `quiet` nothing is worked out again and no screen is
+## redrawn: the save is written and that is all.
+func patch_sessions(patches: Array, quiet: bool = true) -> int:
+	var n = 0
+	for l in patches:
+		if not (l is Dictionary) or not (l.get("patch") is Dictionary) or (l.patch as Dictionary).is_empty():
+			continue
+		for i in range(saved.sessions.size()):
+			if str(saved.sessions[i].id) == str(l.get("id", "")):
+				var ns = saved.sessions[i].duplicate(true)
+				ns.merge(l.patch, true)
+				saved.sessions[i] = ns
+				n += 1
+	if n == 0:
+		return 0
+	if quiet:
+		saved.updatedAt = now_ms()
+		_write()
+	else:
+		_commit()
+	return n
 
 
 ## A lift's records to go for today (Challenges.options, from its days before today), cached until the log
@@ -2012,7 +2096,12 @@ func update_session(session: Dictionary) -> void:
 
 
 func delete_session(id) -> void:
+	# (a run that came from Strava and is taken out here stays out: a sync does not bring it back)
+	var was = session_by_id(id)
+	if was != null and StravaRuns.id_text(was.get("stravaId")) != "":
+		saved.settings = StravaRuns.with_gone(saved.settings, was.get("stravaId"))
 	saved.sessions = saved.sessions.filter(func(x): return x.id != id)
+	held_results = held_results.filter(func(r): return not (r.get("sessions", []) as Array).has(id))
 	_commit()
 
 

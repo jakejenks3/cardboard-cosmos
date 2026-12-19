@@ -174,6 +174,21 @@ func _build_slim(s: Dictionary) -> void:
 ## a backup that is due, a recap that is ready. An empty box when none is due.
 func _notices() -> VBoxContainer:
 	var notes = Kit.vbox(6)
+	# A run Strava brought in by itself: its results wait here until asked for (App.held_results).
+	if not App.held_results.is_empty():
+		var hr = App.held_results[0]
+		var hs = App.session_by_id((hr.get("sessions", [""]) as Array)[0])
+		var du = App.distance_unit()
+		var sub = ""
+		if hs != null:
+			sub = Fmt.fmt_distance(float(hs.get("distanceM", 0.0)), du)
+			if int(hs.get("durationSec", 0)) > 0:
+				sub += " · " + Fmt.fmt_duration(float(hs.durationSec))
+			sub += " · " + Dates.relative_day(str(hs.date), App.today).to_lower()
+		var more = App.held_results.size() - 1
+		var sn = Kit.notice("run", "New run from Strava" + (" (+%d more)" % more if more > 0 else ""), sub, Pal.disc("run"), Kit.button("See it", "good", App.play_held, "sm"), App.play_held)
+		sn.set_meta("strava_notice", App.held_results.size())
+		notes.add_child(sn)
 	var pend = App.inbox.pending() if App.inbox != null else []
 	if not pend.is_empty():
 		var n = pend.size()

@@ -259,6 +259,10 @@ static func open(session: Dictionary) -> void:
 	var kind = Parts.day_kind_word(session)
 	if kind != "":
 		tl.add_child(Kit.vcenter(Kit.tag(kind, Pal.disc(d), true, 10)))
+	if StravaRuns.id_text(session.get("stravaId")) != "":
+		var from_strava = Kit.tag("STRAVA", Pal.ACCENT2, true, 10)
+		from_strava.set_meta("session_strava", true)
+		tl.add_child(Kit.vcenter(from_strava))
 	var prs = Parts.pr_count(session)
 	if prs > 0:
 		tl.add_child(Kit.vcenter(Kit.tag("%d PR" % prs if prs > 1 else "PR", Pal.ACCENT, true, 10)))

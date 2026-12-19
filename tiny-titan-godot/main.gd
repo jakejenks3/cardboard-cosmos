@@ -91,6 +91,9 @@ func _ready() -> void:
 	App.changed.connect(_on_changed)
 	App.rpg_changed.connect(_on_rpg_changed)
 	App.result_ready.connect(_on_result)
+	# (Strava's sign-in came back with its code: its sheet shows how many runs wait)
+	if App.strava != null:
+		App.strava.connected_now.connect(func(): get_tree().create_timer(0.6).timeout.connect(StravaView.open))
 	App.toast_requested.connect(_on_toast)
 	_refresh()
 	# Last week's recap to the phone, once a week (app/recap_push.gd), a moment after start.

@@ -2069,6 +2069,65 @@ is the Windows handoff.
     - Tests: race_plan_test (84); the marathon walkthrough (94 checks: the move sheet, Run it today, a swap, back; the
       Log tab's section, Rest tapped there; the plain run form's offer; the counts with a run of the player's own; best
       times and one from before the app).
+- RUNS FROM STRAVA (2026-12-19, the user: "Make it so I can sync my Strava for automatic uploading, as well as taking all
+  my previous runs (no walks or other workouts)"). The head comments of `game/strava_runs.gd` and `app/strava.gd` are the
+  contract.
+  - ONLY RUNS: `StravaRuns.is_run` (sport Run, TrailRun, VirtualRun; 200 m or more). A walk, a hike, a ride, weights stay
+    on Strava. A run is an ordinary run session: id `strava_<activity id>` (the same on every device), `source`
+    "strava", `stravaId` (a String), `date` = the LOCAL day, `createdAt` = the moment it began (so an old run is replayed
+    in its place), `durationSec` = Strava's MOVING time, elevation, `avgHr`, `cadence` (steps a minute: Strava counts one
+    foot), `title` only when the runner named it, `splits` from the activity's best efforts (by distance, RunSplits ids).
+    A run ALREADY IN THE LOG is never doubled: `StravaRuns.plan(sessions, activities, gone, since)` pairs a Strava run
+    with a logged run of the same day within `NEAR_M` 250 m / `NEAR_SHARE` 4%, and that session is only LINKED (it gets
+    the id and what it LACKS: a time, climb, heart rate, cadence, splits; nothing typed changes). A Strava run taken
+    out of the log is remembered (`settings.stravaGone`, `App.delete_session`) and does not come back.
+  - THE KEYS ARE THE PLAYER'S. Strava only lets an "API application" read activities; every runner makes their own at
+    strava.com/settings/api (Client ID, Client Secret; "Authorization Callback Domain" = the app's host,
+    `StravaSync.callback_domain()`). They are typed into the sheet and live in `strava.json` next to the save with the
+    tokens: NEVER in the source, a build, the save, a backup or the sync (the test checks the save holds none of it).
+    So each device connects for itself. Nothing but Strava is talked to, straight from the device (Strava answers pages:
+    checked 2026-12-19 with made-up values, `access-control-allow-origin: *` on /oauth/token and /api/v3).
+  - THE SIGN-IN: `StravaSync.sign_in()` opens Strava's own page; it comes back to the app's link with ?state&code.
+    `web/tt.js` `ttStrava` {redirect(), begin(url, state), take()}: when THIS page began it (state in localStorage) the
+    code is kept for the game (`_link_code`, `_finish_link`, signal `connected_now` -> main.gd opens the sheet); when it
+    did not (it came back in Safari instead of the Home Screen app, or in the PC's browser for the PC game) the page
+    shows the code to copy (`#tt-strava`) and it is pasted into the sheet (`finish(text)`: the code or the whole link).
+    The link is cleaned at once. `begin` only ever goes to www.strava.com (or a stand-in on this machine).
+  - WHAT HAPPENS: after the sign-in the whole list is read and shown as a count (`found`); the player's tap brings the
+    runs in quietly (`take_found` -> `App.add_strava_runs`: the save copied to backups/save-<day>-before-strava-*, one
+    `_commit`, no reel; a LootPop says runs, miles, hero levels, trophies) or "Only runs from today on" (`only_new`,
+    cfg.history "new" + since). After that (`history` "all" / "new") a check 2.5 s after start, when the app comes
+    back, and every `CHECK_SEC` 600: runs of the last `LOOK_BACK_DAYS` 14 not in the log come in BY THEMSELVES
+    (cfg.auto, the sheet's switch): up to `REEL_MAX` 3 one by one with their details, each through
+    `App.commit_sessions([s], title, true)` = its reel is HELD (`App.held_results`, `play_held`) and the Hero tab shows
+    a notice "New run from Strava ... See it" (meta `strava_notice`); more than 3 quietly as a lot. Nothing is ever put
+    in front of what the player is doing. `rescan()` reads every activity again (a run uploaded weeks late).
+  - Best efforts need one request a run and Strava allows about 100 reads in 15 minutes, 1,000 a day: `_details` reads
+    the old runs' in the background, newest first, `DETAIL_SHARE` 0.6 of the allowance (`StravaRuns.limits` from the
+    answer's headers; a 429 pauses to the next quarter hour, cfg.paused), written with `App.patch_sessions(.., true)`
+    (no rule reads splits: nothing is worked out again, no screen redrawn until all are in). One token renewal at a
+    time (`_renewing`): a renewal makes the old refresh word worthless.
+  - Screens: `ui/screens/strava_view.gd` (`StravaView`; metas in its head): `card()` on Run -> Stats (first) and in
+    Settings (it follows `status_changed` by itself); `open()` the sheet: set-up steps with the domain to copy and
+    the two boxes; Connect with Strava and "Came back with a code?"; once on: who, Sync now, the runs that wait
+    (Bring in N / Only runs from today on), the switch, how many best times are read, Look through all my runs
+    again, Disconnect (the runs stay; "forget my keys too"). A run's sheet has a STRAVA tag (meta `session_strava`).
+    Run -> Stats shows YOUR BEST TIMES when there is no race plan.
+  - Tests: `tests/strava_test.gd` (72: the pure part, then the whole flow against `tests/strava_stub.js`, a stand-in
+    Strava the test starts with Node); walkthrough `tests/shots/strava.gd` (year data, also --fingers; starts the
+    stub itself; keys pressed by their signal, so it runs headless). `App.strava.use_base(url, keep)` points it at a
+    stand-in (kept across a page load only for one on this machine).
+  - THE PHONE BUILD'S SIGN-IN was tried in a hidden Edge (`tests/strava_web.js`, its head says how; 18 checks): the
+    page goes to the stand-in's sign-in page, comes back to the app's own link with the code, the link is cleaned,
+    the keys typed before are still there after the page load, it signs in and opens the sheet by itself, the old
+    runs come in, their best efforts are read (a request with the token in its header, from a browser), a run
+    uploaded meanwhile comes in at the next start as a Hero notice, and a code that arrives where no sign-in
+    began is shown to copy. The built-in browser could NOT do this while its pane was hidden or the screen asleep:
+    a page there draws no frames, so the game's timers stand still and nothing reaches the browser's storage
+    (keys "lost" on reload were that, not a bug). Published 2026-12-19 as build 20261219-105517-f39ac013.
+  - NOT tried against the real Strava or on an iPhone: the user has to make their keys first. Whether an iPhone's
+    Home Screen app comes back into itself from Strava's page (then it connects by itself) or lands in a browser
+    sheet (then the code is copied and pasted) is not known; both ways are built.
 - A CALMER WORKSHOP (2026-12-18, the user: "It still looks a bit weird. I like the pixel look but something seems off
   and weird compared to normal gym apps. Think about that and make improvements, AND go through a big list of
   improvements"). What was off, as I read it: a busy brick wall behind everything, boxes in boxes each with a
@@ -3625,6 +3684,7 @@ godot --headless --path . --script res://tests/score_game_test.gd
 godot --headless --path . --script res://tests/lift_spec_test.gd
 godot --headless --path . --script res://tests/prep_guess_test.gd
 godot --headless --path . --script res://tests/race_plan_test.gd
+godot --headless --path . --script res://tests/strava_test.gd
 godot --headless --path . --script res://tests/rpg_shell_test.gd
 godot --headless --path . --script res://tests/rpg_stats_test.gd
 godot --headless --path . --script res://tests/rpg_boosts_test.gd
@@ -3716,6 +3776,7 @@ photoref (progress photos against a reference day: Days sheet, archive, THEN on 
 games (the push-up scoreboard: a game set up with the NFL chips, scores for both teams under the finger, +1 joining a TD, Done paying XP once, a score taken out, the Hero notice, End game, a second game; year data, also --fingers),
 slim (the slimmed Hero tab, the lift dials by mouse and finger, a movement from the search, the prep's dial keys and a lift taken out, gym brands, equipment colours; year data, also --fingers),
 marathon (the Run tab: a made-up race plan, the Hero card, the Plan page's chart, phases, week sheet and goal time, a planned run logged from its key, the Watch page's numbers, Stats, the plan taken off; year data, also --fingers),
+strava (runs from Strava against a stand-in the walkthrough starts: the set-up sheet, keys, a pasted code, the runs of before brought in, a new run as a Hero notice, its reel, disconnect; year data, also --fingers),
 swap (a lift of today swapped on the Today card: same lift other equipment, same muscle, typed; back; logged and ticked; skipped and put back; the prep sheet's Swap; year data, also --fingers),
 realdoc (the real Google Doc, see below). Demo data: fresh, new, week, year.
 
@@ -3792,8 +3853,9 @@ scenario that sets `App.cloud._cfg` and calls `sync_now`, and open the web app w
 - Logging an old session for an earlier week changes the bounty HP of the weeks after it
   (the HP is built from the four weeks before), so a past bounty can flip. By design:
   the bounties are a pure function of the log.
-- Strava import (the API) is deliberately left out for now; Strava SCREENSHOTS in the phone
-  note are read (see above).
+- Strava (the API) only brings in RUNS (see RUNS FROM STRAVA); rides and walks are not asked for. Strava
+  SCREENSHOTS in the phone note are still read. A new run only arrives while the app is open (there is no
+  server to be told by Strava).
 - Misc activities have no trophies, gear or pets of their own yet, and a walk screenshot
   is always taken as a weighted vest walk (there is no plain walk).
 - Screenshot reading needs Windows. Only runs, rides, walks and weigh-ins are read; the layouts it

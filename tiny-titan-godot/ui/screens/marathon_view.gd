@@ -781,10 +781,17 @@ static func fill_stats(screen) -> void:
 	var s = App.state
 	var du = App.distance_unit()
 	var runs = App.sessions().filter(func(x): return str(x.get("discipline", "")) == "run")
+	# Strava (StravaView, 2026-12-19): the runs of before and new runs by themselves.
+	screen.add_child(StravaView.card())
 	if runs.is_empty():
 		screen.add_child(Kit.empty("run", "No runs yet", "Log a run and its numbers show here.", Kit.button("Log a run", "primary", func(): App.open_log("run"), "md", "plus")))
 		return
 	screen.add_child(JourneyScreen.run_card(s, App.sessions(), du))
+	# (the best times are on the Plan page; without a race plan they would be nowhere)
+	if not App.race_on():
+		var bests_here = bests_section(du)
+		if bests_here != null:
+			screen.add_child(bests_here)
 	var st = App.race_status()
 	if st != null:
 		var bars = []

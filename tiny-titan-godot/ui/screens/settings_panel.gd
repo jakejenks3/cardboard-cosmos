@@ -70,6 +70,8 @@ func fill() -> void:
 	# --- phone app, phone inbox ----------------------------------------------------
 	# The phone note and the morning pushes run on the PC; the phone app shares its log.
 	add_child(PhoneAppCard.make(self))
+	# Strava (StravaView): runs come in by themselves once it is connected.
+	add_child(StravaView.card())
 	if not OS.has_feature("web"):
 		_build_inbox()
 		_build_morning()

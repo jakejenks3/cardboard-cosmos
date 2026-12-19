@@ -4,9 +4,92 @@
 //   ttKb        typing on a phone (the game's side is app/web_keys.gd)
 //   ttFile      pick a file / save a file
 //   ttCam       the ghost camera for progress photos
+//   ttStrava    Strava's sign-in coming back to this page (the game's side is app/strava.gd)
 // and it registers the service worker (sw.js) so the app opens without a connection.
 (function () {
   'use strict';
+
+  // Strava's sign-in ends on this page's own link with ?state=...&code=... (app/strava.gd opens Strava's
+  // page). When THIS page began it (begin() left the state in localStorage) the code is kept for the game
+  // (take()). When it did not (the sign-in began in the Home Screen app or in the PC game and came back
+  // in a browser), the code is shown to copy, to be pasted where the sign-in began. Either way the link
+  // is cleaned at once, so a reload never tries a code twice.
+  (function () {
+    let code = '';
+    function showCode(c) {
+      const wrap = document.createElement('div');
+      wrap.id = 'tt-strava';
+      wrap.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:1000;background:#2b1a12;color:#f6e7c1;' +
+        'font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;padding:22px;';
+      const card = document.createElement('div');
+      card.style.cssText = 'max-width:380px;width:100%;text-align:center;';
+      const h = document.createElement('div');
+      h.textContent = 'STRAVA SIGN-IN';
+      h.style.cssText = 'font-weight:800;letter-spacing:2px;color:#ffc94a;margin-bottom:10px;';
+      const p = document.createElement('div');
+      p.textContent = 'One more step. Copy this code, go back to Tiny Titan where you tapped Connect, and paste it there under "Came back with a code?".';
+      p.style.cssText = 'margin-bottom:14px;';
+      const box = document.createElement('input');
+      box.type = 'text';
+      box.readOnly = true;
+      box.value = c;
+      box.id = 'tt-strava-code';
+      box.style.cssText = 'width:100%;box-sizing:border-box;font:15px monospace;padding:12px;border:2px solid #7d4322;border-radius:4px;background:#1c110b;color:#f6e7c1;text-align:center;margin-bottom:12px;';
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.id = 'tt-strava-copy';
+      copy.textContent = 'Copy code';
+      copy.style.cssText = 'width:100%;font:700 17px inherit;padding:13px;border:0;border-radius:4px;background:#4caf50;color:#fff;margin-bottom:12px;';
+      copy.addEventListener('click', function () {
+        const done = function () { copy.textContent = 'Copied. Now paste it in Tiny Titan.'; };
+        const byHand = function () { try { box.focus(); box.select(); document.execCommand('copy'); done(); } catch (e) { box.select(); } };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(c).then(done, byHand); else byHand();
+      });
+      const note = document.createElement('div');
+      note.textContent = 'The code works once, for a few minutes.';
+      note.style.cssText = 'font-size:13px;opacity:0.75;margin-bottom:16px;';
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.id = 'tt-strava-close';
+      close.textContent = 'Close';
+      close.style.cssText = 'font:14px inherit;padding:8px 18px;border:1px solid #7d4322;border-radius:4px;background:transparent;color:#f6e7c1;';
+      close.addEventListener('click', function () { wrap.remove(); });
+      card.appendChild(h); card.appendChild(p); card.appendChild(box); card.appendChild(copy); card.appendChild(note); card.appendChild(close);
+      wrap.appendChild(card);
+      document.body.appendChild(wrap);
+    }
+    try {
+      const q = new URLSearchParams(window.location.search || '');
+      const c = q.get('code') || '';
+      const st = q.get('state') || '';
+      if ((c || q.get('error')) && /^tt\d+$/.test(st)) {
+        let mine = '';
+        try { mine = window.localStorage.getItem('tt_strava_state') || ''; } catch (e) { /* no storage */ }
+        try { window.localStorage.removeItem('tt_strava_state'); } catch (e) { /* no storage */ }
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, '', window.location.pathname + (window.location.hash || ''));
+        }
+        if (/^[A-Za-z0-9_-]{12,200}$/.test(c)) {
+          if (mine && mine === st) code = c; else showCode(c);
+        }
+      }
+    } catch (e) { /* an old browser: the code can still be pasted by hand */ }
+    window.ttStrava = {
+      // The link Strava is asked to come back to: this page, without its ?query and #part.
+      redirect: function () { return String(window.location.origin + window.location.pathname); },
+      // Go to Strava's page (only ever Strava's own, or a test's stand-in on this machine).
+      begin: function (url, state) {
+        const u = String(url);
+        if (!/^https:\/\/www\.strava\.com\//.test(u) && !/^http:\/\/(127\.0\.0\.1|localhost)[:\/]/.test(u)) return false;
+        try { window.localStorage.setItem('tt_strava_state', String(state)); } catch (e) { /* no storage */ }
+        // A moment first: the keys the game just stored are still on their way into the browser's storage.
+        setTimeout(function () { window.location.href = u; }, 900);
+        return true;
+      },
+      // The code this page came back with, once.
+      take: function () { const c = code; code = ''; return c; },
+    };
+  })();
 
   window.ttSafe = function () {
     const el = document.getElementById('tt-safe');
