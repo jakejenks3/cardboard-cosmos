@@ -62,6 +62,12 @@ func run(p_main: Node, p_tree: SceneTree) -> void:
 	main = p_main
 	tree = p_tree
 	await ShotHelper.wait(tree, 1.0)
+	# (the demo player lifts on Mondays and Fridays and logs today too: on those days "today's lift workout"
+	# was the demo's own, and the check that a game is not one failed. Today starts empty here.)
+	App.saved.sessions = App.saved.sessions.filter(func(s): return str(s.get("date", "")) != App.today)
+	App._recompute()
+	App.changed.emit()
+	await ShotHelper.wait(tree, 0.4)
 	var sessions0 = App.sessions().size()
 	var plan0 = JSON.stringify(App.plan().get("lifts", []).map(func(l): return str(l.name)))
 	var xp0 = int(App.state.xp.hero)

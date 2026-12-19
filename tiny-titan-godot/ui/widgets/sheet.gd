@@ -14,8 +14,8 @@ var _closing = false
 ## The slide-in: 1 = below the screen, 0 = in place.
 var _rise = 1.0
 ## The panel's content margins: the wooden frame (14 px) and a little paper.
-const PAD_H = 18
-const PAD_V = 17
+const PAD_H = 15
+const PAD_V = 15
 ## The paper under the content (Kit.pad's bottom margin).
 const PAD_FOOT = 8
 ## Room under the content for the phone's keyboard (app/web_keys.gd, 2026-11-28): made while a box low in the sheet

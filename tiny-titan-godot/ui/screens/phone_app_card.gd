@@ -122,6 +122,18 @@ func _phone_rows() -> void:
 		row.add_child(v)
 		row.add_child(Kit.switch(bool(app.sharp), func(on): app.setSharp(bool(on)), "Draw every pixel of this screen"))
 		add_child(row)
+	# Even pixels (web/tt.js, 2026-12-18): every pixel-art pixel the same size on a screen narrower than the game.
+	if app != null and app.even != null:
+		var er = Kit.hbox(8)
+		er.add_child(Kit.vcenter(Icons.rect("sparkle", 16)))
+		var ev = Kit.vbox(0)
+		ev.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ev.add_child(Kit.clip("Even pixels", 14, null, true))
+		ev.add_child(Kit.clip("Off if the picture looks soft. The app reloads", 12, Pal.MUTED))
+		er.add_child(ev)
+		er.add_child(Kit.switch(bool(app.even), func(on): app.setEven(bool(on)), "Draw every pixel-art pixel the same size"))
+		er.set_meta("even_row", true)
+		add_child(er)
 	var hz = Kit.hbox(8)
 	hz.add_child(Kit.vcenter(Icons.rect("bolt", 16)))
 	var hl = Kit.clip("Taps you can feel", 14, null, true)

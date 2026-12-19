@@ -2069,6 +2069,50 @@ is the Windows handoff.
     - Tests: race_plan_test (84); the marathon walkthrough (94 checks: the move sheet, Run it today, a swap, back; the
       Log tab's section, Rest tapped there; the plain run form's offer; the counts with a run of the player's own; best
       times and one from before the app).
+- A CALMER WORKSHOP (2026-12-18, the user: "It still looks a bit weird. I like the pixel look but something seems off
+  and weird compared to normal gym apps. Think about that and make improvements, AND go through a big list of
+  improvements"). What was off, as I read it: a busy brick wall behind everything, boxes in boxes each with a
+  near-black outline and a shadow, 14 px of wooden frame round every card, a red block at the end of every set row,
+  9 to 11 px captions, words cut off, the same job in different colours, sets not read as a table, and on the phone
+  pixel-art pixels of uneven size. The look itself (wood, parchment, solid keys, vivid colour coding) is KEPT: the
+  user likes it. Do not answer "looks off" by washing colours out.
+  - The wall (`PixBox.planks`): long quiet boards, a faint seam, a little grain; no board ends, no nails.
+  - The frame: `Pal.MATERIALS.wood` is four rings (8 px; it was seven, 14), its LAST ring the inner line
+    (`Card._wood_rings`); `Card.FRAME` 8, `Card.INNER` 6 (room between the frame and what is in the window: it was 2);
+    sheets `Sheet.PAD_H` / `PAD_V` 15. Content is a few px wider and has air round it.
+  - Rims: a row's slip `b08c5c` (was `7a5230`), a card inside a window `8c6840` (was near black), its faint base
+    lighter; a paper tile on the dark page keeps the dark rim (`MATERIALS.card_tile`).
+  - Text: `Kit.MIN_TEXT` 12: `Kit.label` (so clip, para, tag words...) never draws smaller. A caption that was sized
+    for 10 or 11 px may need shorter words (the Log card's "LAST · TUE", `LogLiftEditor._short_day`; "Tap a number
+    when done").
+  - Set rows: the cross at the end of a set row is a TAN key with a red cross (`LogWidgets.quiet_icon(..., soft =
+    true)`, meta `cross_soft`; the Log tab's and the prep sheet's); taking out a whole exercise stays red. Over the
+    rows `SetCaptions` (ui/widgets/set_captions.gd, meta `set_captions` = "SET|REPS|LB"): each name centred over the
+    control it names in the first open row ("LB EACH" for a dumbbell pair, "SEC", "BAND"); always one line tall. Not
+    on a superset's rounds card.
+  - One colour a job: the prep sheet's "+ Set" is green as in the Log tab; the Log tab's Reading key is cream like
+    Body check-in beside it.
+  - The Hero tab: once EVERY lift of the day is done (two or more) its rows fold into one line "All 6 lifts done"
+    with a Show key (`WorkoutCard._all_done_row`, metas `workout_all_done`, `workout_show_done`; `shown_on` keeps them
+    open for the day; `WorkoutCard.fold_done` is switched OFF by the walkthrough runner, which reads the done rows).
+  - The prep sheet's intro is two short lines (it was five).
+  - Coming up: a habit that went quiet is not looked ahead to (`Missions._stale`: not done for `STALE_DAYS` 14 and
+    more than three of its usual gaps, by the real log), and after its first day in the look-ahead an activity by
+    habit only comes again on a weekday it was really done on (score 1.5). "climb" stood on every coming day.
+  - EVEN PIXELS on the phone (`web/tt.js`): the game is 440 units wide and a phone narrower (402 points x 3 = 1206
+    px = 2.74 px a unit), so the engine drew one art pixel 2 px wide here and 3 there. Now the engine is told a
+    pixel ratio of k x 440 / the page's width (`drawnDpr`, a getter on window.devicePixelRatio: 3.28 on that
+    phone), so its canvas is 1320 px wide, exactly 3 px a unit, and the browser fits it to the screen. Upright touch
+    screens narrower than 440 only. `ttApp.even`, `ttApp.drawn()`, `ttApp.setEven`; Settings -> Phone app "Even
+    pixels" (meta `even_row`; localStorage `tt_even` "0" = off). About 20% more pixels drawn. NOT seen on an iPhone:
+    if the picture looks soft or scrolling is slower, that switch is the first thing to try.
+  - Published 2026-12-18 as build 20261218-201258-6facaccf ("Dec 18, 20:12"). Checked: every unit suite touched, 30
+    walkthrough runs at both sizes, and in the phone build at 402 x 874 the canvas is a whole 440 x k wide and a
+    finger tap still lands on its key. The games walkthrough now starts with an empty today (it failed on the demo
+    player's lift days, Mondays and Fridays).
+  - STILL OPEN: the mock-up the user picked on 2026-11-27 used the Jersey pixel font for its words and the game
+    never got it (Godot's own smooth font beside pixel captions). Downloading a font needs their yes; asked
+    2026-12-18.
 - MINI GAMES: THE PUSH-UP SCOREBOARD (2026-12-06, the user: "I want to add a mini game section... a push-up challenge for a
   football game I want to watch. Every point scored by a team, I will do that many push-ups up to the score that they have
   at that moment... adding up throughout the entire game for both teams... put in the date and who's playing... something

@@ -466,7 +466,7 @@ func _exercise_card(i: int) -> Card:
 		var plural = "" if e.sets.size() == 1 else "s"
 		# (a saved workout opened again has no ticks: its sets are simply counted; a new one says how to lock a
 		# set in until one is)
-		var said = ("%d set%s" % [e.sets.size(), plural]) if editing_id != null else ("Tap a set's number once it's done" if ticked == 0 else "%d of %d set%s locked in" % [ticked, e.sets.size(), plural])
+		var said = ("%d set%s" % [e.sets.size(), plural]) if editing_id != null else ("Tap a number when done" if ticked == 0 else "%d of %d set%s locked in" % [ticked, e.sets.size(), plural])
 		var tl = Kit.clip(said, 12, Pal.GOOD_DARK if ticked > 0 and ticked == e.sets.size() else Pal.MUTED, true)
 		tl.set_meta("ticked_line", ticked)
 		tl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -635,13 +635,29 @@ func _exercise_card(i: int) -> Card:
 	if label_name == "":
 		label_name = "Exercise %d" % (i + 1)
 	var fill = _band_fill(e) if banded else ""
+	# Column names over the rows, as a gym app's table has them (SetCaptions: SET, REPS, LB), over the first set
+	# still open. Always there and one line tall, so nothing moves when a set is locked in.
+	var caps = SetCaptions.new()
+	c.add(caps)
+	var cap_row = null
 	for j in range(e.sets.size()):
 		var sr = _set_row(i, j, lp, label_name, fill)
 		c.add(sr.node)
 		slots.append(sr.slot)
 		wsteps.append(sr.ws)
+		if cap_row == null and sr.get("rs") != null:
+			cap_row = sr
 	_badges.append(slots)
 	_wsteps.append(wsteps)
+	if cap_row != null:
+		var w_name = ""
+		if bool(e.get("timed", false)):
+			w_name = "SEC"
+		elif banded:
+			w_name = "BAND"
+		elif not e.bodyweight:
+			w_name = wu.to_upper() + (" EACH" if _pair_shown(e) and _pair_n(e) > 1 else "")
+		caps.setup([["SET", cap_row.get("tick")], ["REPS", cap_row.rs], [w_name, cap_row.ws if cap_row.ws != cap_row.rs else null]])
 
 	# + Set · +1 rep · +step (every set), then the up / down keys.
 	# (2026-11-27 review: the card's most used keys were 28 px chips, "+ Set" a small orange one) As the
@@ -753,6 +769,16 @@ func toggle_options(i: int) -> void:
 	_changed(true)
 
 
+## A day in a few letters for a caption: "today", "Tue" within the week, else "Dec 9".
+func _short_day(day: String) -> String:
+	var diff = Dates.days_between(day, App.today)
+	if diff == 0:
+		return "today"
+	if diff >= 1 and diff < 7:
+		return Dates.format_date(day, {"weekday": "short"})
+	return Dates.format_date(day, {"month": "short", "day": "numeric"})
+
+
 ## One set's row (2026-12-03, out of _exercise_card, so a superset's rounds card builds the very same rows): the
 ## tick key with its number, reps, the weight / band / seconds, the badge slot, the cross; a set locked in is its
 ## green line. {"node", "slot" (the badge slot _refresh_exercise fills), "ws" (where a record bursts from)}.
@@ -833,8 +859,8 @@ func _set_row(i: int, j: int, lp, label_name: String, fill: String) -> Dictionar
 	slot.offset_left = 2
 	clipper.add_child(slot)
 	row.add_child(clipper)
-	row.add_child(LogWidgets.quiet_icon("close", remove_set.bind(i, j), "Remove set %d" % (j + 1), 26))
-	return {"node": row_bg, "slot": slot, "ws": ws if ws != null else rs}
+	row.add_child(LogWidgets.quiet_icon("close", remove_set.bind(i, j), "Remove set %d" % (j + 1), 26, true))
+	return {"node": row_bg, "slot": slot, "ws": ws if ws != null else rs, "rs": rs, "tick": row.get_child(0)}
 
 
 ## What a name typed here will be saved as when the workout is finished:
@@ -2957,10 +2983,12 @@ func _ref_block(i: int, lp, best, banded: bool, both: bool):
 		var lv = Kit.vbox(0)
 		lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var cap = Kit.hbox(6)
-		var when = ("LAST · " + Dates.relative_day(lp.date, App.today).to_upper()) if lp != null else "BEST"
+		# (short words: at 12 px "LAST · TUESDAY" beside "BEST 82.5 kg" was cut off. The day in a few letters, the
+		# best without its unit: the sets on the line under it say the unit.)
+		var when = ("LAST " + _short_day(str(lp.date)).to_upper()) if lp != null else "BEST"
 		cap.add_child(Kit.clip(when, 11, Pal.MUTED, true))
 		if has_best and lp != null:
-			var bt = Kit.label("BEST " + _fmt_w(best.weightKg), 11, Pal.ACCENT_DARK, true)
+			var bt = Kit.label("BEST " + _fmt_w(best.weightKg).replace(" " + wu, ""), 11, Pal.ACCENT_DARK, true)
 			bt.set_meta("best_tag", true)
 			cap.add_child(bt)
 		lv.add_child(cap)

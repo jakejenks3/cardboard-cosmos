@@ -253,12 +253,14 @@ func _reading_tile() -> Button:
 	h.add_child(Icons.rect("book", 32))
 	# (2026-11-27 review: dark ink on the brown key could hardly be read) Cream with a dark outline, as the
 	# words on the Lifting, Climbing and Running keys.
-	var t = Kit.outlined("Reading", 18)
+	# (2026-12-18: a cream key like Body check-in beside it. One was cream and one brown: two keys of one kind
+	# that did not look it.)
+	var t = Kit.label("Reading", 18, Pal.TEXT, true)
 	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(t)
 	var n = Reading.pages_on(App.state, App.today)
 	h.add_child(Kit.vcenter(Kit.tag("%d page%s today" % [n, "" if n == 1 else "s"], Pal.READ_DARK, false, 12)))
-	var b = LogWidgets.key("Reading", Pal.READ, h, ReadingView.open, 12, 10, 2, Pal.READ.lightened(0.3))
+	var b = LogWidgets.key("Reading", Pal.PANEL2, h, ReadingView.open, 12, 10, 2, Pal.READ)
 	b.custom_minimum_size.y = 64
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.tooltip_text = "Pages read: a little XP, a level of its own and a streak"

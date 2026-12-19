@@ -315,29 +315,21 @@ static func planks() -> ImageTexture:
 		return seed[0]
 	var px = func(x: int, y: int, col: Color) -> void:
 		img.fill_rect(Rect2i(((x % w) + w) % w * S, y * S, S, S), col)
-	var rows = [{"y": 0, "s": [0, 52], "tone": [Color("33200f"), Color("2c1a10")]}, {"y": 16, "s": [26, 76], "tone": [Color("2a180e"), Color("311d12")]}]
+	# (2026-12-18: a calm wall. It was boards with dark ends, nails and strong grain: the busiest thing on
+	# every screen, behind everything. Now long quiet boards: a faint seam every 16 art rows, a little grain.)
+	var rows = [{"y": 0, "tone": Color("2b1a11")}, {"y": 16, "tone": Color("29180f")}]
 	for r in rows:
 		for x in range(w):
-			var seg = 0 if (x >= r.s[0] and x < r.s[1]) else 1
 			for yy in range(r.y, r.y + 16):
-				px.call(x, yy, r.tone[seg])
-			px.call(x, r.y, Color("45291a"))
-			px.call(x, r.y + 14, Color("21130c"))
-			px.call(x, r.y + 15, Color("150b06"))
-		for i in range(14):
+				px.call(x, yy, r.tone)
+			px.call(x, r.y, Color("301e14"))
+			px.call(x, r.y + 15, Color("21130b"))
+		for i in range(7):
 			var gx = rnd.call() % w
-			var gy = r.y + 2 + rnd.call() % 11
-			var ln = 3 + rnd.call() % 8
-			var col = Color("24150d") if i % 2 == 1 else Color("3c2619")
+			var gy = r.y + 3 + rnd.call() % 10
+			var ln = 4 + rnd.call() % 9
+			var col = Color("26160e") if i % 2 == 1 else Color("2f1d13")
 			for k in range(ln):
 				px.call(gx + k, gy, col)
-		for s in r.s:
-			for yy in range(r.y + 1, r.y + 15):
-				px.call(s, yy, Color("150b06"))
-				px.call(s + 1, yy, Color("45291a"))
-			px.call(s + 3, r.y + 3, Color("6a4a34"))
-			px.call(s + 3, r.y + 4, Color("120904"))
-			px.call(s + 3, r.y + 11, Color("6a4a34"))
-			px.call(s + 3, r.y + 12, Color("120904"))
 	_planks = ImageTexture.create_from_image(img)
 	return _planks

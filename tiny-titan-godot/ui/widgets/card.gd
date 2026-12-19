@@ -22,8 +22,10 @@ var _pad = 14
 var _bg = null
 var _border = null
 var _hot = false
-## The wooden frame (screen px): 7 art pixels of rings.
-const FRAME = 14
+## The wooden frame (screen px): 4 art pixels of rings (2026-12-18; it was 7, 14 px).
+const FRAME = 8
+## Room between the frame and what is in the window (screen px).
+const INNER = 6
 var _flat = false
 var _nested = false
 var _nested_known = false
@@ -188,7 +190,7 @@ func with_head(head: Control, pad_px: int = 10, sep: int = 8) -> Card:
 	box.add_child(head)
 	var m = MarginContainer.new()
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var side = FRAME + maxi(2, pad_px - 8)
+	var side = FRAME + maxi(INNER, pad_px - 4)
 	m.add_theme_constant_override("margin_left", side)
 	m.add_theme_constant_override("margin_right", side)
 	m.add_theme_constant_override("margin_top", 4)
@@ -233,16 +235,14 @@ func _wood_rings(fill: Color, line = null) -> Array:
 	for r in Pal.MATERIALS["wood"].rings:
 		rings.append(PixBox.spec(r))
 	if line is Color:
-		rings[5] = (line as Color).darkened(0.12)
-	if _bg != null:
-		rings[6] = PixBox.bev(fill.lightened(0.18), fill.darkened(0.2))
+		rings[rings.size() - 1] = (line as Color).darkened(0.12)
 	return rings
 
 
 ## A wooden window on the page.
 func _window_box() -> StyleBox:
 	var fill = _fill(Color(Pal.MATERIALS["wood"].fill))
-	var side = FRAME + maxi(2, int(_pad / 2.0) - 2)
+	var side = FRAME + maxi(INNER, int(_pad / 2.0))
 	return PixBox.nine(_wood_rings(fill, null), fill, {"cut": int(Pal.MATERIALS["wood"].cut), "below": [Pal.SHADOW, Pal.SHADOW], "pad_h": side, "pad_v": side})
 
 
@@ -251,7 +251,7 @@ func _paper_box() -> StyleBox:
 	var fill = Pal.PANEL2 if _bg == null else _bg
 	if _hot:
 		fill = fill.lightened(0.3) if _bg == null else fill.lightened(0.06)
-	var rings = [PixBox.spec(Pal.MATERIALS["card"].rings[0])]
+	var rings = [PixBox.spec(Pal.MATERIALS["card_tile" if _tile else "card"].rings[0])]
 	if _border is Color:
 		rings.append((_border as Color).darkened(0.05))
 	rings.append(PixBox.bev(fill.lightened(0.5), fill.darkened(0.16)))
@@ -270,7 +270,7 @@ func _row_box() -> StyleBox:
 	if _hot:
 		f = f.lightened(0.3)
 	var rim = PixBox.spec(Pal.MATERIALS["slip"].rings[0])
-	return PixBox.nine([rim, PixBox.bev(f.lightened(0.6), f.darkened(0.14))], f, {"cut": 1, "below": [Pal.with_alpha(Pal.BORDER, 0.55)], "pad_h": _pad, "pad_v": _pad})
+	return PixBox.nine([rim, PixBox.bev(f.lightened(0.6), f.darkened(0.14))], f, {"cut": 1, "below": [Pal.with_alpha(Pal.BORDER, 0.3)], "pad_h": _pad, "pad_v": _pad})
 
 
 func _draw() -> void:

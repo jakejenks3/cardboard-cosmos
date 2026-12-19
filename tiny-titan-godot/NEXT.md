@@ -128,3 +128,15 @@ settings on the phone; units from the phone's region; strength standards that ar
   want the lift day changed for a day AHEAD too (today has the split's keys and Rest; a coming day only Rest / Lift).
 - Not built: a planned run SKIPPED on purpose (it shows "missed" once its week is over); Coming up says "climb" on
   every coming day for this player (older behaviour, not asked about).
+
+## 2026-12-18, evening: a calmer Workshop (see CLAUDE.md "A CALMER WORKSHOP")
+- [x] Calm wall, thin frames, soft rims, 12 px floor for text, tan crosses on set rows, SET / REPS / LB captions,
+  one colour a job, done lifts folded on the Hero tab, short prep intro, stale habits out of Coming up, even pixels
+  on the phone (Settings -> Phone app has the switch).
+- [ ] ASKED, waiting for a yes: download the Jersey pixel font (Google Fonts, OFL) for the words, as in the mock-up
+  they picked. Then: Kit.theme's font, sizes snapped to the font's own (a pixel font only looks right at multiples
+  of its design size), SymbolFont as its fallback, every walkthrough for widths.
+- [ ] Ask how the phone looks with even pixels (soft? slower?) and whether the calmer frames read right.
+- Ideas not built: the "Lock in" key is greyed until a set is ticked (a big grey bar on every card: let it lock
+  every set with reps at once?); a Finish key that stays in reach while a long workout scrolls; the Hero top bar
+  slimmer; set rows without the "x" between reps and weight now that the columns are named.

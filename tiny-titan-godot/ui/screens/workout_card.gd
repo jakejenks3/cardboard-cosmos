@@ -76,12 +76,46 @@ static func card() -> Control:
 			sl.set_meta("workout_why", sub)
 			c.add(sl)
 		var fmt_w = func(kg): return Fmt.fmt_weight(float(kg), wu)
-		for i in range(list.size()):
-			c.add(_row(list[i], i + 1, str(done_of[str(list[i].name)]), fmt_w))
+		if fold_done and list.size() >= 2 and done_n == list.size() and shown_on != App.today:
+			# Every lift is in: one line, so the page begins with what comes next (2026-12-18).
+			c.add(_all_done_row(list))
+		else:
+			for i in range(list.size()):
+				c.add(_row(list[i], i + 1, str(done_of[str(list[i].name)]), fmt_w))
 	var keys = _keys(plan, list)
 	if keys != null:
 		c.add(keys)
 	return c
+
+
+## Once every lift of the day is done its rows fold into one line (meta `workout_all_done` = how many; the
+## key "Show", meta `workout_show_done`, brings the rows back for the day). Off in the walkthroughs that read
+## the done rows (tests/shots.gd).
+static var fold_done: bool = true
+static var shown_on: String = ""
+
+
+static func _all_done_row(list: Array) -> Control:
+	var r = Kit.row(Callable(), null, Pal.GOOD, 8, 4)
+	r.set_meta("workout_all_done", list.size())
+	var h = Kit.hbox(8)
+	h.add_child(Kit.vcenter(Kit.tick_box(true, 26)))
+	var v = Kit.vbox(0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(Kit.clip("All %d lifts done" % list.size(), 15, Pal.TEXT, true))
+	var names = PackedStringArray()
+	for x in list:
+		names.append(str(x.name).split(LiftNames.SEP)[0])
+	v.add_child(Kit.clip(" · ".join(names), 12, Pal.MUTED))
+	h.add_child(v)
+	var show = Kit.button("Show", "ghost", func():
+		WorkoutCard.shown_on = App.today
+		App.changed.emit(), "sm")
+	show.set_meta("workout_show_done", true)
+	show.tooltip_text = "Show today's lifts"
+	h.add_child(Kit.vcenter(show))
+	r.add(h)
+	return r
 
 
 ## What today is in the plan, in a few words: "Pull day", "Pull day + run", "Rest day + run", "Run".

@@ -541,17 +541,20 @@ static func mini_chip_space(text: String, pad_h: int = 9) -> Control:
 ## A small red key with a cream icon (remove a set, an exercise, a photo): the mock-up's red X.
 ## (2026-11-27 review: a bare grey glyph with no key looked unfinished beside the bevelled steppers) The same
 ## size as before, so nothing in a row moves.
-static func quiet_icon(icon: String, on_press: Callable, tip: String, px: int = 28) -> Button:
+## `soft` (2026-12-18): the same key in tan with a red icon, for the cross at the end of EVERY set row: three or
+## four red blocks a card were as loud as the main key. Removing a whole exercise stays red.
+static func quiet_icon(icon: String, on_press: Callable, tip: String, px: int = 28, soft: bool = false) -> Button:
 	if Kit.fingers:
 		px = maxi(px, 36)
 	var b = Kit.icon_button(icon, on_press, tip, px)
 	b.custom_minimum_size = Vector2(px, px)
-	b.icon = Icons.tex(icon, Pal.CREAM, 1)
+	b.icon = Icons.tex(icon, Color("b5382b") if soft else Pal.CREAM, 1)
 	# A lip of one art pixel (and its rim) under the face: the icon is centred on the face above it.
 	var lip = 1
 	var drop = (lip + 1) * PixBox.S
 	var pad_px = maxi(1, int((px - 16 - drop) / 2.0))
-	var looks = PixBox.block_set("red", pad_px, pad_px, lip)
+	var looks = PixBox.block_set("tan" if soft else "red", pad_px, pad_px, lip)
+	b.set_meta("cross_soft", soft)
 	for k in looks:
 		b.add_theme_stylebox_override(k, looks[k])
 	b.add_theme_stylebox_override("hover_pressed", looks["pressed"])

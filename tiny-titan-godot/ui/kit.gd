@@ -202,9 +202,14 @@ static func floater(at: Control, text: String, color = null, delay: float = 0.0,
 # ---------------------------------------------------------------------------
 
 ## A single-line label. `color` is a Color or null (default text colour).
+## The smallest words on a screen (2026-12-18: 9 to 11 px captions were everywhere, cramped and hard to read on a
+## phone; a normal gym app's smallest text is about 12).
+const MIN_TEXT = 12
+
 static func label(text, size: int = 15, color = null, bold: bool = false) -> Label:
 	var l = Label.new()
 	l.text = str(text)
+	size = maxi(size, MIN_TEXT)
 	l.add_theme_font_size_override("font_size", size)
 	if color != null:
 		l.add_theme_color_override("font_color", color)

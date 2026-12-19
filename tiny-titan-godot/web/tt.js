@@ -44,9 +44,26 @@
   let sharp = true;
   try { sharp = window.localStorage.getItem('tt_sharp') !== '0'; } catch (e) { /* no storage: sharp */ }
   const dprCap = sharp ? 3 : 2;
-  if (touch && realDpr > dprCap) {
+  // EVEN PIXELS (2026-12-18). The game is laid out BASE_W (440) units wide and a phone is narrower: an iPhone
+  // 16 Pro is 402 points x 3 = 1206 pixels, 2.74 pixels a unit. At 2.74 the engine draws one pixel-art pixel 2
+  // pixels wide here and 3 there: small icons and thin lines come out lumpy, which no screenshot at 440 shows.
+  // So the canvas is drawn at a WHOLE number of pixels a unit (3 x 440 = 1320 wide) and the browser fits it to
+  // the screen: every art pixel is the same size, with a soft edge of under a pixel. It is done by the pixel
+  // ratio the engine is told (it sizes its canvas by it): k x 440 / the page's width. Only upright on a touch
+  // screen narrower than 440; `tt_even` "0" in localStorage (Settings, Phone app) turns it off.
+  const BASE_W = 440;
+  let even = true;
+  try { even = window.localStorage.getItem('tt_even') !== '0'; } catch (e) { /* no storage: even */ }
+  const drawnDpr = function () {
+    const d = Math.min(realDpr, dprCap);
+    const w = window.innerWidth || 0;
+    if (!even || !touch || w <= 0 || w >= BASE_W || window.innerHeight < w) return d;
+    const k = Math.max(1, Math.ceil(d * w / BASE_W - 0.05));
+    return (k * BASE_W + 0.25) / w;
+  };
+  if (touch && (even || realDpr > dprCap)) {
     try {
-      Object.defineProperty(window, 'devicePixelRatio', { get: function () { return dprCap; }, configurable: true });
+      Object.defineProperty(window, 'devicePixelRatio', { get: drawnDpr, configurable: true });
     } catch (e) { /* keeps the full size */ }
   }
 
@@ -170,6 +187,13 @@
     // The screen's own pixels per page pixel, and whether the game draws them all.
     dpr: realDpr,
     sharp: sharp,
+    // Even pixels (see above): on or off, the ratio the engine is told now, and the switch (the page reloads).
+    even: even,
+    drawn: drawnDpr,
+    setEven: function (on) {
+      try { window.localStorage.setItem('tt_even', on ? '1' : '0'); } catch (e) { /* no storage */ }
+      setTimeout(function () { window.location.reload(); }, 900);
+    },
     setSharp: function (on) {
       try { window.localStorage.setItem('tt_sharp', on ? '1' : '0'); } catch (e) { /* no storage */ }
       // A moment first: the game's last save is still on its way into the browser's storage.

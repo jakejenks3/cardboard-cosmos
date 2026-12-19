@@ -206,7 +206,7 @@ static func _fill() -> void:
 		ch.queue_free()
 	var head = Kit.hbox(8)
 	var intro = Kit.para(("Pick how you'll do each lift with what you'll have, its sets, and what to superset. Tap a record to beat to make it the lift's goal: the last set goes for it, the ones before work up to it. This becomes the day's plan; you can still change anything when you log it." if Slim.GOALS
-		else "Pick each lift's way on its dial (variation, equipment, brand), its sets, and what to superset. This becomes the day's plan; you can still change anything when you log it. A lift you take out of the suggestion twice stops being suggested."), 12, Pal.MUTED)
+		else "Your lifts for the day. Tap a lift's dial to change how you do it; you can still change anything while you log."), 12, Pal.MUTED)
 	intro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(intro)
 	if _label != "":
@@ -379,7 +379,8 @@ static func _lift_card(i: int, glabel: String) -> Control:
 	for j in range(x.sets.size()):
 		c.add(_set_row(i, j))
 	var foot = Kit.hbox(6)
-	var add = LogWidgets.mini_chip("+ Set", true, PrepView._add_set.bind(i), Pal.LIFT)
+	# (green, as "+ Set" is in the Log tab: one colour for one job)
+	var add = LogWidgets.mini_chip("+ Set", true, PrepView._add_set.bind(i), Pal.GOOD)
 	add.tooltip_text = "%s: one more set (a copy of the last)" % str(x.name)
 	add.set_meta("prep_add_set", str(x.name))
 	foot.add_child(add)
@@ -437,7 +438,7 @@ static func _set_row(i: int, j: int) -> Control:
 		gap.clip_contents = true
 		gap.add_child(tag)
 		gap.resized.connect(PrepView._place_tag.bind(gap, tag))
-	row.add_child(LogWidgets.quiet_icon("close", PrepView._remove_set.bind(i, j), "%s: take set %d out" % [str(x.name), j + 1], 26))
+	row.add_child(LogWidgets.quiet_icon("close", PrepView._remove_set.bind(i, j), "%s: take set %d out" % [str(x.name), j + 1], 26, true))
 	# Every row sits on a wash with no margins (clear unless it is the goal set's), so the goal set's row is
 	# exactly as big as the others: gold, twinkling.
 	var bg = PanelContainer.new()

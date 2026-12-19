@@ -2211,6 +2211,13 @@ static func ahead(sessions: Array, today: String, marks: Dictionary = {}, settin
 	var log = sessions.duplicate()
 	var invented = {}
 	var focus = Dose.plan_id(settings) != ""
+	# A habit that went quiet (2026-12-18: "climb" stood on every coming day for a player who had not climbed in
+	# weeks). An activity by habit is left out of the look-ahead once it is stale (_stale: by the REAL log), and
+	# after its first day here it only comes again on a weekday it was really done on (score 1.5 or more).
+	var quiet = {}
+	var seen_other = {}
+	for disc in OTHER:
+		quiet[disc] = _stale(sessions, disc, today)
 	for i in range(days + 1):
 		var day = Dates.add_days(today, i)
 		# (`first_plan`: today's plan when the caller has it already, App.plan(); a copy, since a plan is marked up here)
@@ -2231,8 +2238,14 @@ static func ahead(sessions: Array, today: String, marks: Dictionary = {}, settin
 		var others = []
 		for o in plan.others:
 			# (a run of the race plan is on its day whatever was run two days before: RacePlan decided it is due)
-			if others.size() < 2 and float(o.get("score", 0.0)) >= 1.0 and (bool(o.get("race", false)) or not _too_soon(log, str(o.discipline), day)):
+			var od = str(o.discipline)
+			var by_plan = bool(o.get("race", false))
+			if not by_plan and (bool(quiet.get(od, false)) or (seen_other.has(od) and float(o.get("score", 0.0)) < 1.5)):
+				continue
+			if others.size() < 2 and float(o.get("score", 0.0)) >= 1.0 and (by_plan or not _too_soon(log, od, day)):
 				others.append(o)
+				if not by_plan:
+					seen_other[od] = true
 		# A lift day: its lifts and PT. A rest day: what is left of the plan, the PT.
 		if (lift or rest) and not logged.has("lift"):
 			var p = pretend_lift(log, day, plan, true)
@@ -2255,6 +2268,23 @@ static func ahead(sessions: Array, today: String, marks: Dictionary = {}, settin
 			out.append({"date": day, "plan": plan, "rest": rest, "lift": lift, "others": others, "week": week,
 				"call": call, "can_lift": can_lift})
 	return out
+
+
+## Has this habit gone quiet? Not done for STALE_DAYS (14) or more, and for more than three of its usual gaps.
+const STALE_DAYS = 14
+
+static func _stale(log: Array, disc: String, today: String) -> bool:
+	var dates = {}
+	for s in log:
+		var d = str(s.get("date", ""))
+		if str(s.get("discipline", "")) == disc and d < today and d >= Dates.add_days(today, -LOOKBACK):
+			dates[d] = true
+	if dates.is_empty():
+		return true
+	var keys = dates.keys()
+	keys.sort()
+	var since = Dates.days_between(str(keys[keys.size() - 1]), today)
+	return since >= STALE_DAYS and float(since) > usual_gap(keys) * 3.0
 
 
 ## Was this activity done less than half its usual gap before `day`?

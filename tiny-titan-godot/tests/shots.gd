@@ -18,6 +18,8 @@ func _ready() -> void:
 	# (an exercise card's keys as they were before 2026-12-17, all showing: the walkthroughs find them there. The
 	# folded card is slim.gd's to check, which switches this on again.)
 	LogLiftEditor.fold_options = false
+	# (the Hero tab folds the day's lifts into one line once all are done: the walkthroughs read the rows)
+	WorkoutCard.fold_done = false
 	if kind == "fresh":
 		# Walkthroughs start with no training focus ("From my log"); the ones about
 		# it pick one themselves.

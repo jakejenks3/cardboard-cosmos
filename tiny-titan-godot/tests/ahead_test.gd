@@ -179,5 +179,18 @@ func _init() -> void:
 	ok(rp.others.is_empty() and not Missions.ahead(riders, "2026-11-21", {}, {"weightUnit": "kg"}).any(func(a): return not a.others.is_empty()), "four Tuesdays of rides and vest walks: none is planned or looked ahead to", rp.others)
 	ok(Missions.ahead([], today, {}, off).all(func(a): return not bool(a.lift) and not bool(a.rest) and a.others.is_empty()), "a new player: nothing to look ahead to")
 
+	# A habit that went quiet (2026-12-18): climbs every other day that stopped four weeks ago are not looked
+	# ahead to on every coming day; a habit still alive is, and after its first day only on a weekday it was done on.
+	var gone = mwf.duplicate()
+	for d in ["2026-10-20", "2026-10-22", "2026-10-24"]:
+		gone.append({"id": "cq" + d, "discipline": "climb", "date": d, "createdAt": 1700000004000, "source": "manual", "climbs": [{"grade": 3, "result": "send", "count": 4}]})
+	ok(Missions._stale(gone, "climb", "2026-11-21") and not Missions.ahead(gone, "2026-11-21", {}, {"weightUnit": "kg"}).any(func(a): return a.others.any(func(o): return str(o.discipline) == "climb")), "climbing that stopped four weeks ago is not looked ahead to")
+	var alive = mwf.duplicate()
+	for d in ["2026-11-12", "2026-11-15", "2026-11-18"]:
+		alive.append({"id": "ca" + d, "discipline": "climb", "date": d, "createdAt": 1700000004000, "source": "manual", "climbs": [{"grade": 3, "result": "send", "count": 4}]})
+	var al = Missions.ahead(alive, "2026-11-21", {}, {"weightUnit": "kg"})
+	var climb_days = al.filter(func(a): return a.others.any(func(o): return str(o.discipline) == "climb")).map(func(a): return str(a.date))
+	ok(not Missions._stale(alive, "climb", "2026-11-21") and climb_days.size() >= 1 and climb_days.size() <= 3, "climbing every third day: looked ahead to, and not on every day", climb_days)
+
 	print("AHEAD: %d/%d passed" % [passed, total])
 	quit(0 if passed == total else 1)

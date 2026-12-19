@@ -98,14 +98,19 @@ static var REALM = Color("36d6f2")
 ## [lit top and left, shaded bottom and right] or four sides [top, left, bottom, right]; the fill; the
 ## corner chamfer in art pixels. The same values as the approved mock-up.
 const MATERIALS = {
-	# A window: dark rim, a raised wood band, a dark inner line, then sand parchment.
-	"wood": {"rings": ["3a2216", ["e09656", "7d4322"], "b5683a", "b5683a", ["8a4a26", "c97a44"], "4a2a18", ["c29a5e", "f6e2b4"]], "fill": "eccd94", "cut": 2},
+	# A window: dark rim, a raised wood band, a dark inner line, then sand parchment. (2026-12-18: four rings,
+	# 8 px; it was seven, 14 px of frame round every card. The LAST ring is the inner line: Card._wood_rings.)
+	"wood": {"rings": ["3a2216", ["e09656", "7d4322"], "b5683a", "5a341d"], "fill": "eccd94", "cut": 2},
 	# The sign on a window's top edge, the tab bar's shelf and the top bar's board.
 	"plate": {"rings": ["1f110a", ["c27a46", "4e2814"], ["8f4f2c", "69371d"]], "fill": "7a4224", "cut": 1},
 	"board": {"rings": ["1f110a", ["d98a4e", "5a3018"], ["b5683a", "a85f34", "6b3a1c", "a85f34"]], "fill": "9c5630", "cut": 1},
 	# Paper: a row's slip, a card, a note pinned on wood, a quiet chip.
-	"slip": {"rings": ["7a5230", ["fffcf2", "d8bb84"]], "fill": "fbf1d8", "cut": 1},
-	"card": {"rings": ["3a2216", ["fffdf6", "d6b77e"]], "fill": "fff8e8", "cut": 1},
+	# (2026-12-18: softer rims. A near-black line round every row and every card inside a window made boxes in
+	# boxes; a row's rim is now a mid tan, an inner card's a warm brown. "card_tile" is the rim of a paper tile
+	# that sits on the dark page itself.)
+	"slip": {"rings": ["b08c5c", ["fffcf2", "e2c994"]], "fill": "fbf1d8", "cut": 1},
+	"card": {"rings": ["8c6840", ["fffdf6", "dcc08a"]], "fill": "fff8e8", "cut": 1},
+	"card_tile": {"rings": ["3a2216", ["fffdf6", "d6b77e"]], "fill": "fff8e8", "cut": 1},
 	"note": {"rings": ["a8794a", ["b98d55", "f9e7bf"]], "fill": "e2bf82", "cut": 1},
 	"chip": {"rings": ["7a5230", ["f6dfae", "b48a52"]], "fill": "e6c690", "cut": 1},
 	# Sunken: a pick-one track, a well for numbers, a dark cap (the coins, a timer).
